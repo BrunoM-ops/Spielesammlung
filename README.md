@@ -18,14 +18,24 @@ Offlinefähige Spiel- und Lernsammlung für das iPad. Reines HTML, CSS und JavaS
 | `js/launch.js` | Start-Parameter (Schnittstelle Mantel ↔ Modul) |
 | `js/storage.js` | Speicherstände als JSON |
 | `js/input.js` | Gemeinsame Steuerung (Touch, Tastatur, Gamepad) |
+| `js/profile.js`, `js/profilwahl.js` | Spielerprofile („Wer spielt heute?“) für alle Module |
+| `modules/muehle/` | Mühle mit drei Optiken (Comic, Holz, DOS) und Computergegner |
 | `sw.js`, `manifest.webmanifest` | Offline-Modus und Home-Bildschirm-App |
 | `modules/_vorlage/` | Vorlage für ein neues Modul |
 
 ## Gemeinsames Format (für jedes neue Modul)
 
-**Start:** `modules/<id>/index.html?game=<id>&mode=solo&difficulty=1&lang=de`
+**Start:** `modules/<id>/index.html?game=<id>&mode=solo&difficulty=1&lang=de&player=<profil-id>&ansicht=kacheln`
 - `mode`: `solo` oder `zuzweit`
 - `difficulty`: 1–5 (bei Lernmodulen = Klassenstufe)
+- `player`: gewähltes Spielerprofil (oder `gast`)
+- `ansicht`: Ansicht des Mantels beim Start (`kacheln`, `liste`, `dos`) – Module dürfen daraus ihre Optik wählen
+
+**Spielerprofile** (Schlüssel `spielesammlung.v1._profile`):
+```json
+{ "version": 1, "profile": [ { "id": "p…", "name": "Lea", "symbol": "🦊", "farbe": "#ff8a4c" } ], "aktiv": "p…" }
+```
+Module speichern Ergebnisse pro Profil in `fortschritt.spieler[<profil-id>]`.
 
 **Speicherstand** (Schlüssel `spielesammlung.v1.<id>`):
 ```json

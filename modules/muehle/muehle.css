@@ -1,0 +1,353 @@
+/* ============================================================
+   MÜHLE – Aussehen
+   Grundaufbau für alle Optiken, danach je ein Abschnitt für
+   body.optik-comic, body.optik-holz und body.optik-dos.
+   ============================================================ */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+
+body {
+  --text: #23213a;
+  --leise: #6d6880;
+  --karte: #fff;
+  --akzent: #ff7b54;
+  --knopf: #fff;
+  --rand: 3px solid #23213a;
+  --schatten: 4px 4px 0 #23213a;
+  --rund: 16px;
+  --schrift: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--schrift);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus { outline: none; }
+button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
+
+.avatar {
+  display: inline-grid; place-items: center; flex: none;
+  width: 44px; height: 44px; border-radius: 50%;
+  background: var(--farbe, #9a94a6);
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 60%);
+  font-size: 26px; line-height: 1;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  vertical-align: middle;
+}
+.avatar.klein { width: 28px; height: 28px; font-size: 16px; }
+.avatar.riesig { width: 120px; height: 120px; font-size: 70px; }
+
+/* ---------- Leiste oben ---------- */
+.leiste {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px;
+}
+.status { flex: 1; margin: 0; text-align: center; font-size: 20px; font-weight: 800; }
+.werkzeuge { display: flex; align-items: center; gap: 8px; }
+.knopf {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 46px; padding: 0 14px;
+  border: var(--rand); border-radius: var(--rund);
+  background: var(--knopf);
+  box-shadow: var(--schatten);
+  font-weight: 800; font-size: 16px;
+}
+.knopf svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.knopf:active { transform: translate(2px, 2px); box-shadow: none; }
+.knopf:disabled { opacity: .35; cursor: default; }
+#hilfe-knopf[aria-pressed="false"] { opacity: .55; }
+.sterne { font-size: 22px; color: #ffb400; letter-spacing: 1px; text-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
+.sterne .leer, .gewonnen-sterne .leer { color: rgba(0, 0, 0, .18); text-shadow: none; }
+
+.optik-wahl {
+  position: relative; z-index: 20; /* bleibt auch über den Bildschirmen bedienbar */
+  display: flex; gap: 2px; padding: 3px;
+  border: var(--rand); border-radius: var(--rund);
+  background: var(--knopf);
+}
+.optik-wahl button {
+  min-height: 38px; padding: 0 10px;
+  border: 0; border-radius: calc(var(--rund) - 5px);
+  background: transparent;
+  font-weight: 800; font-size: 14px;
+  color: var(--leise);
+}
+.optik-wahl button[aria-pressed="true"] { background: var(--akzent); color: #fff; }
+
+/* ---------- Spielfeld ---------- */
+.spielfeld {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 16px 16px;
+  min-height: 0;
+}
+.brett-rahmen {
+  --groesse: min(calc(100dvh - 110px), calc(100vw - 2 * 230px));
+  width: var(--groesse); height: var(--groesse);
+}
+.brett-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+.seite {
+  justify-self: center;
+  display: flex; flex-direction: column; gap: 10px;
+  width: 100%; max-width: 210px;
+  padding: 14px;
+  border: var(--rand); border-radius: calc(var(--rund) + 4px);
+  background: var(--karte);
+  box-shadow: var(--schatten);
+  opacity: .7;
+  transition: opacity .2s ease, transform .2s ease;
+}
+.seite.dran { opacity: 1; transform: scale(1.04); outline: 4px solid var(--akzent); outline-offset: 3px; }
+.seite .wer { display: flex; align-items: center; gap: 10px; }
+.seite .name { font-size: 18px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
+.seite .farbe { display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--leise); }
+.mini-stein { width: 34px; height: 34px; overflow: visible; }
+.mini-stein.klein { width: 20px; height: 20px; margin-right: -6px; }
+.seite .vorrat { display: flex; flex-wrap: wrap; min-height: 22px; row-gap: 2px; }
+.seite .zahlen { font-size: 14px; color: var(--leise); line-height: 1.45; }
+
+/* ---------- Steine & Hilfen auf dem Brett ---------- */
+.punkt .treffer { fill: transparent; cursor: pointer; }
+.punkt .ring { fill: none; stroke: none; stroke-width: 8; }
+.punkt .koerper { transition: transform .15s ease; }
+.punkt.neu .koerper { animation: plopp .28s ease-out; }
+@keyframes plopp { from { transform: scale(1.35); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.punkt.geist .koerper { opacity: .32; animation: atmen 1.6s ease-in-out infinite; }
+@keyframes atmen { 50% { opacity: .5; } }
+.punkt.waehlbar .ring { stroke: var(--akzent); stroke-opacity: .45; stroke-width: 6; }
+.punkt.ausgewaehlt .koerper { transform: translateY(-10px) scale(1.08); }
+.punkt.ausgewaehlt .ring { stroke: var(--akzent); stroke-width: 10; }
+.punkt.zuletzt .ring { stroke: #ffffff; stroke-opacity: .55; stroke-width: 5; stroke-dasharray: 10 10; }
+.punkt.war-hier .ring { stroke: #ffffff; stroke-opacity: .35; stroke-width: 4; stroke-dasharray: 6 10; }
+.punkt.chance .ring { stroke: #2fbf71; stroke-width: 7; stroke-dasharray: 14 9; animation: drehen 6s linear infinite; }
+.punkt.in-muehle .koerper { animation: huepfen .5s ease-in-out 2; }
+@keyframes huepfen { 50% { transform: translateY(-14px); } }
+.punkt.schlagbar .ring { stroke: #e5383b; stroke-width: 9; animation: blinken .9s ease-in-out infinite; }
+.punkt.schlagbar .koerper { animation: wackeln .5s ease-in-out infinite; }
+@keyframes wackeln { 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+@keyframes blinken { 50% { stroke-opacity: .3; } }
+@keyframes drehen { to { stroke-dashoffset: -230; } }
+.punkt.cursor .ring { stroke: #2f6fd8; stroke-width: 8; stroke-dasharray: none; }
+.warn-zeichen circle { fill: #ff9f1c; stroke: #23213a; stroke-width: 4; }
+.warn-zeichen text { font: 900 28px var(--schrift); fill: #23213a; }
+.warn-zeichen { animation: puls 1.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes puls { 50% { opacity: .55; } }
+
+/* ---------- Bildschirme (Einstellungen, Hände, Ende) ---------- */
+.ebene {
+  position: fixed; inset: 0; z-index: 10;
+  display: flex;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(20, 18, 40, .45);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.ebene[hidden] { display: none; }
+.karte {
+  width: min(680px, 100%);
+  margin: auto;
+  padding: 20px 26px;
+  border: var(--rand); border-radius: calc(var(--rund) + 10px);
+  background: var(--karte);
+  box-shadow: 8px 8px 0 rgba(0, 0, 0, .35);
+}
+.karte h1 { margin: 0 0 8px; font-size: 32px; font-weight: 900; text-align: center; }
+.karte h2 { margin: 14px 0 6px; font-size: 14px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; color: var(--leise); }
+.reihe { display: flex; flex-wrap: wrap; gap: 10px; }
+.reihe + .reihe { margin-top: 10px; }
+.reihe.unten { justify-content: flex-end; margin-top: 18px; }
+.spalte { display: flex; flex-direction: column; gap: 8px; }
+.wahl {
+  flex: 1; min-height: 52px; padding: 0 16px;
+  border: var(--rand); border-radius: var(--rund);
+  background: var(--knopf);
+  font-weight: 800; font-size: 17px;
+}
+.wahl[aria-pressed="true"], .profil-knopf[aria-pressed="true"] { background: var(--akzent); color: #fff; }
+.profil-leiste { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; }
+.profil-knopf {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  min-width: 86px; padding: 10px 8px;
+  border: var(--rand); border-radius: var(--rund);
+  background: var(--knopf);
+  font-weight: 800; font-size: 14px;
+}
+.profil-knopf span:last-child { max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.schalter {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 44px; padding: 0 12px;
+  border: 0; border-radius: var(--rund);
+  background: rgba(0, 0, 0, .05);
+  text-align: left; font-weight: 700; font-size: 16px;
+}
+.knubbel {
+  position: relative; flex: none;
+  width: 50px; height: 30px; border-radius: 15px;
+  background: #c9c4d4; transition: background .15s ease;
+}
+.knubbel::after {
+  content: ""; position: absolute; top: 3px; left: 3px;
+  width: 24px; height: 24px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
+  transition: transform .15s ease;
+}
+.schalter[aria-pressed="true"] .knubbel { background: #2fbf71; }
+.schalter[aria-pressed="true"] .knubbel::after { transform: translateX(20px); }
+.knopf.gross { min-height: 56px; padding: 0 22px; font-size: 18px; }
+.knopf.haupt { background: var(--akzent); color: #fff; }
+.klein-text { font-size: 14px; color: var(--leise); }
+.tabelle { width: 100%; border-collapse: collapse; font-size: 15px; }
+.tabelle th { font-size: 12px; color: var(--leise); text-align: center; }
+.tabelle td { padding: 4px; text-align: center; font-weight: 700; }
+.tabelle td:first-child { text-align: left; }
+
+/* Hände */
+.haende h1 { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.hand-reihe { display: flex; justify-content: center; gap: 40px; margin: 24px 0 8px; }
+.hand {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  width: 170px; padding: 16px 0;
+  border: 0; border-radius: 24px; background: none;
+}
+.hand-bild { font-size: 110px; line-height: 1; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.hand.links .hand-bild { transform: scaleX(-1); }
+.hand:not(:disabled) .hand-bild { animation: wippen 1.2s ease-in-out infinite; }
+.hand.rechts:not(:disabled) .hand-bild { animation-delay: .6s; }
+@keyframes wippen { 50% { translate: 0 -8px; } }
+.hand-stein { position: absolute; top: 2px; width: 74px; height: 74px; animation: plopp .35s ease-out; }
+.hand.gewaehlt { background: rgba(255, 123, 84, .18); }
+.hand-name { font-weight: 800; color: var(--leise); }
+.ergebnis { text-align: center; font-size: 18px; }
+
+.ende { text-align: center; }
+.ende .avatar.riesig { margin: 0 auto 12px; }
+.gewonnen-sterne { font-size: 56px; color: #ffb400; margin: 8px 0; text-shadow: 0 2px 0 rgba(0, 0, 0, .3); }
+.ende .reihe.unten { justify-content: center; }
+
+/* ---------- Hochformat (iPad aufrecht) ---------- */
+@media (orientation: portrait) {
+  .spielfeld { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto; align-content: center; }
+  .brett-rahmen { grid-column: 1 / -1; grid-row: 1; justify-self: center; --groesse: min(calc(100vw - 32px), calc(100dvh - 330px)); }
+  .seite { max-width: none; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .seite .zahlen { width: 100%; }
+}
+@media (max-width: 760px) {
+  .leiste { flex-wrap: wrap; }
+  .status { order: 3; width: 100%; font-size: 17px; }
+  .knopf span { display: none; }
+}
+
+/* ============================================================
+   OPTIK: COMIC – bunt, dicke Umrisse
+   ============================================================ */
+body.optik-comic {
+  background: #8fd3ff radial-gradient(circle, rgba(255, 255, 255, .35) 2px, transparent 2.5px) 0 0 / 22px 22px;
+}
+
+/* ============================================================
+   OPTIK: HOLZ – edles Brett auf dunklem Tisch, leicht schräg
+   ============================================================ */
+body.optik-holz {
+  --text: #3a2614;
+  --leise: #7a6048;
+  --karte: #f7efe0;
+  --knopf: #fbf6ec;
+  --akzent: #a0522d;
+  --rand: 1px solid rgba(80, 50, 20, .25);
+  --schatten: 0 4px 14px rgba(0, 0, 0, .35);
+  --rund: 14px;
+  --schrift: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  background: radial-gradient(ellipse at 50% 30%, #5a3a22 0%, #2b1a0e 60%, #160c05 100%);
+}
+.optik-holz .status { color: #f3e3c6; text-shadow: 0 2px 4px rgba(0, 0, 0, .6); font-weight: 700; }
+.optik-holz .brett-svg { transform: perspective(1700px) rotateX(16deg); transform-origin: 50% 55%; }
+.optik-holz .knopf:active { transform: scale(.97); }
+.optik-holz .punkt.zuletzt .ring { stroke: #fff3d6; }
+.optik-holz .seite.dran { outline-color: #e0a75e; }
+.optik-holz .optik-wahl button[aria-pressed="true"] { background: #6b3a1c; }
+.optik-holz .karte { box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+.optik-holz .karte h1 { font-weight: 700; }
+.optik-holz .wahl, .optik-holz .profil-knopf { font-weight: 700; }
+.optik-holz .sterne { color: #f0b44c; }
+
+/* ============================================================
+   OPTIK: DOS – wie ein altes EGA-Spiel (16 Farben, Pixel-Schrift)
+   ============================================================ */
+body.optik-dos {
+  --text: #ffffff;
+  --leise: #aaaaaa;
+  --karte: #0000aa;
+  --knopf: #aaaaaa;
+  --akzent: #ffff55;
+  --rand: 0;
+  --schatten: 6px 6px 0 #000;
+  --rund: 0px;
+  --schrift: "Courier New", Courier, ui-monospace, Menlo, monospace;
+  background: #0000aa;
+  image-rendering: pixelated;
+}
+.optik-dos .leiste { background: #aaaaaa; color: #000; padding: 4px 10px; }
+.optik-dos .status { color: #000; font-weight: 700; text-transform: uppercase; font-size: 17px; }
+.optik-dos .knopf { background: #aaaaaa; color: #000; box-shadow: none; border-right: 2px solid #555; border-radius: 0; min-height: 36px; }
+.optik-dos .knopf:focus-visible, .optik-dos button:focus-visible { outline: 3px solid #ffff55; outline-offset: 0; }
+.optik-dos .optik-wahl { background: #aaaaaa; border: 0; }
+.optik-dos .optik-wahl button { color: #000; border-radius: 0; min-height: 32px; }
+.optik-dos .optik-wahl button[aria-pressed="true"] { background: #000; color: #fff; }
+.optik-dos .sterne { color: #ffff55; text-shadow: 2px 2px 0 #000; }
+.optik-dos .seite { background: #000; color: #fff; border: 4px double #aaaaaa; opacity: .75; }
+.optik-dos .seite.dran { outline: 4px solid #ffff55; outline-offset: 0; transform: none; }
+.optik-dos .avatar { border-radius: 0; background: #555; }
+.optik-dos .mini-stein.klein { margin-right: -2px; }
+.optik-dos .punkt .ring { stroke-width: 8; }
+.optik-dos .punkt.waehlbar .ring { stroke: #55ffff; stroke-opacity: .6; stroke-dasharray: 8 8; }
+.optik-dos .punkt.ausgewaehlt .ring, .optik-dos .punkt.cursor .ring { stroke: #ffff55; stroke-opacity: 1; }
+.optik-dos .punkt.ausgewaehlt .koerper { transform: none; animation: dos-blinken .6s steps(1) infinite; }
+.optik-dos .punkt.geist .koerper { opacity: .9; animation: none; }
+.optik-dos .punkt.chance .ring { stroke: #55ff55; animation: none; }
+.optik-dos .punkt.schlagbar .koerper { animation: dos-blinken .5s steps(1) infinite; }
+.optik-dos .punkt.in-muehle .koerper { animation: dos-blinken .25s steps(1) 4; }
+.optik-dos .punkt.neu .koerper { animation: none; }
+.optik-dos .punkt.zuletzt .ring, .optik-dos .punkt.war-hier .ring { stroke: #555; stroke-dasharray: 8 8; }
+.optik-dos .warn-zeichen circle { fill: #ff55ff; stroke: #000; }
+.optik-dos .warn-zeichen { animation: dos-blinken .8s steps(1) infinite; }
+.optik-dos .punkt .ring { shape-rendering: crispEdges; }
+@keyframes dos-blinken { 50% { opacity: .25; } }
+.optik-dos .ebene { background: rgba(0, 0, 0, .5); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.optik-dos .karte { border: 6px double #ffffff; box-shadow: 12px 12px 0 #000; }
+.optik-dos .karte h1 { color: #ffff55; text-transform: uppercase; font-size: 28px; }
+.optik-dos .karte h2 { color: #55ffff; }
+.optik-dos .wahl, .optik-dos .profil-knopf, .optik-dos .knopf.gross { background: #aaaaaa; color: #000; box-shadow: 4px 4px 0 #000; }
+.optik-dos .wahl[aria-pressed="true"], .optik-dos .profil-knopf[aria-pressed="true"], .optik-dos .knopf.haupt { background: #00aa00; color: #fff; }
+.optik-dos .schalter { background: transparent; color: #fff; }
+.optik-dos .knubbel { border-radius: 0; background: #555; }
+.optik-dos .knubbel::before { content: "[ ]"; position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; color: #fff; }
+.optik-dos .knubbel::after { display: none; }
+.optik-dos .schalter[aria-pressed="true"] .knubbel { background: #00aa00; }
+.optik-dos .schalter[aria-pressed="true"] .knubbel::before { content: "[X]"; }
+.optik-dos .hand-bild { font-size: 44px; font-weight: 700; color: #ffff55; font-family: var(--schrift); padding: 30px 10px; border: 4px double #fff; }
+.optik-dos .hand.links .hand-bild { transform: none; }
+.optik-dos .hand-bild.offen { border-style: dashed; min-width: 100px; min-height: 120px; }
+.optik-dos .hand-stein { top: 36px; animation: none; }
+.optik-dos .hand.gewaehlt { background: #000; }
+.optik-dos .gewonnen-sterne, .optik-dos .sterne .leer { color: #ffff55; }
+.optik-dos .gewonnen-sterne .leer, .optik-dos .sterne .leer { color: #555; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

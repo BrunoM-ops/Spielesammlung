@@ -2,20 +2,25 @@
 //  START-PARAMETER (gemeinsame Schnittstelle Mantel <-> Modul)
 //
 //  Der Mantel startet ein Modul so:
-//    modules/<id>/index.html?game=<id>&mode=solo&difficulty=1&lang=de
+//    modules/<id>/index.html?game=<id>&mode=solo&difficulty=1&lang=de&player=<profil-id>&ansicht=kacheln
 //
 //  game        Spiel-ID (wie in modules.js)
 //  mode        'solo' | 'zuzweit' (später evtl. 'netzwerk')
 //  difficulty  1 (leicht) bis 5 (schwer) – bei Lernmodulen = Klassenstufe
 //  lang        Sprache der Oberfläche, z. B. 'de'
+//  player      ID des gewählten Spielerprofils (siehe profile.js), sonst 'gast'
+//  ansicht     Ansicht des Mantels beim Start: 'kacheln' | 'liste' | 'dos'
+//              (Module dürfen daraus ihre Optik ableiten, z. B. Mühle)
 // ============================================================
 
-export const STANDARD = { mode: 'solo', difficulty: 1, lang: 'de' };
+export const STANDARD = { mode: 'solo', difficulty: 1, lang: 'de', player: 'gast', ansicht: 'kacheln' };
 
 /** Baut den Link, mit dem der Mantel ein Modul startet. */
 export function startLink(modul, params = {}) {
   const p = { ...STANDARD, mode: modul.modi?.[0] ?? STANDARD.mode, ...params };
-  const q = new URLSearchParams({ game: modul.id, mode: p.mode, difficulty: String(p.difficulty), lang: p.lang });
+  const q = new URLSearchParams({
+    game: modul.id, mode: p.mode, difficulty: String(p.difficulty), lang: p.lang, player: p.player, ansicht: p.ansicht,
+  });
   return `modules/${modul.id}/index.html?${q}`;
 }
 
@@ -28,6 +33,8 @@ export function leseStartParameter() {
     mode: q.get('mode') ?? STANDARD.mode,
     difficulty: Number.isFinite(diff) ? Math.min(5, Math.max(1, diff)) : STANDARD.difficulty,
     lang: q.get('lang') ?? STANDARD.lang,
+    player: q.get('player') ?? STANDARD.player,
+    ansicht: q.get('ansicht') ?? STANDARD.ansicht,
   };
 }
 

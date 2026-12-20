@@ -9,10 +9,13 @@ import { iconSvg } from './icons.js';
 import { startLink } from './launch.js';
 import { ladeEinstellungen, speichereEinstellungen } from './storage.js';
 import { erstelleSteuerung } from './input.js';
+import { aktivesProfil } from './profile.js';
+import { oeffneProfilwahl, profilwahlOffen, profilwahlEbene, avatarHtml } from './profilwahl.js';
 
 const inhalt = document.getElementById('inhalt');
 const hinweis = document.getElementById('hinweis');
 const ansichtKnoepfe = [...document.querySelectorAll('[data-ansicht]')];
+const werSpieltKnopf = document.getElementById('wer-spielt');
 const ANSICHTEN = ['kacheln', 'liste', 'dos'];
 
 const einstellungen = ladeEinstellungen();
@@ -37,9 +40,26 @@ function starte(modul) {
     zeigeHinweis(`${modul.name} kommt bald!`);
     return false;
   }
-  location.href = startLink(modul);
+  location.href = startLink(modul, { player: spieler.id, ansicht });
   return true;
 }
+
+// ---------- Wer spielt? ----------
+let spieler = aktivesProfil();
+
+function zeigeSpieler() {
+  werSpieltKnopf.innerHTML = `${avatarHtml(spieler)}<span>${html(spieler.name)}</span>`;
+}
+
+function waehleSpieler() {
+  oeffneProfilwahl((p) => {
+    spieler = p;
+    sessionStorage.setItem('spielesammlung.spielerGewaehlt', '1');
+    zeigeSpieler();
+  });
+}
+
+werSpieltKnopf.addEventListener('click', waehleSpieler);
 
 // ---------- Kacheln & Liste ----------
 const PFEIL = '<svg class="pfeil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 l7 7 l-7 7"/></svg>';
@@ -179,6 +199,12 @@ function naechstesElement(aktuell, alle, richtung) {
 }
 
 function bewege(richtung) {
+  if (profilwahlOffen()) {
+    const alle = [...profilwahlEbene().querySelectorAll('button')];
+    const aktuell = alle.includes(document.activeElement) ? document.activeElement : null;
+    (aktuell ? naechstesElement(aktuell, alle, richtung) : alle[0])?.focus();
+    return;
+  }
   if (ansicht === 'dos') {
     const anzahl = dosDateien().length;
     if (richtung === 'hoch') dosAuswahl = (dosAuswahl - 1 + anzahl) % anzahl;
@@ -197,7 +223,9 @@ function bewege(richtung) {
 const steuerung = erstelleSteuerung();
 ['hoch', 'runter', 'links', 'rechts'].forEach((r) => steuerung.bei(r, () => bewege(r)));
 steuerung.bei('ok', () => {
-  if (ansicht === 'dos') {
+  if (profilwahlOffen()) {
+    if (document.activeElement?.matches('.profilwahl button')) document.activeElement.click();
+  } else if (ansicht === 'dos') {
     dosDateien()[dosAuswahl]?.click();
   } else if (document.activeElement?.matches('.eintrag, [data-ansicht]')) {
     document.activeElement.click();
@@ -205,6 +233,9 @@ steuerung.bei('ok', () => {
 });
 
 zeichne();
+zeigeSpieler();
+// Beim Öffnen der App einmal fragen, wer spielt (wie bei Streaming-Apps)
+if (!sessionStorage.getItem('spielesammlung.spielerGewaehlt')) waehleSpieler();
 
 // ---------- Offline-Modus ----------
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
