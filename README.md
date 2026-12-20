@@ -60,6 +60,7 @@ Alles liegt im Projekt, nichts wird aus dem Internet geladen. Beide Lizenzen erl
 | Baustein | Wofür | Lizenz | Datei |
 |---|---|---|---|
 | [chess.js](https://github.com/jhlywa/chess.js) 1.4.0 | Schachregeln (erlaubte Züge, Matt, Remis) | BSD-2-Clause | `modules/schach/vendor/chess.js` |
+| [Fredoka](https://github.com/hafontia/Fredoka-One) (Schrift) | Spielschrift im Jump & Run | SIL Open Font License 1.1 | `modules/jumprun/schrift/` (Lizenztext `OFL.txt`) |
 | [js-chess-engine](https://github.com/josefjadrny/js-chess-engine) 2.4.6 | Computergegner beim Schach | MIT | `modules/schach/vendor/ki-worker.js` (gebündelt aus `werkzeuge/ki-worker-quelle.js`) |
 
 Bewusst **nicht** verwendet: Stockfish (GPL-Lizenz – würde beim Verkauf im App Store verlangen, den ganzen App-Quelltext offenzulegen, und verträgt sich schlecht mit den App-Store-Bedingungen).

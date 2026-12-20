@@ -446,9 +446,9 @@ export function zeichneVorschau(canvas, art, zeit = 0) {
   ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, w, h);
   if (art === 'maulwurf') {
-    const b = { x: w / 2 / 1.0 - 35, y: 0, w: 70, h: 70, bodenY: 0, hoehe: 1, zustand: 'werfen', uhr: 0, blick: 1, schutz: 0, tot: false };
-    ctx.save(); ctx.translate(0, h - 4); ctx.scale(1, 1);
-    b.y = -70; b.bodenY = 0;
+    const b = { x: -35, y: -70, w: 70, h: 70, bodenY: 0, hoehe: 1, zustand: 'werfen', uhr: 0, blick: 1, schutz: 0, tot: false };
+    const s = Math.min(1.3, (h - 8) / 118);
+    ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s);
     zeichneBoss(ctx, b, zeit);
     ctx.restore();
     return;

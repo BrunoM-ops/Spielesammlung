@@ -8,7 +8,7 @@
 //  Wird man mit Stufe 1–3 getroffen, fällt man auf Stufe 0 zurück.
 // ============================================================
 
-import { T, bewege, stichtDistel } from './welt.js';
+import { T, bewege, stichtDistel, feld, istFest } from './welt.js';
 import { UMRISS, fuelle, kreis, ellipse, rundesRechteck, glied, auge, bodenSchatten, pfeilForm } from './zeichnen.js';
 
 export const STUFEN = [
@@ -27,6 +27,18 @@ const SPRUNG = 930;
 const MAX_FALL = 1000;
 const KOYOTE = 0.1;               // kurz nach der Kante darf man noch springen
 const PUFFER = 0.13;              // Sprung kurz vor der Landung wird gemerkt
+const DREH = 0.36;                // Dauer der Drehung beim Doppelsprung
+
+/** Ist knapp unter den Füßen Boden? Dann lieber normal springen statt Doppelsprung. */
+function bodenNah(h, welt) {
+  if (h.vy < 150) return false;
+  const fy = Math.floor((h.y + h.h + 26) / T);
+  for (const fx of [Math.floor((h.x + 2) / T), Math.floor((h.x + h.w - 2) / T)]) {
+    const c = feld(welt, fx, fy);
+    if (istFest(c) || c === '-') return true;
+  }
+  return false;
+}
 
 export function neuerHeld(start, stufe = 0) {
   return {
@@ -34,7 +46,7 @@ export function neuerHeld(start, stufe = 0) {
     vx: 0, vy: 0, blick: 1, amBoden: false,
     stufe, unverwundbar: 0, koyote: 0, sprungPuffer: 0,
     phase: 0, angriff: 0, schuss: 0, schussPause: 0, schild: null,
-    tot: false, todZeit: 0, lande: 0, blinzeln: 2, getroffen: 0,
+    tot: false, todZeit: 0, lande: 0, blinzeln: 2, getroffen: 0, doppel: false, dreh: 0,
   };
 }
 
@@ -80,11 +92,19 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
 
   // Springen
   h.koyote = h.amBoden ? KOYOTE : Math.max(0, h.koyote - dt);
+  if (h.amBoden) h.doppel = false;
+  h.dreh = Math.max(0, h.dreh - dt);
   if (h.sprungPuffer > 0 && h.koyote > 0) {
     h.vy = -SPRUNG - Math.abs(h.vx) * 0.12;
     h.koyote = 0; h.sprungPuffer = 0; h.amBoden = false;
     spiel.klang('sprung');
     spiel.staub(h.x + h.w / 2, h.y + h.h, 4);
+  } else if (h.sprungPuffer > 0 && !h.doppel && !bodenNah(h, welt)) {
+    // Doppelsprung: einmal in der Luft nochmal abstoßen
+    h.vy = -SPRUNG * 0.88;
+    h.doppel = true; h.sprungPuffer = 0; h.dreh = DREH;
+    spiel.klang('doppel');
+    spiel.staub(h.x + h.w / 2, h.y + h.h, 6, '#e9f6ff');
   }
   // Wer den Knopf früher loslässt, springt weniger hoch
   const halten = steuer.gedrueckt('ok') && h.vy < 0;
@@ -230,6 +250,12 @@ export function zeichneHeld(ctx, h, zeit) {
   ctx.save();
   ctx.translate(fx, fy);
   if (h.tot) ctx.rotate(Math.min(1, h.todZeit * 2) * Math.PI * 0.08);
+  if (h.dreh > 0 && !h.tot) {
+    // Salto beim Doppelsprung (um die Körpermitte)
+    ctx.translate(0, -32);
+    ctx.rotate((1 - h.dreh / DREH) * Math.PI * 2 * h.blick);
+    ctx.translate(0, 32);
+  }
   ctx.scale(h.blick, 1);
   zeichneJunge(ctx, h, haltung(h, zeit), zeit);
   ctx.restore();
@@ -454,7 +480,7 @@ export function zeichnePfeil(ctx, pf) {
 }
 
 export const HELD_TIPPS = {
-  1: { titel: 'Rüstung!', text: 'Du bist jetzt ein Ritter. <b>Extra-Taste</b> = Schwert. <b>Hoch</b> halten = Schild über den Kopf, <b>Runter</b> halten = Schild nach vorne. Zerschlägt Ziegel von unten.' },
-  2: { titel: 'Bogen!', text: 'Mit der <b>Extra-Taste</b> schießt du jetzt Pfeile geradeaus. Schild geht weiterhin mit Hoch/Runter.' },
-  3: { titel: 'Dreifachpfeil!', text: 'Jetzt fliegen drei Pfeile: geradeaus, schräg nach oben und schräg nach unten. So triffst du auch Gegner eine Etage höher oder tiefer.' },
+  1: { titel: 'Rüstung', text: 'Du bist jetzt ein Ritter. <b>Extra-Taste</b> = Schwert. <b>Hoch</b> halten = Schild über den Kopf, <b>Runter</b> halten = Schild nach vorne. Zerschlägt Ziegel von unten.' },
+  2: { titel: 'Bogen', text: 'Mit der <b>Extra-Taste</b> schießt du jetzt Pfeile geradeaus. Schild geht weiterhin mit Hoch/Runter.' },
+  3: { titel: 'Dreifachpfeil', text: 'Jetzt fliegen drei Pfeile: geradeaus, schräg nach oben und schräg nach unten. So triffst du auch Gegner eine Etage höher oder tiefer.' },
 };

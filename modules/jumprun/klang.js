@@ -66,6 +66,7 @@ function ton({ freq = 440, dauer = 0.1, typ = 'square', laut = 0.12, bis = null,
 
 const GERAEUSCHE = {
   sprung: () => ton({ freq: 300, bis: 720, dauer: 0.16, typ: 'square', laut: 0.07 }),
+  doppel: () => ton({ freq: 500, bis: 1100, dauer: 0.14, typ: 'triangle', laut: 0.1 }),
   muenze: () => { ton({ freq: 988, dauer: 0.07, laut: 0.07 }); ton({ freq: 1319, dauer: 0.22, laut: 0.07, start: 0.07 }); },
   stampf: () => { ton({ freq: 260, bis: 90, dauer: 0.14, typ: 'triangle', laut: 0.3 }); ton({ freq: 500, dauer: 0.08, rauschen: true, laut: 0.12 }); },
   kiste: () => ton({ freq: 180, bis: 120, dauer: 0.1, typ: 'triangle', laut: 0.3 }),

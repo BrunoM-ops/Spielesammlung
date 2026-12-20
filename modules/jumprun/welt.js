@@ -212,7 +212,7 @@ function malKiste(c, art) {
   rundesRechteck(c, 5, T - 11, T - 10, 6, 3); c.fill();
   c.fillStyle = UMRISS;
   for (const [x, y] of [[7, 7], [T - 7, 7], [7, T - 7], [T - 7, T - 7]]) { c.beginPath(); c.arc(x, y, 2.3, 0, 7); c.fill(); }
-  c.font = '900 30px ui-rounded, system-ui, sans-serif';
+  c.font = '700 30px Fredoka, ui-rounded, system-ui, sans-serif';
   c.textAlign = 'center'; c.textBaseline = 'middle';
   c.lineWidth = 5; c.strokeStyle = UMRISS; c.strokeText('?', T / 2, T / 2 + 2);
   c.fillStyle = '#fff'; c.fillText('?', T / 2, T / 2 + 2);
@@ -441,7 +441,7 @@ export function zeichneZiel(ctx, ziel, zeit, erreicht) {
   }
   ctx.closePath();
   fuelle(ctx, '#3fb85a');
-  ctx.font = '900 24px ui-rounded, system-ui, sans-serif';
+  ctx.font = '700 24px Fredoka, ui-rounded, system-ui, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#fff'; ctx.fillText('★', x + 36, fy + 22);
 }

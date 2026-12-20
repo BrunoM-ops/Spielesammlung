@@ -71,7 +71,7 @@ addEventListener('resize', groesseAnpassen);
 groesseAnpassen();
 
 // ---------- Spielzustand ----------
-// modus: 'menue' | 'start' | 'spiel' | 'info' | 'pause' | 'sterben' | 'ziel'
+// modus: 'menue' | 'start' | 'spiel' | 'lexikon' | 'pause' | 'sterben' | 'ziel'
 let modus = 'menue';
 let zeit = 0;
 let levelNr = 1;
@@ -80,8 +80,11 @@ const kam = { x: 0, y: 0 };
 let gegner = [], gegenstaende = [], partikel = [], boss = null;
 let punkte = 0, muenzen = 0, levelZeit = 0, getroffen = false;
 let arenaAktiv = false, bossWeg = false, zielUhr = 0, todUhr = 0;
-let nachInfo = null;                  // was nach dem Infokasten passiert
-const gesehen = new Set(mein.gesehen);
+const gesehen = new Set(mein.gesehen);        // schon entdeckte Gegner/Ausrüstung
+const ungelesen = new Set(mein.neu ?? []);    // rote Zahl am Info-i
+let herzen = 3;                               // nur im Leicht-Modus
+let sicher = null;                            // letzter sicherer Stand (Leicht-Modus)
+let lexikonVon = 'spiel';                     // wohin das Lexikon zurückführt
 
 const spiel = {
   held: null, welt: null, pfeile: [], geschosse: [],
@@ -115,7 +118,7 @@ steuerung.bei('extra', () => { if (modus === 'spiel') angreifen(spiel.held, spie
 steuerung.bei('zurueck', () => {
   if (modus === 'spiel') zeigePause();
   else if (modus === 'pause') weiter();
-  else if (modus === 'info') schliesseInfo();
+  else if (modus === 'lexikon') schliesseLexikon();
 });
 for (const [a, r] of [['hoch', -1], ['links', -1], ['runter', 1], ['rechts', 1]]) {
   steuerung.bei(a, () => { if (!['spiel', 'sterben', 'ziel', 'start'].includes(modus)) menueFokus(r); });
@@ -123,6 +126,7 @@ for (const [a, r] of [['hoch', -1], ['links', -1], ['runter', 1], ['rechts', 1]]
 addEventListener('pointerdown', () => klang.aufwecken(), { passive: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden && modus === 'spiel') zeigePause(); });
 document.getElementById('pause-knopf').addEventListener('click', () => { if (modus === 'spiel') zeigePause(); });
+document.getElementById('info-knopf').addEventListener('click', () => zeigeLexikon('spiel'));
 
 // ============================================================
 //  LEVEL STARTEN
@@ -146,6 +150,7 @@ function starteLevel(nr, stufe = 0, neuerVersuch = false) {
   });
   boss = welt.boss ? neuerBoss(welt.boss) : null;
   punkte = 0; muenzen = 0; levelZeit = 0; getroffen = false;
+  herzen = 3; sicher = null;
   arenaAktiv = false; bossWeg = false; zielUhr = 0;
   kam.x = 0;
   kameraFolgen(1);
@@ -192,6 +197,11 @@ function schritt(dt) {
     held.x = Math.min(welt.arena.bis - held.w - 6, held.x);
   }
 
+  if (held.amBoden && !held.tot) {
+    const fy = Math.floor((held.y + held.h + 2) / T);
+    const fest = (x) => { const c = feld(welt, Math.floor(x / T), fy); return istFest(c) || c === '-'; };
+    if (fest(held.x - 20) && fest(held.x + held.w + 20)) sicher = { x: held.x, y: held.y };
+  }
   kistenStoss(dt);
   sammeln();
   if (modus === 'spiel') {
@@ -290,7 +300,7 @@ function sammeln() {
         const a = (i / 14) * Math.PI * 2;
         partikel.push({ art: 'funke', x: g.x, y: g.y, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, leben: 0.5, max: 0.5, farbe: '#fff4a8' });
       }
-      if (!gesehen.has(`stufe${neu}`)) zeigeInfo(`stufe${neu}`);
+      entdeckt(`stufe${neu}`, g.x, g.y);
     }
   }
   gegenstaende = gegenstaende.filter((g) => !g.weg);
@@ -322,11 +332,8 @@ function gegnerSchritt(dt) {
       if (g.todZeit > (g.tot === 'platt' ? 0.5 : 2.5)) g.weg = true;
       continue;
     }
-    // Neuer Gegner? Erst kurz vorstellen.
-    if (!gesehen.has(g.art) && g.x > kam.x + 40 && g.x + g.w < kam.x + sichtB - 40) {
-      zeigeInfo(g.art);
-      return;
-    }
+    // Neuer Gegner? Kleines i fliegt ins Info-Lexikon.
+    if (!gesehen.has(g.art) && g.x > kam.x + 40 && g.x + g.w < kam.x + sichtB - 40) entdeckt(g.art, g.x + g.w / 2, g.y);
     g.lauf += dt * (Math.abs(g.vx) > 1 || typ.fliegt ? 1 : 0.2);
     typ.bewege(g, welt, dt, spiel);
     if (g.y > welt.pxHoehe + 80) { g.weg = true; continue; }
@@ -346,12 +353,16 @@ function gegnerSchritt(dt) {
       continue;
     }
 
-    // Berührung mit dem Helden
-    if (!ueberlappt(held, g, 5)) continue;
-    const vonOben = held.vy > 40 && held.y + held.h - g.y < 20 + held.vy * SCHRITT * 2;
+    // Berührung mit dem Helden. Großzügig: Wer von oben kommt, springt drauf;
+    // Schaden gibt es nur bei einem klaren Treffer von der Seite.
+    if (!ueberlappt(held, g, 4)) continue;
+    const fuss = held.y + held.h;
+    const vonOben = held.vy > -80 && fuss <= g.y + g.h * 0.65 + Math.max(0, held.vy) * SCHRITT * 2;
+    const seitlich = held.x + 10 < g.x + g.w && held.x + held.w - 10 > g.x && fuss > g.y + 12 && held.y + 8 < g.y + g.h;
     if (vonOben) {
       held.y = g.y - held.h;
       held.vy = steuerung.gedrueckt('ok') ? -900 : -560;
+      held.doppel = false;
       if (typ.stampfbar) { besiege(g, 0, 'platt'); g.h = 12; g.y += 18; }
       else heldGetroffen();
     } else if (held.schild === 'vorn' && zumHelden === -held.blick) {
@@ -361,7 +372,7 @@ function gegnerSchritt(dt) {
       held.vx = -held.blick * 120;
       spiel.klang('block');
       funken(heldMitte + held.blick * 18, held.y + 30);
-    } else heldGetroffen();
+    } else if (seitlich) heldGetroffen();
   }
 }
 
@@ -371,7 +382,8 @@ function bossSchritt(dt) {
   if (!arenaAktiv && !bossWeg && held.x > welt.arena.von + 3 * T) {
     arenaAktiv = true;
     klang.spieleMusik('boss');
-    zeigeInfo('maulwurf', () => { boss.zustand = 'start'; boss.uhr = 0.7; });
+    entdeckt('maulwurf', boss.x + boss.w / 2, boss.y);
+    boss.zustand = 'start'; boss.uhr = 1.4;
     return;
   }
   if (!arenaAktiv && !boss.tot) return;
@@ -380,9 +392,10 @@ function bossSchritt(dt) {
   const schwert = schwertBereich(held);
   if (schwert && ueberlappt(boss, schwert)) bossGetroffen(boss, spiel);
   if (bossOben(boss) && ueberlappt(held, boss, 10)) {
-    const vonOben = held.vy > 40 && held.y + held.h - boss.y < 26 + held.vy * SCHRITT * 2;
+    const vonOben = held.vy > -80 && held.y + held.h <= boss.y + boss.h * 0.5 + Math.max(0, held.vy) * SCHRITT * 2;
     if (vonOben) {
       held.vy = -950;
+      held.doppel = false;
       held.y = boss.y - held.h;
       bossGetroffen(boss, spiel);
     } else if (boss.schutz <= 0) heldGetroffen();
@@ -496,12 +509,33 @@ function heldGetroffen() {
     for (let i = 0; i < 8; i++) {
       partikel.push({ art: 'ziegel', farbe: '#c9d3df', x: held.x + held.w / 2, y: held.y + 20, vx: (Math.random() - 0.5) * 400, vy: -300 - Math.random() * 300, leben: 0.9, max: 0.9, dreh: i });
     }
-  } else heldStirbt();
+  } else if (mein.leicht && herzen > 1) herzVerlieren();
+  else heldStirbt();
 }
 
-function heldStirbt() {
+/** Leicht-Modus: ein Herz weg, kurz unverwundbar, weiter geht's. */
+function herzVerlieren() {
+  const held = spiel.held;
+  herzen--;
+  held.unverwundbar = 1.8;
+  held.vy = Math.min(held.vy, -350);
+  spiel.klang('treffer');
+  textPartikel(held.x + held.w / 2, held.y - 10, '−♥');
+  hudAktualisieren();
+}
+
+function heldStirbt(gefallen = false) {
   const held = spiel.held;
   if (held.tot) return;
+  if (mein.leicht && gefallen && herzen > 1 && sicher) {
+    // Ins Loch gefallen: Herz weg und zurück auf den letzten sicheren Boden
+    herzen--;
+    held.x = sicher.x; held.y = sicher.y; held.vx = 0; held.vy = 0;
+    held.unverwundbar = 1.8;
+    spiel.klang('treffer');
+    hudAktualisieren();
+    return;
+  }
   held.tot = true;
   held.todZeit = 0;
   held.vy = -820;
@@ -608,7 +642,7 @@ function zeichne() {
     const bw = 260, bx = sichtB / 2 - bw / 2, by = SICHT_H - 40;
     ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.strokeStyle = UMRISS; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.roundRect(bx - 6, by - 26, bw + 12, 46, 12); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = UMRISS; ctx.font = '900 15px ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = UMRISS; ctx.font = '700 15px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText(BOSS_INFO.name, sichtB / 2, by - 8);
     for (let i = 0; i < boss.max; i++) {
       const w = (bw - (boss.max - 1) * 8) / boss.max;
@@ -638,7 +672,7 @@ function zeichnePartikel(p) {
     ctx.restore();
   } else if (p.art === 'text') {
     ctx.globalAlpha = Math.min(1, a * 2);
-    ctx.font = '900 20px ui-rounded, system-ui, sans-serif';
+    ctx.font = '700 20px Fredoka, ui-rounded, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.lineWidth = 5; ctx.strokeStyle = UMRISS; ctx.strokeText(p.text, p.x, p.y);
     ctx.fillStyle = '#fff'; ctx.fillText(p.text, p.x, p.y);
@@ -652,7 +686,7 @@ function hudSetze(id, wert) {
   if (hudWerte[id] === wert) return;
   hudWerte[id] = wert;
   const el = document.getElementById(id);
-  if (id === 'hud-stufe') el.innerHTML = wert; else el.textContent = wert;
+  if (id === 'hud-stufe' || id === 'hud-herzen') el.innerHTML = wert; else el.textContent = wert;
 }
 function hudAktualisieren(neu = false) {
   if (!spiel.welt) return;
@@ -664,6 +698,15 @@ function hudAktualisieren(neu = false) {
   hudSetze('hud-muenzen', String(muenzen));
   hudSetze('hud-muenzen-max', `/${spiel.welt.muenzenGesamt}`);
   hudSetze('hud-punkte', `${punkte} P`);
+  hudSetze('hud-herzen', mein.leicht ? '♥'.repeat(herzen) + '<span class="leer">' + '♥'.repeat(3 - herzen) + '</span>' : '');
+  document.getElementById('hud-herzen').hidden = !mein.leicht;
+}
+
+function badgeAktualisieren(neu = false) {
+  const b = document.getElementById('info-zahl');
+  b.textContent = ungelesen.size;
+  b.hidden = ungelesen.size === 0;
+  if (neu) { b.classList.remove('hupf'); void b.offsetWidth; b.classList.add('hupf'); }
 }
 
 // ============================================================
@@ -671,13 +714,13 @@ function hudAktualisieren(neu = false) {
 // ============================================================
 
 const ebene = document.getElementById('ebene');
-let vorschau = null;                // kleine Leinwand, die mitanimiert wird
+let vorschauen = [];                // kleine Leinwände, die mitanimiert werden
 
 function zeigeEbene(html, durchsichtig = false) {
   ebene.innerHTML = html;
   ebene.hidden = false;
   ebene.classList.toggle('durchsichtig', durchsichtig);
-  vorschau = ebene.querySelector('canvas[data-vorschau]');
+  vorschauen = [...ebene.querySelectorAll('canvas[data-vorschau]')];
   const standard = ebene.querySelector('[data-standard]');
   if (standard && !istTouch) standard.focus();
 }
@@ -685,7 +728,7 @@ function zeigeEbene(html, durchsichtig = false) {
 function versteckeEbene() {
   ebene.hidden = true;
   ebene.innerHTML = '';
-  vorschau = null;
+  vorschauen = [];
 }
 
 function menueKnoepfe() { return [...ebene.querySelectorAll('button:not([disabled])')]; }
@@ -719,7 +762,10 @@ ebene.addEventListener('click', (e) => {
   else if (a === 'mantel') { klang.vergissMusik(); zurueckZumMantel(); }
   else if (a === 'weiter') weiter();
   else if (a === 'neu') { versteckeEbene(); starteLevel(levelNr, 0); }
-  else if (a === 'info-zu') schliesseInfo();
+  else if (a === 'lex') zeigeLexikon(lexikonVon, knopf.dataset.art);
+  else if (a === 'lex-zu') schliesseLexikon();
+  else if (a === 'infos') zeigeLexikon('titel');
+  else if (a === 'modus') { mein.leicht = knopf.dataset.wert === 'leicht'; speichern(); zeigeTitel(); }
   else if (a === 'naechstes') starteLevel(levelNr + 1, spiel.held.stufe);
   else if (a === 'musik' || a === 'toene') {
     einst[a] = !einst[a];
@@ -751,11 +797,16 @@ function zeigeTitel() {
         <p>${HELD_NAME} packt sein Pausenbrot ein und läuft los: über Wiesen, durch Wälder, unter die Erde,
         ans Meer, auf Berge und bis hinauf in die Wolken.</p>
       </div>
+      <div class="modus-wahl" role="group" aria-label="Spielmodus">
+        <button data-aktion="modus" data-wert="normal" aria-pressed="${!mein.leicht}"><b>Normal</b><small>Ein Treffer ohne Ausrüstung = Level neu</small></button>
+        <button data-aktion="modus" data-wert="leicht" aria-pressed="${!!mein.leicht}"><b>Leicht ♥♥♥</b><small>3 Herzen, erst dann Level neu</small></button>
+      </div>
       <p class="hinweis-quer">Tipp: Das iPad quer halten.</p>
       <div class="reihe">
         <button class="gross haupt" data-aktion="weiterspielen" data-standard>${mein.level[1]?.geschafft ? `Weiter: Level ${weiterNr}` : 'Spielen'}</button>
         <button class="gross" data-aktion="levelwahl">Level wählen</button>
         <button class="gross" data-aktion="hilfe" data-zurueck="titel">Steuerung</button>
+        <button class="gross" data-aktion="infos">Infos${ungelesen.size ? ` <span class="zahl">${ungelesen.size}</span>` : ''}</button>
       </div>
       <button class="klein-link" data-aktion="mantel">Zurück zur Sammlung</button>
     </div>`);
@@ -789,6 +840,7 @@ function zeigeHilfe(zurueck = 'titel') {
         <li><b>iPad:</b> links das Steuerkreuz (laufen, Schild hoch/runter), rechts der große Knopf zum Springen und der kleine für Schwert oder Pfeil.</li>
         <li><b>Tastatur:</b> Pfeiltasten laufen, Leertaste springt, X schlägt/schießt, Esc = Pause.</li>
         <li><b>Controller:</b> Steuerkreuz/Stick laufen, A springt, B/X/Y schlägt/schießt, Start = Pause.</li>
+        <li><b>Doppelsprung:</b> In der Luft nochmal springen – so kommst du an hohe Kisten und Ausrüstung.</li>
         <li><b>Länger drücken</b> = höher springen. Auf Gegner springen und dabei den Sprungknopf halten = extra hoch.</li>
         <li><b>Schild:</b> Mit Rüstung <b>hoch</b> halten = Schild über den Kopf, <b>runter</b> halten = Schild nach vorn.</li>
         <li><b>Treffer:</b> Mit Ausrüstung verlierst du sie. Ohne Ausrüstung beginnt das Level von vorn.</li>
@@ -824,47 +876,95 @@ function weiter() {
   klang.spieleMusik(arenaAktiv ? 'boss' : spiel.welt.def.musik);
 }
 
-// ---------- Infokasten zu neuen Gegnern und Ausrüstung ----------
-function zeigeInfo(art, danach = null) {
-  modus = 'info';
-  nachInfo = danach;
-  touch.alleLos();
-  klang.spiele('info');
-  let titel, zeilen, vorschauArt = art;
+// ---------- Info-Lexikon (das i oben) ----------
+const LEXIKON = [
+  { art: 'stufe1', gruppe: 'Ausrüstung' }, { art: 'stufe2', gruppe: 'Ausrüstung' }, { art: 'stufe3', gruppe: 'Ausrüstung' },
+  ...Object.keys(GEGNER).map((art) => ({ art, gruppe: 'Gegner' })),
+  { art: 'maulwurf', gruppe: 'Endgegner' },
+];
+
+function eintragText(art) {
   if (art.startsWith('stufe')) {
     const t = HELD_TIPPS[art.slice(5)];
-    titel = t.titel;
-    zeilen = `<p style="margin:0;font-size:17px">${t.text}</p>`;
-  } else {
-    const info = art === 'maulwurf' ? BOSS_INFO : GEGNER[art].info;
-    titel = info.name;
-    zeilen = `<dl>
-      <dt>Kann:</dt><dd>${info.faehigkeit}</dd>
-      <dt>Angriff:</dt><dd>${info.angriff}</dd>
-      <dt>Schwach:</dt><dd>${info.schwachstelle}</dd>
-    </dl>`;
+    return { titel: t.titel, html: `<p>${t.text}</p>` };
   }
-  zeigeEbene(`
-    <div class="info">
-      <canvas data-vorschau="${vorschauArt}"></canvas>
-      <div><span class="neu">${art === 'maulwurf' ? 'ENDGEGNER' : art.startsWith('stufe') ? 'NEUE AUSRÜSTUNG' : 'NEUER GEGNER'}</span><h2>${titel}</h2></div>
-      <div>${zeilen}</div>
-      <div class="reihe"><button class="gross haupt" data-aktion="info-zu" data-standard>Los geht's!</button></div>
-    </div>`, true);
+  const info = art === 'maulwurf' ? BOSS_INFO : GEGNER[art].info;
+  return {
+    titel: info.name,
+    html: `<dl>
+      <dt>Kann</dt><dd>${info.faehigkeit}</dd>
+      <dt>Angriff</dt><dd>${info.angriff}</dd>
+      <dt>Schwäche</dt><dd>${info.schwachstelle}</dd>
+    </dl>`,
+  };
 }
 
-function schliesseInfo() {
-  const art = vorschau?.dataset.vorschau;
-  if (art) { gesehen.add(art); mein.gesehen = [...gesehen]; speichern(); }
-  versteckeEbene();
-  modus = 'spiel';
-  const danach = nachInfo;
-  nachInfo = null;
-  danach?.();
+/** Etwas Neues entdeckt: kleines i fliegt vom Gegner zum Info-Knopf, rote Zahl zählt hoch. */
+function entdeckt(art, weltX, weltY) {
+  if (gesehen.has(art)) return;
+  gesehen.add(art);
+  ungelesen.add(art);
+  mein.gesehen = [...gesehen];
+  mein.neu = [...ungelesen];
+  speichern();
+  klang.spiele('info');
+  const i = document.createElement('div');
+  i.className = 'flieg-i';
+  i.textContent = 'i';
+  const sx = ((weltX - kam.x) * skala) / dpr, sy = ((weltY - kam.y) * skala) / dpr - 30;
+  i.style.left = `${sx}px`; i.style.top = `${sy}px`;
+  document.body.append(i);
+  const ziel = document.getElementById('info-knopf').getBoundingClientRect();
+  requestAnimationFrame(() => i.classList.add('auf'));
+  setTimeout(() => {
+    i.classList.add('fliegt');
+    i.style.transform = `translate(${ziel.left + ziel.width / 2 - sx}px, ${ziel.top + ziel.height / 2 - sy}px) scale(.4)`;
+  }, 650);
+  setTimeout(() => { i.remove(); badgeAktualisieren(true); }, 1300);
+}
+
+function zeigeLexikon(von = 'spiel', auswahl = null) {
+  if (von === 'spiel' && modus !== 'spiel' && modus !== 'lexikon') return;
+  lexikonVon = von;
+  if (modus === 'spiel') { modus = 'lexikon'; klang.stoppeMusik(); touch.alleLos(); }
+  const neu = new Set(ungelesen);
+  ungelesen.clear();
+  mein.neu = [];
+  speichern();
+  badgeAktualisieren();
+  const sichtbar = LEXIKON.filter((e) => gesehen.has(e.art));
+  auswahl ??= sichtbar.find((e) => neu.has(e.art))?.art ?? sichtbar[0]?.art ?? null;
+  let gruppe = '';
+  const liste = LEXIKON.map((e) => {
+    const kopf = e.gruppe !== gruppe ? `<h3>${(gruppe = e.gruppe)}</h3>` : '';
+    if (!gesehen.has(e.art)) return `${kopf}<button class="lex-eintrag zu" disabled><span class="lex-bild">?</span><span>Noch nicht entdeckt</span></button>`;
+    return `${kopf}<button class="lex-eintrag" data-aktion="lex" data-art="${e.art}" aria-pressed="${e.art === auswahl}">
+      <canvas data-vorschau="${e.art}"></canvas><span>${eintragText(e.art).titel}</span>${neu.has(e.art) ? '<em>NEU</em>' : ''}</button>`;
+  }).join('');
+  const detail = auswahl ? eintragText(auswahl) : null;
+  zeigeEbene(`
+    <div class="karte lexikon">
+      <h2>Infos</h2>
+      <div class="lex-inhalt">
+        <div class="lex-liste">${liste}</div>
+        <div class="lex-detail">${detail
+          ? `<canvas data-vorschau="${auswahl}" class="gross-bild"></canvas><h2>${detail.titel}</h2>${detail.html}`
+          : '<p>Noch nichts entdeckt. Lauf los!</p>'}</div>
+      </div>
+      <div class="reihe"><button class="gross haupt" data-aktion="lex-zu" data-standard>${von === 'spiel' ? 'Weiter spielen' : 'Zurück'}</button></div>
+    </div>`);
+  ebene.querySelector('.lex-eintrag[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
+}
+
+function schliesseLexikon() {
+  if (lexikonVon === 'spiel') weiter(); else zeigeTitel();
 }
 
 function zeichneVorschauen() {
-  if (!vorschau) return;
+  for (const v of vorschauen) zeichneEineVorschau(v);
+}
+
+function zeichneEineVorschau(vorschau) {
   const art = vorschau.dataset.vorschau;
   if (art === 'stufen' || art.startsWith('stufe')) {
     const c = vorschau.getContext('2d');
@@ -888,7 +988,7 @@ function zeichneVorschauen() {
       zeichneJunge(c, fake, p, zeit);
       c.restore();
       if (art === 'stufen') {
-        c.font = '800 13px ui-rounded, system-ui, sans-serif'; c.textAlign = 'center'; c.fillStyle = UMRISS;
+        c.font = '700 13px Fredoka, ui-rounded, system-ui, sans-serif'; c.textAlign = 'center'; c.fillStyle = UMRISS;
         c.fillText(STUFEN[st].name, x, 14);
       }
     });
@@ -902,7 +1002,7 @@ function zeigeErgebnis() {
   const welt = spiel.welt;
   const alle = muenzen >= welt.muenzenGesamt;
   const muenzPunkte = muenzen * 100;
-  const zeitPunkte = Math.max(0, Math.round(300 - levelZeit)) * 10;
+  const zeitPunkte = Math.max(0, Math.round(420 - levelZeit)) * 10;
   const kronePunkte = alle ? 5000 : 0;
   const summe = punkte + muenzPunkte + zeitPunkte + kronePunkte;
   const sterne = 1 + (alle ? 1 : 0) + (getroffen ? 0 : 1);
@@ -975,6 +1075,9 @@ function schleife(jetzt) {
 }
 
 richteVollbildEin(document.getElementById('vollbild'));
+// Erst die Spielschrift laden, damit auch die gezeichneten Texte sie benutzen
+await Promise.race([document.fonts?.load('700 30px Fredoka'), new Promise((ok) => setTimeout(ok, 1500))]).catch(() => {});
+badgeAktualisieren();
 zeigeTitel();
 requestAnimationFrame(schleife);
 
@@ -983,4 +1086,5 @@ window.jumprun = {
   spiel, starteLevel,
   get modus() { return modus; }, get kam() { return kam; }, get boss() { return boss; },
   allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
+  get herzen() { return herzen; }, get gegner() { return gegner; },
 };
