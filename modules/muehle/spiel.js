@@ -137,6 +137,7 @@ function zeichne() {
     if (warnungen.has(p)) klassen.push('warnung');
     if (letzterZug && p === letzterZug.von && !b[p]) klassen.push('war-hier');
     if (p === cursor) klassen.push('cursor');
+    if (ziehen?.aktiv && p === ziehen.von) klassen.push('gezogen');
     teile += `<g class="${klassen.join(' ')}" data-p="${p}" transform="translate(${x} ${y})">
       <circle class="ring" r="58"/>${inhalt}
       ${warnungen.has(p) ? '<g class="warn-zeichen"><circle r="20" cx="38" cy="-38"/><text x="38" y="-30" text-anchor="middle">!</text></g>' : ''}
@@ -533,6 +534,7 @@ $('ebene').addEventListener('click', (e) => {
 // ============================================================
 
 $('figuren').addEventListener('click', (e) => {
+  if (klickSperre) return; // Klick nach dem Ziehen mit dem Finger nicht doppelt zählen
   const g = e.target.closest('[data-p]');
   if (g) tippe(Number(g.dataset.p));
 });
@@ -582,6 +584,85 @@ function bewege(richtung) {
   }
   zeichne();
 }
+
+// ---------- Steine mit dem Finger ziehen (Schieben und Springen) ----------
+// Antippen funktioniert weiterhin. Wer den Stein festhält und bewegt,
+// zieht ihn direkt auf das Ziel.
+let ziehen = null;      // { von, x0, y0, aktiv, schwebe, hover }
+let klickSperre = false;
+
+/** Welcher Brettpunkt liegt unter dem Finger? (klappt auch beim schrägen Holzbrett) */
+function punktUnter(x, y) {
+  for (const el of document.elementsFromPoint(x, y)) {
+    const g = el.closest?.('#figuren [data-p]');
+    if (g) return Number(g.dataset.p);
+  }
+  return -1;
+}
+
+function zieheEnde() {
+  ziehen?.schwebe?.remove();
+  ziehen = null;
+}
+
+$('brett').addEventListener('pointerdown', (e) => {
+  const g = e.target.closest('#figuren [data-p]');
+  if (!g || !anDerReihe() || wartetSchlag || R.phase(s) === 'setzen' || e.button > 0) return;
+  const p = Number(g.dataset.p);
+  if (s.brett[p] !== s.amZug) return;
+  ziehen = { von: p, x0: e.clientX, y0: e.clientY, aktiv: false, schwebe: null, hover: -1 };
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!ziehen) return;
+  if (!ziehen.aktiv) {
+    if (Math.hypot(e.clientX - ziehen.x0, e.clientY - ziehen.y0) < 10) return;
+    ziehen.aktiv = true;
+    // Finger festhalten, auch wenn das Brett gleich neu gezeichnet wird
+    try { $('brett').setPointerCapture(e.pointerId); } catch { /* egal */ }
+    auswahl = ziehen.von;
+    zeichne();
+    const groesse = $('brett').getBoundingClientRect().width * 0.11;
+    ziehen.schwebe = document.createElement('div');
+    ziehen.schwebe.className = 'schwebe-stein';
+    ziehen.schwebe.style.width = ziehen.schwebe.style.height = `${groesse}px`;
+    ziehen.schwebe.innerHTML = steinSvg(optik, s.amZug);
+    document.body.append(ziehen.schwebe);
+  }
+  ziehen.schwebe.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -60%)`;
+  const p = punktUnter(e.clientX, e.clientY);
+  const neu = ziele().includes(p) ? p : -1;
+  if (neu !== ziehen.hover) {
+    document.querySelector('#figuren .ziel-hover')?.classList.remove('ziel-hover');
+    if (neu >= 0) document.querySelector(`#figuren [data-p="${neu}"]`)?.classList.add('ziel-hover');
+    ziehen.hover = neu;
+  }
+});
+
+window.addEventListener('pointerup', (e) => {
+  if (!ziehen) return;
+  if (!ziehen.aktiv) { ziehen = null; return; } // nur angetippt: das erledigt der Klick
+  const von = ziehen.von;
+  const ziel = punktUnter(e.clientX, e.clientY);
+  zieheEnde();
+  klickSperre = true;
+  setTimeout(() => { klickSperre = false; }, 50);
+  if (ziele().includes(ziel)) {
+    basisZug(von, ziel);
+  } else {
+    // zurück an den alten Platz
+    auswahl = -1;
+    if (ziel !== von) spiele('fehler', optik);
+    zeichne();
+  }
+});
+
+window.addEventListener('pointercancel', () => {
+  if (!ziehen) return;
+  const warAktiv = ziehen.aktiv;
+  zieheEnde();
+  if (warAktiv) { auswahl = -1; zeichne(); }
+});
 
 const steuerung = erstelleSteuerung();
 ['hoch', 'runter', 'links', 'rechts'].forEach((r) => steuerung.bei(r, () => bewege(r)));
