@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v8';
+const VERSION = 'v9';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
