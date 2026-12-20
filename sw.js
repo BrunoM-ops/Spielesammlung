@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v10';
+const VERSION = 'v11';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -66,6 +66,13 @@ const DATEIEN = [
   'modules/jumprun/schrift/fredoka-500.woff2',
   'modules/jumprun/schrift/fredoka-600.woff2',
   'modules/jumprun/schrift/fredoka-700.woff2',
+  'modules/ausbrecher/index.html',
+  'modules/ausbrecher/ausbrecher.css',
+  'modules/ausbrecher/spiel.js',
+  'modules/ausbrecher/welt.js',
+  'modules/ausbrecher/level.js',
+  'modules/ausbrecher/optiken.js',
+  'modules/ausbrecher/klang.js',
 ];
 
 self.addEventListener('install', (e) => {

@@ -1,0 +1,244 @@
+/* ============================================================
+   AUSBRECHER – Anzeige, Knöpfe und Menüs
+   (das Spielfeld selbst wird auf die Leinwand gezeichnet)
+   Drei Optiken über die Klasse am <body>: optik-edel, optik-dos, optik-space
+   ============================================================ */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0620; }
+
+body {
+  /* Farben und Schriften, je Optik unten überschrieben */
+  --schrift: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --text: #fff;
+  --leise: rgba(255,255,255,.65);
+  --flaeche: rgba(27,18,64,.92);
+  --rand: 3px solid #140f2b;
+  --schatten: 4px 4px 0 #140f2b;
+  --radius: 14px;
+  --knopf: #2a1f5c;
+  --knopf-text: #fff;
+  --haupt: #ffd23f;
+  --haupt-text: #140f2b;
+  --gut: #3ddc97;
+  --schlecht: #ff4d6d;
+  --akzent: #ffd23f;
+  font-family: var(--schrift);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+body.optik-edel {
+  --schrift: Georgia, "Times New Roman", serif;
+  --text: #f1e6c8;
+  --leise: rgba(241,230,200,.6);
+  --flaeche: rgba(18,20,25,.94);
+  --rand: 1px solid #c8a75a;
+  --schatten: 0 10px 30px rgba(0,0,0,.55);
+  --radius: 6px;
+  --knopf: #1c1f26;
+  --knopf-text: #f1e6c8;
+  --haupt: #d4af37;
+  --haupt-text: #16130b;
+  --gut: #8fd1ab;
+  --schlecht: #e28a96;
+  --akzent: #d4af37;
+  background: #0b0c10;
+}
+
+body.optik-dos {
+  --schrift: "Courier New", Courier, monospace;
+  --text: #fff;
+  --leise: #AAAAAA;
+  --flaeche: #0000AA;
+  --rand: 4px double #fff;
+  --schatten: 8px 8px 0 #000;
+  --radius: 0;
+  --knopf: #AAAAAA;
+  --knopf-text: #000;
+  --haupt: #55FFFF;
+  --haupt-text: #000;
+  --gut: #55FF55;
+  --schlecht: #FF5555;
+  --akzent: #FFFF55;
+  background: #0000AA;
+  text-transform: uppercase;
+}
+
+button { font: inherit; color: inherit; cursor: pointer; text-transform: inherit; }
+button:focus { outline: none; }
+button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
+
+#leinwand { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+/* ---------- Anzeige oben ---------- */
+.hud {
+  position: fixed; left: 0; right: 0; top: 0;
+  display: flex; align-items: center; gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 10px) 0 calc(env(safe-area-inset-left) + 10px + 46px + 8px);
+  pointer-events: none;
+  font-weight: 800;
+}
+.knopf, .feld {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 44px; padding: 0 12px;
+  border: var(--rand); border-radius: var(--radius);
+  background: var(--flaeche);
+  box-shadow: var(--schatten);
+  font-size: 17px; white-space: nowrap;
+}
+.knopf { pointer-events: auto; }
+.knopf.rund { width: 46px; padding: 0; justify-content: center; }
+.knopf svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+.leise { color: var(--leise); font-weight: 700; font-size: 14px; }
+#hud-level { font-size: 15px; }
+.leben { color: var(--schlecht); letter-spacing: 1px; }
+.effekte { display: flex; gap: 6px; flex: 1; min-width: 0; overflow: hidden; }
+.chip {
+  display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 9px;
+  border-radius: 999px; font-size: 13px; font-weight: 800; white-space: nowrap;
+  background: var(--gut); color: #10241a; border: 2px solid rgba(0,0,0,.35);
+}
+.chip.schlecht { background: var(--schlecht); color: #2b0a12; }
+.chip i { font-style: normal; opacity: .75; font-variant-numeric: tabular-nums; }
+body.optik-dos .chip { border-radius: 0; border: 0; }
+body.optik-edel .chip { background: transparent; color: var(--gut); border: 1px solid currentColor; }
+body.optik-edel .chip.schlecht { color: var(--schlecht); }
+
+.optik-wahl {
+  pointer-events: auto; display: inline-flex; height: 44px; padding: 3px;
+  border: var(--rand); border-radius: var(--radius); background: var(--flaeche); box-shadow: var(--schatten);
+}
+.optik-wahl button {
+  border: 0; background: none; padding: 0 10px; border-radius: calc(var(--radius) - 3px);
+  font-weight: 800; font-size: 14px; color: var(--leise);
+}
+.optik-wahl button[aria-pressed="true"] { background: var(--haupt); color: var(--haupt-text); }
+body.optik-dos .optik-wahl button { color: #000; }
+body.optik-dos .optik-wahl button[aria-pressed="true"] { background: #000; color: #fff; }
+
+#ton-knopf .aus { display: none; }
+#ton-knopf[aria-pressed="false"] .an { display: none; }
+#ton-knopf[aria-pressed="false"] .aus { display: block; }
+#vollbild[aria-pressed="true"] { background: var(--haupt); color: var(--haupt-text); }
+
+/* Haus-Knopf oben links, immer sichtbar (auch über den Menüs) */
+.haus {
+  position: fixed; z-index: 5;
+  top: calc(env(safe-area-inset-top) + 8px); left: calc(env(safe-area-inset-left) + 10px);
+}
+.haus svg { stroke-width: 2.4; }
+
+/* DOS: obere Leiste grau wie beim alten PC */
+body.optik-dos .hud .feld, body.optik-dos .hud .knopf, body.optik-dos .optik-wahl, body.optik-dos .haus {
+  background: #AAAAAA; color: #000; border: 0; box-shadow: none;
+}
+body.optik-dos .hud .leise { color: #333; }
+body.optik-dos .leben { color: #AA0000; }
+
+/* schmale Bildschirme: Beschriftungen sparen */
+@media (max-width: 900px) {
+  .hud .leise, #hud-level small { display: none; }
+  .optik-wahl button { padding: 0 7px; font-size: 13px; }
+}
+
+/* ---------- Ebene für Menüs ---------- */
+.ebene {
+  position: fixed; inset: 0; z-index: 3;
+  display: grid; place-items: center;
+  padding: calc(env(safe-area-inset-top) + 64px) 16px calc(env(safe-area-inset-bottom) + 12px);
+  background: rgba(5, 3, 15, .45);
+  overflow: auto;
+}
+body.optik-dos .ebene { background: rgba(0,0,0,.35); }
+.ebene[hidden] { display: none; }
+.karte {
+  width: min(720px, 100%);
+  padding: 22px 26px;
+  border: var(--rand); border-radius: calc(var(--radius) + 8px);
+  background: var(--flaeche);
+  box-shadow: var(--schatten);
+  text-align: center;
+}
+body.optik-dos .karte { border-radius: 0; outline: 4px solid #0000AA; }
+.karte h1 { margin: 0; font-size: clamp(34px, 6vw, 54px); line-height: 1; letter-spacing: .5px; }
+.karte h2 { margin: 0 0 10px; font-size: 30px; }
+.karte p { margin: 8px 0; font-size: 17px; line-height: 1.4; color: var(--leise); }
+.untertitel { margin: 4px 0 14px !important; font-size: 16px !important; }
+body.optik-space .karte h1, body.optik-space .karte h2 {
+  font-family: "Avenir Next Condensed", "Arial Black", Impact, sans-serif; font-weight: 900; color: var(--akzent);
+  -webkit-text-stroke: 1.5px #140f2b; text-shadow: 3px 3px 0 #140f2b; letter-spacing: 1px; font-style: italic;
+}
+body.optik-edel .karte h1 { font-weight: 400; letter-spacing: 6px; text-transform: uppercase; color: var(--akzent); font-size: clamp(30px, 5vw, 44px); }
+body.optik-edel .karte h2 { font-weight: 400; letter-spacing: 3px; color: var(--akzent); }
+body.optik-dos .karte h1, body.optik-dos .karte h2 { color: var(--akzent); }
+
+.reihe { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px; }
+.ebene button.gross {
+  min-height: 50px; padding: 8px 20px; font-size: 18px; font-weight: 800;
+  border: var(--rand); border-radius: var(--radius); background: var(--knopf); color: var(--knopf-text);
+  box-shadow: var(--schatten);
+}
+.ebene button.gross.haupt { background: var(--haupt); color: var(--haupt-text); }
+body.optik-edel .ebene button.gross { box-shadow: none; }
+body.optik-dos .ebene button.gross { border: 0; box-shadow: 4px 4px 0 #000; }
+.ebene button.gross:active { transform: translate(2px, 2px); }
+.ebene button small { display: block; font-size: 13px; font-weight: 700; opacity: .75; }
+.klein-link { margin-top: 12px; border: 0; background: none; color: var(--leise); text-decoration: underline; font-size: 15px; }
+
+/* Level-Auswahl */
+.levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0 4px; }
+.levelkarte {
+  position: relative; min-height: 78px; padding: 8px 6px;
+  border: var(--rand); border-radius: var(--radius); background: var(--knopf); color: var(--knopf-text);
+  font-weight: 800; font-size: 16px; line-height: 1.15;
+}
+.levelkarte small { display: block; font-size: 12px; opacity: .7; margin-bottom: 2px; }
+.levelkarte .sterne { display: block; margin-top: 4px; color: var(--akzent); letter-spacing: 2px; font-size: 15px; }
+body.optik-dos .levelkarte .sterne { color: #AA5500; }
+.sterne .leer { opacity: .25; }
+.levelkarte:disabled { opacity: .45; cursor: default; }
+.levelkarte .schloss { position: absolute; top: 4px; right: 6px; font-size: 14px; }
+body.optik-dos .levelkarte { border: 0; }
+
+/* Schwierigkeit */
+.stufen-wahl { display: inline-flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
+.stufen-wahl button {
+  padding: 6px 14px; border: var(--rand); border-radius: var(--radius); background: var(--knopf); color: var(--knopf-text);
+  font-weight: 800; font-size: 15px;
+}
+.stufen-wahl button[aria-pressed="true"] { background: var(--haupt); color: var(--haupt-text); }
+body.optik-dos .stufen-wahl button { border: 0; }
+.stufen-wahl small { display: block; font-size: 12px; opacity: .75; font-weight: 700; }
+
+/* Extras-Erklärung */
+.extras-liste { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; text-align: left; margin: 8px 0; }
+.extras-liste h3 { grid-column: span 1; margin: 6px 0 2px; font-size: 16px; }
+.extras-spalte { display: grid; gap: 6px; align-content: start; }
+.extra-zeile { display: grid; grid-template-columns: 58px 1fr; align-items: center; gap: 8px; font-size: 14px; line-height: 1.25; }
+.extra-zeile b { display: block; font-size: 15px; }
+.extra-zeile canvas { width: 58px; height: 30px; }
+.extra-zeile span { color: var(--leise); }
+.gut-titel { color: var(--gut); }
+.schlecht-titel { color: var(--schlecht); }
+
+.ergebnis-sterne { font-size: 46px; letter-spacing: 6px; color: var(--akzent); margin: 6px 0; }
+body.optik-dos .ergebnis-sterne { color: #FFFF55; }
+.zahlen { display: flex; gap: 22px; justify-content: center; font-size: 18px; margin: 6px 0; }
+.zahlen b { display: block; font-size: 28px; color: var(--text); }
+.zahlen span { color: var(--leise); }
+.rekorde { list-style: none; padding: 0; margin: 8px auto; max-width: 380px; text-align: left; font-size: 16px; }
+.rekorde li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,.12); }
+.rekorde li.neu { color: var(--akzent); font-weight: 800; }
+.tipp { font-size: 14px !important; }
+
+@media (max-height: 700px) {
+  .karte { padding: 14px 18px; }
+  .levelkarte { min-height: 64px; }
+  .karte p { font-size: 15px; }
+}

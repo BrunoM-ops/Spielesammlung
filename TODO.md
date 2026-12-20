@@ -13,3 +13,8 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 - [x] Haus-Knopf ⌂ in jedem Spiel oben links: immer sichtbar, führt zur Spielesammlung.
 - [x] Laufende Partie wird beim Verlassen gemerkt, beim nächsten Öffnen kommt „Weiterspielen?“ (Mühle, Schach, Jump & Run; Mensch ärgere dich nicht hatte das schon).
 - [ ] Idee: In der Spielesammlung bei Spielen mit offener Partie ein kleines ▶-Zeichen auf der Kachel zeigen.
+
+## Ausbrecher (Breakout)
+
+- [ ] Auf dem iPad testen: Ist das Tempo in „Leicht“ gut für Kinder? Sind die Extras zu häufig oder zu selten?
+- [ ] Ideen für später: mehr Level, Endgegner-Level, eigener Level-Baukasten (Text-Karten in `modules/ausbrecher/level.js`).
