@@ -1,0 +1,461 @@
+// ============================================================
+//  JUMP & RUN – Gegner der Wiese und der Endgegner
+//
+//  Jeder Gegner hat:
+//    info        Text für den Infokasten (Fähigkeit, Angriff, Schwachstelle)
+//    groesse     Kasten [Breite, Höhe]
+//    stampfbar   darf man draufspringen?
+//    bewege()    Verhalten pro Bild
+//    zeichne()   Comic-Zeichnung (Füße bei 0,0, Blick nach rechts)
+// ============================================================
+
+import { T, bewege, kanteVoraus } from './welt.js';
+import { UMRISS, fuelle, kreis, ellipse, rundesRechteck, glied, auge, bodenSchatten } from './zeichnen.js';
+
+const SCHWERKRAFT = 2200;
+
+function fallen(g, welt, dt) {
+  g.vy = Math.min(900, g.vy + SCHWERKRAFT * dt);
+  const r = bewege(g, welt, g.vx * dt, g.vy * dt);
+  if (r.boden) g.vy = 0;
+  g.amBoden = r.boden;
+  return r;
+}
+
+function laufen(g, welt, dt, tempo, vorsichtig) {
+  if (vorsichtig && g.amBoden && kanteVoraus(g, welt, g.blick)) g.blick *= -1;
+  g.vx = tempo * g.blick;
+  const r = fallen(g, welt, dt);
+  if (r.wand) g.blick *= -1;
+}
+
+// ---------- Hilfen fürs Zeichnen ----------
+function beinchen(ctx, x, y, zeit, versatz, farbe = UMRISS) {
+  const w = Math.sin(zeit * 18 + versatz) * 4;
+  ctx.strokeStyle = farbe; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + w, y); ctx.stroke();
+}
+
+function boeseBrauen(ctx, x, y, breite = 8) {
+  ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - breite / 2, y - 3); ctx.lineTo(x + breite / 2, y + 1); ctx.stroke();
+}
+
+// ============================================================
+export const GEGNER = {
+  kaefer: {
+    info: {
+      name: 'Krabbelkäfer',
+      faehigkeit: 'Krabbelt stur geradeaus – auch über jede Kante.',
+      angriff: 'Rempelt dich an.',
+      schwachstelle: 'Draufspringen, Schwert oder Pfeil.',
+    },
+    groesse: [40, 30], stampfbar: true, punkte: 100,
+    bewege(g, welt, dt) { laufen(g, welt, dt, 70, false); },
+    zeichne(ctx, g, zeit) {
+      bodenSchatten(ctx, 0, 0, 40);
+      for (const [x, v] of [[-10, 0], [0, 2], [10, 4]]) beinchen(ctx, x, 0, g.lauf, v);
+      ctx.beginPath(); ctx.ellipse(0, -14, 21, 15, 0, Math.PI, 0); ctx.lineTo(21, -6); ctx.quadraticCurveTo(0, -2, -21, -6); ctx.closePath();
+      fuelle(ctx, '#6a4fd1');
+      ctx.strokeStyle = UMRISS; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-2, -28); ctx.lineTo(-2, -5); ctx.stroke();
+      ctx.fillStyle = '#ffd23f';
+      for (const [x, y] of [[-12, -16], [7, -20], [12, -11], [-9, -24]]) { ctx.beginPath(); ctx.arc(x, y, 3.2, 0, 7); ctx.fill(); }
+      ctx.fillStyle = '#ffffff66'; ctx.beginPath(); ctx.ellipse(-8, -23, 6, 3, -0.4, 0, 7); ctx.fill();
+      kreis(ctx, 20, -12, 9, '#3a2d63');
+      auge(ctx, 22, -14, 3.6, 4.2, 1, 0.2);
+      boeseBrauen(ctx, 22, -19, 8);
+      glied(ctx, 24, -20, 30, -28, 2, UMRISS);
+    },
+  },
+
+  frosch: {
+    info: {
+      name: 'Hüpffrosch',
+      faehigkeit: 'Springt dir hinterher.',
+      angriff: 'Landet auf dir.',
+      schwachstelle: 'Draufspringen, Schwert oder Pfeil.',
+    },
+    groesse: [38, 32], stampfbar: true, punkte: 150,
+    bewege(g, welt, dt, spiel) {
+      g.uhr = (g.uhr ?? 1 + Math.random()) - dt;
+      if (g.amBoden) {
+        g.vx = 0;
+        g.blick = spiel.held.x + 15 > g.x + g.w / 2 ? 1 : -1;
+        if (g.uhr <= 0) { g.vy = -760; g.vx = 170 * g.blick; g.uhr = 1.5; spiel.klang('quak', g); }
+      }
+      fallen(g, welt, dt);
+    },
+    zeichne(ctx, g, zeit) {
+      const sprung = !g.amBoden;
+      const s = sprung ? 1.15 : 1 - Math.max(0, Math.sin(zeit * 3)) * 0.06;
+      if (!sprung) bodenSchatten(ctx, 0, 0, 38);
+      ctx.save(); ctx.scale(1 / s, s);
+      if (sprung) {
+        glied(ctx, -10, -10, -22, 4, 6, '#3f9e48');
+        glied(ctx, 8, -10, 18, 4, 6, '#3f9e48');
+      } else {
+        ellipse(ctx, -12, -6, 10, 6, '#3f9e48');
+        ellipse(ctx, 10, -4, 7, 4, '#3f9e48');
+      }
+      ellipse(ctx, 0, -15, 19, 14, '#5cc64a');
+      ellipse(ctx, 4, -10, 11, 7, '#d9f5a8', false);
+      kreis(ctx, -4, -29, 7, '#5cc64a'); kreis(ctx, 9, -29, 7, '#5cc64a');
+      auge(ctx, -4, -30, 4.5, 4.5, 1, 0); auge(ctx, 9, -30, 4.5, 4.5, 1, 0);
+      ctx.strokeStyle = UMRISS; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(9, -16, 8, 0.2, Math.PI - 0.8); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,120,110,.45)'; ctx.beginPath(); ctx.ellipse(15, -18, 3, 2, 0, 0, 7); ctx.fill();
+      ctx.restore();
+    },
+  },
+
+  biene: {
+    info: {
+      name: 'Brummbiene',
+      faehigkeit: 'Fliegt in Wellen hin und her – Wände sind ihr egal.',
+      angriff: 'Stupst dich mit dem Stachel.',
+      schwachstelle: 'Draufspringen oder Pfeil.',
+    },
+    groesse: [36, 30], stampfbar: true, punkte: 150, fliegt: true,
+    bewege(g, welt, dt) {
+      g.heimX ??= g.x; g.heimY ??= g.y - 20;
+      g.t = (g.t ?? 0) + dt;
+      const altX = g.x;
+      g.x = g.heimX + Math.sin(g.t * 0.7) * 150;
+      g.y = g.heimY + Math.sin(g.t * 2.8) * 42;
+      g.blick = g.x >= altX ? 1 : -1;
+    },
+    zeichne(ctx, g, zeit) {
+      const flap = Math.sin(zeit * 40);
+      ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.strokeStyle = 'rgba(43,35,56,.6)'; ctx.lineWidth = 2;
+      for (const dx of [-6, 4]) {
+        ctx.beginPath(); ctx.ellipse(dx, -30 - flap * 3, 8, 12 + flap * 3, -0.4, 0, 7); ctx.fill(); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(-20, -15); ctx.lineTo(-28, -13); ctx.lineTo(-20, -11); ctx.closePath(); fuelle(ctx, UMRISS, false);
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(0, -14, 19, 13, 0, 0, Math.PI * 2);
+      fuelle(ctx, '#ffcf2e');
+      ctx.clip();
+      ctx.fillStyle = UMRISS;
+      for (const x of [-12, -2]) ctx.fillRect(x, -30, 6, 34);
+      ctx.restore();
+      ctx.beginPath(); ctx.ellipse(0, -14, 19, 13, 0, 0, Math.PI * 2);
+      ctx.lineWidth = 3; ctx.strokeStyle = UMRISS; ctx.stroke();
+      auge(ctx, 11, -17, 4, 5, 1, 0);
+      boeseBrauen(ctx, 11, -23, 8);
+      glied(ctx, 12, -26, 16, -34, 2, UMRISS);
+      kreis(ctx, 16, -35, 2.5, UMRISS, false);
+    },
+  },
+
+  eichhorn: {
+    info: {
+      name: 'Eichel-Eddi',
+      faehigkeit: 'Sitzt gern weit oben und zielt erstaunlich gut.',
+      angriff: 'Wirft Eicheln im hohen Bogen.',
+      schwachstelle: 'Eicheln mit dem Schild nach oben abwehren. Draufspringen, Schwert oder Pfeil.',
+    },
+    groesse: [34, 40], stampfbar: true, punkte: 200,
+    bewege(g, welt, dt, spiel) {
+      fallen(g, welt, dt);
+      g.vx = 0;
+      const h = spiel.held;
+      const dx = h.x + h.w / 2 - (g.x + g.w / 2);
+      g.blick = dx > 0 ? 1 : -1;
+      g.uhr = (g.uhr ?? 1.2) - dt;
+      g.wurf = Math.max(0, (g.wurf ?? 0) - dt);
+      if (g.uhr <= 0 && Math.abs(dx) < 560 && !h.tot) {
+        g.uhr = 2.1; g.wurf = 0.3;
+        const flug = 1.05, schwer = 1400;
+        const zx = h.x + h.w / 2 + h.vx * 0.4, zy = h.y + 20;
+        const sx = g.x + g.w / 2 + g.blick * 10, sy = g.y + 4;
+        spiel.geschosse.push({
+          art: 'eichel', x: sx, y: sy, r: 9, schwer,
+          vx: (zx - sx) / flug, vy: (zy - sy - 0.5 * schwer * flug * flug) / flug, leben: 4,
+        });
+        spiel.klang('wurf', g);
+      }
+    },
+    zeichne(ctx, g, zeit) {
+      bodenSchatten(ctx, 0, 0, 34);
+      const wedel = Math.sin(zeit * 3) * 0.12;
+      ctx.save(); ctx.translate(-10, -10); ctx.rotate(wedel);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-30, -4, -26, -46, -6, -44); ctx.bezierCurveTo(6, -42, 4, -30, -6, -28); ctx.bezierCurveTo(-14, -22, -8, -8, 6, -2); ctx.closePath();
+      fuelle(ctx, '#e0832f');
+      ctx.fillStyle = '#f5b46a'; ctx.beginPath(); ctx.ellipse(-12, -30, 5, 9, 0.3, 0, 7); ctx.fill();
+      ctx.restore();
+      ellipse(ctx, 0, -14, 13, 15, '#e8913a');
+      ellipse(ctx, 4, -11, 7, 9, '#fbe3c2', false);
+      kreis(ctx, 6, -31, 11, '#e8913a');
+      ctx.beginPath(); ctx.moveTo(-2, -38); ctx.lineTo(-1, -50); ctx.lineTo(6, -40); ctx.closePath(); fuelle(ctx, '#e8913a');
+      auge(ctx, 10, -33, 3.6, 4.2, 1, 0);
+      boeseBrauen(ctx, 10, -38, 7);
+      kreis(ctx, 17, -29, 2.5, UMRISS, false);
+      ellipse(ctx, 2, -2, 7, 3.5, '#d97b2a');
+      // Eichel in der Pfote
+      const w = g.wurf > 0 ? -14 : 0;
+      ctx.save(); ctx.translate(12, -18 + w);
+      ellipse(ctx, 0, 2, 5, 6, '#b8742f'); rundesRechteck(ctx, -6, -6, 12, 6, 3); fuelle(ctx, '#6b4220', true, 2);
+      ctx.restore();
+    },
+  },
+
+  igel: {
+    info: {
+      name: 'Stachel-Igel',
+      faehigkeit: 'Stacheln auf dem ganzen Rücken. Dreht an Kanten um.',
+      angriff: 'Draufspringen tut weh!',
+      schwachstelle: 'Nur Schwert oder Pfeil. Ohne Ausrüstung: drüberspringen.',
+    },
+    groesse: [42, 30], stampfbar: false, punkte: 200,
+    bewege(g, welt, dt) { laufen(g, welt, dt, 50, true); },
+    zeichne(ctx, g, zeit) {
+      bodenSchatten(ctx, 0, 0, 42);
+      for (const [x, v] of [[-10, 0], [8, 3]]) beinchen(ctx, x, 0, g.lauf, v);
+      ctx.beginPath();
+      const zacken = 11;
+      for (let i = 0; i <= zacken; i++) {
+        const a = Math.PI + (i / zacken) * Math.PI * 0.95;
+        const r = i % 2 ? 19 : 28;
+        ctx.lineTo(-3 + Math.cos(a) * r, -6 + Math.sin(a) * r * 0.95);
+      }
+      ctx.lineTo(10, -6); ctx.closePath();
+      fuelle(ctx, '#6b4a33');
+      ellipse(ctx, -4, -14, 15, 9, '#8a6448', false);
+      ctx.beginPath(); ctx.moveTo(4, -22); ctx.quadraticCurveTo(26, -18, 26, -8); ctx.quadraticCurveTo(14, -2, 2, -5); ctx.closePath();
+      fuelle(ctx, '#f0c99a');
+      kreis(ctx, 26, -9, 3.5, UMRISS, false);
+      auge(ctx, 14, -14, 3, 3.8, 1, 0);
+    },
+  },
+
+  ritter: {
+    info: {
+      name: 'Ritterkäfer',
+      faehigkeit: 'Hält ein dickes Holzschild nach vorne.',
+      angriff: 'Rempelt dich an.',
+      schwachstelle: 'Pfeile und Schwert prallen vorne ab: Draufspringen oder von hinten treffen!',
+    },
+    groesse: [42, 34], stampfbar: true, punkte: 300, schildVorn: true,
+    bewege(g, welt, dt) { laufen(g, welt, dt, 55, true); },
+    zeichne(ctx, g, zeit) {
+      bodenSchatten(ctx, 0, 0, 42);
+      for (const [x, v] of [[-10, 0], [0, 2], [8, 4]]) beinchen(ctx, x, 0, g.lauf, v);
+      ctx.beginPath(); ctx.ellipse(-2, -15, 21, 16, 0, Math.PI, 0); ctx.lineTo(19, -6); ctx.quadraticCurveTo(0, -2, -23, -6); ctx.closePath();
+      fuelle(ctx, '#2f9e8a');
+      ctx.fillStyle = '#ffffff55'; ctx.beginPath(); ctx.ellipse(-10, -24, 7, 3, -0.4, 0, 7); ctx.fill();
+      kreis(ctx, 16, -14, 9, '#1f5e54');
+      // Helm
+      ctx.beginPath(); ctx.arc(16, -16, 10, Math.PI, 0); ctx.closePath(); fuelle(ctx, '#c9d3df');
+      auge(ctx, 19, -12, 3, 3.6, 1, 0);
+      // Schild vorne
+      ctx.save(); ctx.translate(27, -14);
+      rundesRechteck(ctx, -6, -17, 12, 32, 6); fuelle(ctx, '#b07a4a');
+      ctx.strokeStyle = '#7d4b2a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(0, 12); ctx.stroke();
+      kreis(ctx, 0, -1, 3.5, '#c9d3df', true);
+      ctx.restore();
+    },
+  },
+};
+
+// ============================================================
+//  ENDGEGNER: Baron von Buddel (Maulwurf)
+// ============================================================
+
+export const BOSS_INFO = {
+  name: 'Baron von Buddel',
+  faehigkeit: 'Gräbt sich unter der Wiese durch und taucht plötzlich auf.',
+  angriff: 'Wirft Erdklumpen im hohen Bogen.',
+  schwachstelle: 'Wenn ihm schwindelig ist: auf den Kopf springen! Schild nach oben hält Erdklumpen ab.',
+};
+
+export function neuerBoss(b) {
+  return {
+    art: 'maulwurf', x: b.x - 35, y: b.y - 70, w: 70, h: 70, bodenY: b.y,
+    leben: 3, max: 3, zustand: 'schlaeft', uhr: 0, hoehe: 1, ziel: b.x, wuerfe: 0,
+    blick: -1, schutz: 0, tot: false, todZeit: 0, lauf: 0,
+  };
+}
+
+/** Ist der Boss gerade über der Erde und damit treffbar? */
+export const bossOben = (b) => !b.tot && ['auftauchen', 'werfen', 'schwindelig'].includes(b.zustand) && b.hoehe > 0.5;
+
+export function bewegeBoss(b, dt, spiel) {
+  const h = spiel.held;
+  b.uhr -= dt;
+  b.schutz = Math.max(0, b.schutz - dt);
+  b.lauf += dt;
+  if (b.tot) { b.todZeit += dt; b.vy = (b.vy ?? -600) + 1800 * dt; b.y += b.vy * dt; return; }
+  const wut = b.leben === 1;
+  switch (b.zustand) {
+    case 'schlaeft': b.hoehe = 1; break;
+    case 'start':
+      if (b.uhr <= 0) { b.zustand = 'abtauchen'; b.uhr = 0.5; }
+      break;
+    case 'abtauchen':
+      b.hoehe = Math.max(0, b.uhr / 0.5);
+      if (b.uhr <= 0) {
+        b.zustand = 'graben'; b.uhr = wut ? 1.0 : 1.4;
+        // taucht mit etwas Abstand neben dem Helden auf (nie direkt unter ihm)
+        const seite = Math.random() < 0.5 ? -1 : 1;
+        const von = spiel.welt.arena.von + 90, bis = spiel.welt.arena.bis - 130;
+        let ziel = h.x + h.w / 2 + seite * (170 + Math.random() * 110);
+        if (ziel < von || ziel > bis) ziel = h.x + h.w / 2 - seite * (170 + Math.random() * 110);
+        b.ziel = Math.max(von, Math.min(bis, ziel));
+      }
+      break;
+    case 'graben': {
+      b.hoehe = 0;
+      const mitte = b.x + b.w / 2;
+      const schritt = (wut ? 380 : 260) * dt;
+      b.x += Math.sign(b.ziel - mitte) * Math.min(Math.abs(b.ziel - mitte), schritt);
+      if (Math.random() < dt * 20) spiel.staub(b.x + b.w / 2, b.bodenY, 1, '#8a5a35');
+      if (b.uhr <= 0) { b.zustand = 'auftauchen'; b.uhr = 0.45; spiel.klang('buddel'); }
+      break;
+    }
+    case 'auftauchen':
+      b.hoehe = 1 - Math.max(0, b.uhr / 0.45);
+      b.blick = h.x + h.w / 2 > b.x + b.w / 2 ? 1 : -1;
+      if (b.uhr <= 0) { b.zustand = 'werfen'; b.uhr = 0.5; b.wuerfe = wut ? 5 : 3; spiel.staub(b.x + b.w / 2, b.bodenY, 10, '#8a5a35'); }
+      break;
+    case 'werfen':
+      b.hoehe = 1;
+      b.blick = h.x + h.w / 2 > b.x + b.w / 2 ? 1 : -1;
+      if (b.uhr <= 0) {
+        if (b.wuerfe > 0) {
+          b.wuerfe--; b.uhr = wut ? 0.38 : 0.5;
+          const flug = 0.95 + Math.random() * 0.3, schwer = 1500;
+          const zx = h.x + h.w / 2 + (Math.random() - 0.5) * 160;
+          const sx = b.x + b.w / 2, sy = b.y + 10;
+          spiel.geschosse.push({ art: 'erde', x: sx, y: sy, r: 12, schwer, vx: (zx - sx) / flug, vy: (h.y - sy - 0.5 * schwer * flug * flug) / flug, leben: 4 });
+          spiel.klang('wurf');
+        } else { b.zustand = 'schwindelig'; b.uhr = wut ? 1.1 : 1.6; }
+      }
+      break;
+    case 'schwindelig':
+      b.hoehe = 1;
+      if (b.uhr <= 0) { b.zustand = 'abtauchen'; b.uhr = 0.5; }
+      break;
+  }
+  b.y = b.bodenY - b.h * Math.max(0.0, b.hoehe);
+}
+
+export function bossGetroffen(b, spiel) {
+  if (b.schutz > 0 || !bossOben(b)) return false;
+  b.leben--;
+  b.schutz = 0.9;
+  spiel.klang('bosstreffer');
+  if (b.leben <= 0) { b.tot = true; b.vy = -700; spiel.bossBesiegt(); }
+  else { b.zustand = 'abtauchen'; b.uhr = 0.35; }
+  return true;
+}
+
+export function zeichneBoss(ctx, b, zeit) {
+  const mx = b.x + b.w / 2;
+  // Erdhügel
+  if (!b.tot) {
+    ctx.beginPath();
+    ctx.moveTo(mx - 52, b.bodenY + 2);
+    ctx.quadraticCurveTo(mx, b.bodenY - 34 - (b.zustand === 'graben' ? Math.sin(zeit * 20) * 3 : 0), mx + 52, b.bodenY + 2);
+    ctx.closePath();
+    fuelle(ctx, '#8a5a35');
+    ctx.fillStyle = '#a8734a';
+    for (const [x, y] of [[-20, -10], [8, -18], [24, -6]]) { ctx.beginPath(); ctx.arc(mx + x, b.bodenY + y, 4, 0, 7); ctx.fill(); }
+  }
+  if (b.hoehe <= 0.02 && !b.tot) return;
+  if (b.schutz > 0 && Math.floor(b.schutz * 16) % 2 === 0) return;
+  ctx.save();
+  // nur der Teil über der Erde ist sichtbar
+  if (!b.tot) { ctx.beginPath(); ctx.rect(b.x - 80, b.y - 120, b.w + 160, b.bodenY - b.y + 120 - 6); ctx.clip(); }
+  ctx.translate(mx, b.y + b.h);
+  if (b.tot) ctx.rotate(b.todZeit * 6);
+  ctx.scale(b.blick, 1);
+  const wipp = b.zustand === 'schwindelig' ? Math.sin(zeit * 8) * 0.12 : 0;
+  ctx.rotate(wipp);
+  // Körper
+  ctx.beginPath(); ctx.ellipse(0, -34, 34, 36, 0, 0, Math.PI * 2); fuelle(ctx, '#4a3b4f');
+  ellipse(ctx, 6, -26, 20, 22, '#6b5a70', false);
+  // Grabschaufeln (Hände)
+  const wurf = b.zustand === 'werfen' && b.uhr > 0.25 ? -16 : 0;
+  ellipse(ctx, 28, -22 + wurf, 11, 8, '#ffb3c1', true, -0.5);
+  ellipse(ctx, -26, -18, 10, 7, '#ffb3c1', true, 0.5);
+  // Nase
+  ellipse(ctx, 32, -44, 10, 8, '#ff7f9c');
+  ctx.fillStyle = '#fff8'; ctx.beginPath(); ctx.ellipse(30, -47, 3, 2, 0, 0, 7); ctx.fill();
+  // Augen + Monokel
+  if (b.zustand === 'schwindelig' || b.tot) {
+    ctx.strokeStyle = UMRISS; ctx.lineWidth = 2.5;
+    for (const ax of [8, 20]) { ctx.beginPath(); ctx.arc(ax, -52, 4, 0, Math.PI * 1.7); ctx.stroke(); }
+  } else {
+    kreis(ctx, 8, -52, 3, UMRISS, false); kreis(ctx, 20, -52, 3, UMRISS, false);
+  }
+  ctx.strokeStyle = '#ffc928'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(20, -52, 7, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(26, -48); ctx.quadraticCurveTo(30, -36, 24, -28); ctx.stroke();
+  // Schnurrbart
+  ctx.strokeStyle = UMRISS; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(26, -38); ctx.quadraticCurveTo(18, -34, 10, -40); ctx.moveTo(30, -36); ctx.quadraticCurveTo(26, -28, 16, -30); ctx.stroke();
+  // Zylinder
+  ctx.save(); ctx.translate(-2, -68); ctx.rotate(-0.15);
+  rundesRechteck(ctx, -22, -4, 44, 8, 3); fuelle(ctx, '#2b2338');
+  rundesRechteck(ctx, -14, -34, 28, 32, 4); fuelle(ctx, '#2b2338');
+  ctx.fillStyle = '#e8463b'; ctx.fillRect(-13, -10, 26, 6);
+  ctx.restore();
+  ctx.restore();
+  // Schwindel-Sterne
+  if (b.zustand === 'schwindelig' && !b.tot) {
+    for (let i = 0; i < 3; i++) {
+      const a = zeit * 4 + (i * Math.PI * 2) / 3;
+      stern(ctx, mx + Math.cos(a) * 30, b.y - 14 + Math.sin(a) * 8, 7, '#ffd23f');
+    }
+  }
+}
+
+export function stern(ctx, x, y, r, farbe) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? r * 0.45 : r;
+    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath();
+  fuelle(ctx, farbe, true, 2);
+}
+
+/** Feindliche Geschosse (Eicheln, Erdklumpen). */
+export function zeichneGeschoss(ctx, s, zeit) {
+  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(zeit * 8);
+  if (s.art === 'eichel') {
+    ellipse(ctx, 0, 3, 7, 8, '#b8742f');
+    rundesRechteck(ctx, -8, -8, 16, 8, 4); fuelle(ctx, '#6b4220', true, 2);
+  } else {
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; const r = s.r * (i % 2 ? 0.8 : 1); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    ctx.closePath(); fuelle(ctx, '#8a5a35');
+    ctx.fillStyle = '#5cc64a'; ctx.fillRect(-4, -s.r, 8, 4);
+  }
+  ctx.restore();
+}
+
+/** Zeichnet einen Gegner für den Infokasten (eigene kleine Leinwand). */
+export function zeichneVorschau(canvas, art, zeit = 0) {
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = canvas.clientWidth || 120, h = canvas.clientHeight || 100;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, w, h);
+  if (art === 'maulwurf') {
+    const b = { x: w / 2 / 1.0 - 35, y: 0, w: 70, h: 70, bodenY: 0, hoehe: 1, zustand: 'werfen', uhr: 0, blick: 1, schutz: 0, tot: false };
+    ctx.save(); ctx.translate(0, h - 4); ctx.scale(1, 1);
+    b.y = -70; b.bodenY = 0;
+    zeichneBoss(ctx, b, zeit);
+    ctx.restore();
+    return;
+  }
+  const typ = GEGNER[art];
+  const s = Math.min(1.8, (h - 16) / (typ.groesse[1] + 22));
+  ctx.save(); ctx.translate(w / 2, h - 8); ctx.scale(s, s);
+  typ.zeichne(ctx, { lauf: zeit, amBoden: true, uhr: 1, wurf: 0 }, zeit);
+  ctx.restore();
+}

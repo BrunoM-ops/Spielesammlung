@@ -21,6 +21,7 @@ Offlinefähige Spiel- und Lernsammlung für das iPad. Reines HTML, CSS und JavaS
 | `js/profile.js`, `js/profilwahl.js` | Spielerprofile („Wer spielt heute?“) für alle Module |
 | `modules/muehle/` | Mühle mit drei Optiken (Comic, Holz, DOS) und Computergegner |
 | `modules/schach/` | Schach mit drei Optiken, 8 Computerstufen (Elo ca. 400–1800) und Elo-Erklärung |
+| `modules/jumprun/` | Jump & Run „Theo und der geklaute Riesenkürbis“ (Entwurf: Level 1 mit Endgegner). Level sind Text-Karten in `level/` |
 | `sw.js`, `manifest.webmanifest` | Offline-Modus und Home-Bildschirm-App |
 | `modules/_vorlage/` | Vorlage für ein neues Modul |
 
@@ -43,7 +44,7 @@ Module speichern Ergebnisse pro Profil in `fortschritt.spieler[<profil-id>]`.
 { "version": 1, "gameId": "muehle", "highscores": [], "fortschritt": {}, "sterne": 0, "aktualisiert": "…" }
 ```
 
-**Steuerung:** Module fragen nur Aktionen ab: `hoch`, `runter`, `links`, `rechts`, `ok`, `zurueck`.
+**Steuerung:** Module fragen nur Aktionen ab: `hoch`, `runter`, `links`, `rechts`, `ok`, `zurueck`, `extra` (zweite Aktionstaste, z. B. Schießen). Ein Modul darf Gamepad-Knöpfe umbelegen: `erstelleSteuerung({ padBelegung: { 1: 'extra' } })`.
 
 ## Neues Modul hinzufügen
 

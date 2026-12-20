@@ -3,7 +3,8 @@
 //  Tastatur, Gamepad und Touch-Knöpfe landen alle bei denselben
 //  "Aktionen". Spiele fragen nur Aktionen ab, nie einzelne Tasten.
 //
-//  Aktionen: hoch, runter, links, rechts, ok, zurueck
+//  Aktionen: hoch, runter, links, rechts, ok, zurueck, extra
+//  ("extra" ist eine zweite Aktionstaste, z. B. Schießen im Jump & Run)
 //
 //  Benutzung:
 //    const steuerung = erstelleSteuerung();
@@ -12,9 +13,12 @@
 //    knopf.addEventListener('pointerdown', () => steuerung.druecke('links'));
 //    knopf.addEventListener('pointerup',   () => steuerung.loslassen('links'));
 //    steuerung.beenden();                         // beim Verlassen aufräumen
+//
+//  Ein Modul darf einzelne Gamepad-Knöpfe oder Tasten anders belegen:
+//    erstelleSteuerung({ padBelegung: { 1: 'extra' }, tastenBelegung: { KeyX: 'extra' } })
 // ============================================================
 
-export const AKTIONEN = ['hoch', 'runter', 'links', 'rechts', 'ok', 'zurueck'];
+export const AKTIONEN = ['hoch', 'runter', 'links', 'rechts', 'ok', 'zurueck', 'extra'];
 
 const TASTEN = {
   ArrowUp: 'hoch', KeyW: 'hoch',
@@ -23,13 +27,17 @@ const TASTEN = {
   ArrowRight: 'rechts', KeyD: 'rechts',
   Enter: 'ok', Space: 'ok',
   Escape: 'zurueck', Backspace: 'zurueck',
+  KeyX: 'extra', KeyJ: 'extra', KeyF: 'extra',
 };
 
 // Standard-Gamepad-Belegung (Xbox/PlayStation/MFi)
-const PAD_KNOEPFE = { 0: 'ok', 1: 'zurueck', 12: 'hoch', 13: 'runter', 14: 'links', 15: 'rechts' };
+// 0 = A/Kreuz, 1 = B/Kreis, 2 = X/Quadrat, 3 = Y/Dreieck, 9 = Start/Menü
+const PAD_KNOEPFE = { 0: 'ok', 1: 'zurueck', 2: 'extra', 9: 'zurueck', 12: 'hoch', 13: 'runter', 14: 'links', 15: 'rechts' };
 const STICK_SCHWELLE = 0.5;
 
-export function erstelleSteuerung({ ziel = window } = {}) {
+export function erstelleSteuerung({ ziel = window, padBelegung = {}, tastenBelegung = {} } = {}) {
+  const tasten = { ...TASTEN, ...tastenBelegung };
+  const padKnoepfe = { ...PAD_KNOEPFE, ...padBelegung };
   const gehalten = new Set();
   const zuhoerer = new Map(AKTIONEN.map((a) => [a, new Set()]));
   let padVorher = new Set();
@@ -46,7 +54,7 @@ export function erstelleSteuerung({ ziel = window } = {}) {
   }
 
   function tasteRunter(e) {
-    const aktion = TASTEN[e.code];
+    const aktion = tasten[e.code];
     if (!aktion) return;
     // Tasten in Eingabefeldern nicht abfangen
     if (e.target instanceof HTMLElement && e.target.matches('input, textarea')) return;
@@ -55,7 +63,7 @@ export function erstelleSteuerung({ ziel = window } = {}) {
   }
 
   function tasteHoch(e) {
-    const aktion = TASTEN[e.code];
+    const aktion = tasten[e.code];
     if (aktion) loslassen(aktion);
   }
 
@@ -68,7 +76,8 @@ export function erstelleSteuerung({ ziel = window } = {}) {
     const jetzt = new Set();
     for (const pad of navigator.getGamepads?.() ?? []) {
       if (!pad) continue;
-      for (const [nr, aktion] of Object.entries(PAD_KNOEPFE)) {
+      for (const [nr, aktion] of Object.entries(padKnoepfe)) {
+        if (!aktion) continue;
         if (pad.buttons[nr]?.pressed) jetzt.add(aktion);
       }
       const [x = 0, y = 0] = pad.axes;

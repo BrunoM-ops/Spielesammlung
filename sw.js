@@ -42,6 +42,16 @@ const DATEIEN = [
   'modules/schach/klang.js',
   'modules/schach/vendor/chess.js',
   'modules/schach/vendor/ki-worker.js',
+  'modules/jumprun/index.html',
+  'modules/jumprun/jumprun.css',
+  'modules/jumprun/spiel.js',
+  'modules/jumprun/welt.js',
+  'modules/jumprun/held.js',
+  'modules/jumprun/gegner.js',
+  'modules/jumprun/zeichnen.js',
+  'modules/jumprun/klang.js',
+  'modules/jumprun/touch.js',
+  'modules/jumprun/level/level-1.js',
 ];
 
 self.addEventListener('install', (e) => {
