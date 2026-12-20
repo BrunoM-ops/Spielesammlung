@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -34,6 +34,14 @@ const DATEIEN = [
   'modules/muehle/regeln.js',
   'modules/muehle/optiken.js',
   'modules/muehle/klang.js',
+  'modules/schach/index.html',
+  'modules/schach/schach.css',
+  'modules/schach/spiel.js',
+  'modules/schach/optiken.js',
+  'modules/schach/ki.js',
+  'modules/schach/klang.js',
+  'modules/schach/vendor/chess.js',
+  'modules/schach/vendor/ki-worker.js',
 ];
 
 self.addEventListener('install', (e) => {
