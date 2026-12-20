@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Englisch</title>
+  <link rel="stylesheet" href="englisch.css">
+</head>
+<body class="optik-comic">
+  <header class="leiste">
+    <button type="button" class="knopf haus" id="haus" title="Zur Spielesammlung"></button>
+    <button type="button" class="knopf" id="zurueck" title="Zurück" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 l-7 7 l7 7"/></svg><span>Zurück</span>
+    </button>
+    <h1 class="titel" id="titel">English</h1>
+    <span class="sterne" title="Deine Sterne in Englisch">★ <b id="stern-zahl">0</b></span>
+    <nav class="optik-wahl" aria-label="Optik wählen">
+      <button type="button" data-optik="comic">Comic</button>
+      <button type="button" data-optik="edel">Edel</button>
+      <button type="button" data-optik="dos">DOS</button>
+    </nav>
+  </header>
+
+  <main class="inhalt" id="inhalt"></main>
+
+  <script type="module" src="spiel.js"></script>
+</body>
+</html>
