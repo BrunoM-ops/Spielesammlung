@@ -24,6 +24,7 @@ Offlinefähige Spiel- und Lernsammlung für das iPad. Reines HTML, CSS und JavaS
 | `modules/mensch/` | Mensch ärgere dich nicht: 2–4 Spieler/Computer, drei Optiken (Klassisch, Comic, DOS), drei Ansichten (Eine Seite, Brett dreht sich, Tisch) |
 | `js/hausknopf.js` | Haus-Knopf ⌂ für alle Module: immer sichtbar oben links, merkt die laufende Partie und führt zur Spielesammlung |
 | `js/vollbild.js` | Vollbild-Knopf für alle Module (bleibt „fixiert“, bis man ihn wieder ausschaltet) |
+| `modules/deutsch/` | Deutsch „Richtig schreiben“ (Grundschule): 8 Rechtschreib-Themen (i/ie, groß/klein, Dehnungs-h, doppelte Mitlaute, ck/tz, d/t-b/p-g/k, ä/äu, s/ss/ß) mit 5 Übungen (Lückenwort, Buchstaben tippen, Merken & schreiben, Wort-Blitz, Fehler-Detektiv), Fehlerwörter, Vorlesen. Wörter und Regeln stehen in `themen.js` |
 | `modules/jumprun/` | Jump & Run „Theo und der geklaute Riesenkürbis“ (Entwurf: Level 1 mit Endgegner). Level sind Text-Karten in `level/` |
 | `sw.js`, `manifest.webmanifest` | Offline-Modus und Home-Bildschirm-App |
 | `modules/_vorlage/` | Vorlage für ein neues Modul |

@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v10';
+const VERSION = 'v11';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -66,6 +66,13 @@ const DATEIEN = [
   'modules/jumprun/schrift/fredoka-500.woff2',
   'modules/jumprun/schrift/fredoka-600.woff2',
   'modules/jumprun/schrift/fredoka-700.woff2',
+  'modules/deutsch/index.html',
+  'modules/deutsch/deutsch.css',
+  'modules/deutsch/spiel.js',
+  'modules/deutsch/themen.js',
+  'modules/deutsch/aufgaben.js',
+  'modules/deutsch/tastatur.js',
+  'modules/deutsch/klang.js',
 ];
 
 self.addEventListener('install', (e) => {
