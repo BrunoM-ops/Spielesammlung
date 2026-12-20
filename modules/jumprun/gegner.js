@@ -9,7 +9,7 @@
 //    zeichne()   Comic-Zeichnung (Füße bei 0,0, Blick nach rechts)
 // ============================================================
 
-import { T, bewege, kanteVoraus } from './welt.js';
+import { T, bewege, kanteVoraus, malDistel, zeichneFeder, HELFER_INFO } from './welt.js';
 import { UMRISS, fuelle, kreis, ellipse, rundesRechteck, glied, auge, bodenSchatten } from './zeichnen.js';
 
 const SCHWERKRAFT = 2200;
@@ -256,6 +256,144 @@ export const GEGNER = {
       ctx.restore();
     },
   },
+  // ---------------- ab Level 2 ----------------
+  schnecke: {
+    info: {
+      name: 'Schnirkel-Schnecke',
+      faehigkeit: 'Kriecht langsam. Bei Gefahr verschwindet sie in ihrem harten Haus.',
+      angriff: 'Rempelt dich an.',
+      schwachstelle: 'Einmal draufspringen: Sie versteckt sich (Schwert und Pfeil prallen dann ab). Gleich nochmal draufspringen – weg ist sie!',
+    },
+    groesse: [44, 34], stampfbar: true, punkte: 250,
+    bewege(g, welt, dt) {
+      if (g.versteckt > 0) { g.versteckt -= dt; g.vx = 0; fallen(g, welt, dt); return; }
+      laufen(g, welt, dt, 32, true);
+    },
+    gestampft(g, spiel) {
+      if (g.versteckt > 0) return 'fliegt';
+      g.versteckt = 3.2;
+      spiel.klang('abprall');
+      return 'gerettet';
+    },
+    gepanzert: (g) => g.versteckt > 0,
+    harmlos: (g) => g.versteckt > 0,
+    zeichne(ctx, g, zeit) {
+      bodenSchatten(ctx, 0, 0, 44);
+      const drin = g.versteckt > 0;
+      if (!drin) {
+        // Schneckenkörper mit Fühlern
+        const welle = Math.sin(g.lauf * 6) * 2;
+        ctx.beginPath(); ctx.moveTo(-22, 0); ctx.quadraticCurveTo(-24, -10, -10, -10); ctx.lineTo(16, -10 + welle);
+        ctx.quadraticCurveTo(26, -12, 24, -26); ctx.quadraticCurveTo(28, -2, 22, 0); ctx.closePath();
+        fuelle(ctx, '#cfe07a');
+        glied(ctx, 20, -24, 18, -38, 2.5, UMRISS); glied(ctx, 24, -24, 28, -37, 2.5, UMRISS);
+        auge(ctx, 18, -39, 3.4, 3.8, 1, 0); auge(ctx, 28, -38, 3.4, 3.8, 1, 0);
+        ctx.strokeStyle = UMRISS; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(22, -18, 3, 0.2, Math.PI - 0.2); ctx.stroke();
+      }
+      // Haus mit Spirale
+      const wackel = drin ? Math.sin(zeit * 20) * (g.versteckt > 2.8 ? 0.12 : 0) : 0;
+      ctx.save(); ctx.translate(-4, -18); ctx.rotate(wackel);
+      kreis(ctx, 0, 0, 17, '#e0832f');
+      ctx.strokeStyle = '#8a4a1c'; ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let a = 0; a < Math.PI * 4; a += 0.3) ctx.lineTo(Math.cos(a) * a * 1.15, Math.sin(a) * a * 1.15);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.ellipse(-6, -9, 5, 3, -0.6, 0, 7); ctx.fill();
+      if (drin && Math.sin(zeit * 3) > 0.6) auge(ctx, 12, 8, 2.6, 3, 1, 0);   // linst heraus
+      ctx.restore();
+    },
+  },
+
+  // ---------------- ab Level 3 (Wald) ----------------
+  pilzling: {
+    info: {
+      name: 'Pilzling',
+      faehigkeit: 'Stapft durch den Wald – auch über jede Kante.',
+      angriff: 'Rempelt dich an.',
+      schwachstelle: 'Draufspringen teilt ihn in zwei flinke Pilzchen! Schwert oder Pfeil erledigen ihn ganz.',
+    },
+    groesse: [40, 42], stampfbar: true, punkte: 150,
+    bewege(g, welt, dt) { laufen(g, welt, dt, 55, false); },
+    gestampft(g, spiel) {
+      for (const r of [-1, 1]) spiel.neuerGegner('pilzchen', g.x + g.w / 2 + r * 12, g.y + g.h, { blick: r, vx: r * 160, vy: -420 });
+      return 'platt';
+    },
+    zeichne(ctx, g, zeit) {
+      bodenSchatten(ctx, 0, 0, 38);
+      for (const [x, v] of [[-8, 0], [8, 3]]) beinchen(ctx, x, 0, g.lauf, v);
+      rundesRechteck(ctx, -11, -24, 22, 20, 7); fuelle(ctx, '#f6ecd6');
+      auge(ctx, 0, -15, 3, 3.6, 1, 0); auge(ctx, 7, -15, 3, 3.6, 1, 0);
+      boeseBrauen(ctx, 4, -21, 12);
+      ctx.beginPath(); ctx.moveTo(-22, -22); ctx.quadraticCurveTo(-22, -44, 0, -44); ctx.quadraticCurveTo(22, -44, 22, -22);
+      ctx.quadraticCurveTo(0, -18, -22, -22); ctx.closePath();
+      fuelle(ctx, '#8a4fc8');
+      ctx.fillStyle = '#e9d8ff';
+      for (const [px, py, r] of [[-11, -32, 4], [4, -38, 4.5], [13, -28, 3]]) { ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill(); }
+    },
+  },
+
+  pilzchen: {
+    info: {
+      name: 'Pilzchen',
+      faehigkeit: 'Klein und flink. Entsteht, wenn man auf einen Pilzling springt.',
+      angriff: 'Rempelt dich an.',
+      schwachstelle: 'Draufspringen, Schwert oder Pfeil.',
+    },
+    groesse: [26, 24], stampfbar: true, punkte: 50,
+    bewege(g, welt, dt) {
+      if (!g.amBoden && g.vy < 0) { fallen(g, welt, dt); return; }
+      laufen(g, welt, dt, 115, false);
+    },
+    zeichne(ctx, g, zeit) {
+      ctx.save(); ctx.scale(0.62, 0.62);
+      GEGNER.pilzling.zeichne(ctx, g, zeit);
+      ctx.restore();
+    },
+  },
+
+  kraehe: {
+    info: {
+      name: 'Kra-Krähe',
+      faehigkeit: 'Kreist hoch oben und wartet, bis du genau unter ihr bist.',
+      angriff: 'Lässt Tannenzapfen auf dich fallen.',
+      schwachstelle: 'Schild nach oben hält Zapfen ab. Pfeil oder Draufspringen.',
+    },
+    groesse: [46, 30], stampfbar: true, punkte: 250, fliegt: true,
+    bewege(g, welt, dt, spiel) {
+      g.heimX ??= g.x; g.heimY ??= g.y;
+      g.t = (g.t ?? Math.random() * 6) + dt;
+      g.uhr = Math.max(0, (g.uhr ?? 1) - dt);
+      const altX = g.x;
+      g.x = g.heimX + Math.sin(g.t * 0.55) * 230;
+      g.y = g.heimY + Math.sin(g.t * 1.7) * 14;
+      g.blick = g.x >= altX ? 1 : -1;
+      const h = spiel.held;
+      const dx = h.x + h.w / 2 - (g.x + g.w / 2);
+      if (g.uhr <= 0 && Math.abs(dx) < 34 && h.y > g.y + 40 && !h.tot) {
+        g.uhr = 1.8;
+        spiel.geschosse.push({ art: 'zapfen', x: g.x + g.w / 2, y: g.y + g.h, r: 10, schwer: 1500, vx: (g.x - altX) / dt * 0.3, vy: 60, leben: 3 });
+        spiel.klang('kraechz', g);
+      }
+    },
+    zeichne(ctx, g, zeit) {
+      const flap = Math.sin(zeit * 12 + (g.t ?? 0));
+      // hinterer Flügel
+      ctx.beginPath(); ctx.moveTo(-4, -16); ctx.quadraticCurveTo(-14, -30 - flap * 16, -30, -22 - flap * 18); ctx.quadraticCurveTo(-16, -14, -4, -12); ctx.closePath();
+      fuelle(ctx, '#2e2a3d');
+      // Körper
+      ellipse(ctx, 0, -14, 20, 12, '#3b3550');
+      ctx.beginPath(); ctx.moveTo(-18, -16); ctx.lineTo(-30, -22); ctx.lineTo(-30, -8); ctx.closePath(); fuelle(ctx, '#2e2a3d');
+      kreis(ctx, 16, -22, 10, '#3b3550');
+      ctx.beginPath(); ctx.moveTo(24, -25); ctx.lineTo(38, -21); ctx.lineTo(24, -17); ctx.closePath(); fuelle(ctx, '#f2b234');
+      auge(ctx, 18, -24, 3.4, 4, 1, 0);
+      boeseBrauen(ctx, 18, -29, 8);
+      // vorderer Flügel
+      ctx.beginPath(); ctx.moveTo(2, -16); ctx.quadraticCurveTo(-4, -36 - flap * 18, -20, -32 - flap * 20); ctx.quadraticCurveTo(-8, -14, 4, -10); ctx.closePath();
+      fuelle(ctx, '#4a4366');
+      glied(ctx, -2, -3, -4, 2, 2.5, '#f2b234'); glied(ctx, 4, -3, 4, 2, 2.5, '#f2b234');
+    },
+  },
 };
 
 // ============================================================
@@ -428,6 +566,10 @@ export function zeichneGeschoss(ctx, s, zeit) {
   if (s.art === 'eichel') {
     ellipse(ctx, 0, 3, 7, 8, '#b8742f');
     rundesRechteck(ctx, -8, -8, 16, 8, 4); fuelle(ctx, '#6b4220', true, 2);
+  } else if (s.art === 'zapfen') {
+    ellipse(ctx, 0, 0, 8, 12, '#8a5a35');
+    ctx.strokeStyle = '#5a3820'; ctx.lineWidth = 2;
+    for (const y of [-6, -1, 4]) { ctx.beginPath(); ctx.moveTo(-7, y); ctx.lineTo(0, y + 4); ctx.lineTo(7, y); ctx.stroke(); }
   } else {
     ctx.beginPath();
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; const r = s.r * (i % 2 ? 0.8 : 1); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
@@ -451,6 +593,18 @@ export function zeichneVorschau(canvas, art, zeit = 0) {
     ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s);
     zeichneBoss(ctx, b, zeit);
     ctx.restore();
+    return;
+  }
+  if (HELFER_INFO[art]) {
+    const s = Math.min(1.4, (h - 8) / 100);
+    ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s);
+    zeichneFeder(ctx, { art, x: 0, y: 0, druck: 0, weg: 0 }, zeit);
+    ctx.restore();
+    return;
+  }
+  if (art === 'distel') {
+    const s = Math.min(2, (h - 6) / 50);
+    ctx.save(); ctx.translate(w / 2 - 24 * s, h - 4 - 48 * s); ctx.scale(s, s); malDistel(ctx); ctx.restore();
     return;
   }
   const typ = GEGNER[art];

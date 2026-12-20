@@ -29,11 +29,18 @@ function audio() {
     if (!A) return null;
     ctx = new A();
     haupt = ctx.createGain();
-    haupt.gain.value = 0.9;
+    haupt.gain.value = stummAn ? 0 : 0.9;
     haupt.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
+}
+
+/** Alles stumm (Ton-Knopf oben) – Musik und Geräusche. */
+let stummAn = false;
+export function stumm(wert) {
+  stummAn = wert;
+  if (haupt && ctx) haupt.gain.setValueAtTime(wert ? 0 : 0.9, ctx.currentTime);
 }
 
 /** Muss einmal bei einer Berührung aufgerufen werden (iPad-Regel). */
@@ -66,6 +73,7 @@ function ton({ freq = 440, dauer = 0.1, typ = 'square', laut = 0.12, bis = null,
 
 const GERAEUSCHE = {
   sprung: () => ton({ freq: 300, bis: 720, dauer: 0.16, typ: 'square', laut: 0.07 }),
+  wechsel: () => { ton({ freq: 700, dauer: 0.06, typ: 'square', laut: 0.05 }); ton({ freq: 1050, dauer: 0.08, typ: 'square', laut: 0.05, start: 0.06 }); },
   doppel: () => ton({ freq: 500, bis: 1100, dauer: 0.14, typ: 'triangle', laut: 0.1 }),
   muenze: () => { ton({ freq: 988, dauer: 0.07, laut: 0.07 }); ton({ freq: 1319, dauer: 0.22, laut: 0.07, start: 0.07 }); },
   stampf: () => { ton({ freq: 260, bis: 90, dauer: 0.14, typ: 'triangle', laut: 0.3 }); ton({ freq: 500, dauer: 0.08, rauschen: true, laut: 0.12 }); },
@@ -84,6 +92,9 @@ const GERAEUSCHE = {
   buddel: () => ton({ freq: 300, dauer: 0.4, rauschen: true, laut: 0.25 }),
   bosstreffer: () => { ton({ freq: 200, bis: 60, dauer: 0.4, typ: 'sawtooth', laut: 0.12 }); ton({ freq: 800, dauer: 0.2, rauschen: true, laut: 0.15 }); },
   ziel: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => ton({ freq: f, dauer: 0.16, laut: 0.08, start: i * 0.11, typ: 'square' })),
+  kraechz: () => { ton({ freq: 420, bis: 260, dauer: 0.18, typ: 'sawtooth', laut: 0.05 }); ton({ freq: 380, bis: 240, dauer: 0.16, typ: 'sawtooth', laut: 0.05, start: 0.2 }); },
+  feder: () => ton({ freq: 180, bis: 900, dauer: 0.3, typ: 'sine', laut: 0.2 }),
+  puste: () => { ton({ freq: 3000, dauer: 0.5, rauschen: true, laut: 0.12 }); ton({ freq: 600, bis: 1200, dauer: 0.4, typ: 'sine', laut: 0.08 }); },
   info: () => { ton({ freq: 880, dauer: 0.08, laut: 0.06 }); ton({ freq: 660, dauer: 0.12, laut: 0.06, start: 0.08 }); },
 };
 
@@ -114,6 +125,19 @@ export const STUECKE = {
       ['D5', 1], ['E5', 1], ['F5', 1], ['D5', 1], ['G5', 2], ['-', 2],
       ['E5', 1], ['G5', 1], ['C6', 2], ['H5', 1], ['A5', 1], ['G5', 2],
       ['E5', 1], ['D5', 1], ['E5', 1], ['D5', 1], ['C5', 3], ['-', 1],
+    ],
+  },
+  wald: {
+    tempo: 132, typ: 'triangle', laut: 0.09,
+    noten: [
+      ['A4', 1], ['C5', 1], ['E5', 2], ['D5', 1], ['C5', 1], ['H4', 2],
+      ['C5', 1], ['D5', 1], ['E5', 1], ['G5', 1], ['E5', 2], ['-', 2],
+      ['A4', 1], ['C5', 1], ['E5', 2], ['A5', 1], ['G5', 1], ['E5', 2],
+      ['F5', 1], ['E5', 1], ['D5', 1], ['H4', 1], ['C5', 2], ['-', 2],
+      ['F5', 1], ['E5', 1], ['D5', 2], ['E5', 1], ['D5', 1], ['C5', 2],
+      ['D5', 1], ['C5', 1], ['H4', 1], ['G4', 1], ['A4', 2], ['-', 2],
+      ['E5', 1], ['G5', 1], ['A5', 2], ['G5', 1], ['E5', 1], ['D5', 2],
+      ['C5', 1], ['H4', 1], ['C5', 1], ['E5', 1], ['A4', 3], ['-', 1],
     ],
   },
   boss: {

@@ -1,11 +1,13 @@
 // ============================================================
-//  JUMP & RUN – der Held: Bewegung, Stufen und Zeichnung
+//  JUMP & RUN – der Held: Bewegung, Ausrüstung und Zeichnung
 //
-//  Stufen:  0 = Junge (ein Treffer = Level neu)
-//           1 = Rüstung mit Schild und Schwert
-//           2 = Rüstung + Bogen (Schuss geradeaus)
-//           3 = Rüstung + Dreifachpfeil (geradeaus, schräg hoch, schräg runter)
-//  Wird man mit Stufe 1–3 getroffen, fällt man auf Stufe 0 zurück.
+//  Ausrüstung (getrennt):
+//    ruestung  true/false  – Helm, Panzer, Schild und Schwert
+//    bogen     0 / 1 / 2   – kein Bogen / Bogen / Dreifachpfeil
+//    waffe     'schwert' | 'bogen'  – was die Extra-Taste gerade benutzt
+//  Ein Treffer kostet nur das Teil, das gerade aktiv ist; danach wird
+//  automatisch auf das andere gewechselt. Ohne Ausrüstung kostet ein
+//  Treffer ein Herz (bzw. im Hardcore-Modus das Level).
 // ============================================================
 
 import { T, bewege, stichtDistel, feld, istFest } from './welt.js';
@@ -40,13 +42,23 @@ function bodenNah(h, welt) {
   return false;
 }
 
-export function neuerHeld(start, stufe = 0) {
+/** Stufe 0–3 (für Vorschaubilder) in Ausrüstung umrechnen. */
+export function ausStufe(stufe) {
+  return { ruestung: stufe >= 1, bogen: Math.max(0, stufe - 1), waffe: stufe >= 2 ? 'bogen' : 'schwert' };
+}
+
+/** Gesamtstufe 0–3 aus der Ausrüstung (für Anzeige). */
+export const stufeVon = (h) => (h.ruestung ? 1 : 0) + h.bogen;
+
+export function neuerHeld(start, ausruestung = {}) {
   return {
     x: start.x - 15, y: start.y - 60, w: 30, h: 60,
     vx: 0, vy: 0, blick: 1, amBoden: false,
-    stufe, unverwundbar: 0, koyote: 0, sprungPuffer: 0,
+    ruestung: false, bogen: 0, waffe: 'schwert', ...ausruestung,
+    schlaege: [], schwertPause: 0,
+    unverwundbar: 0, koyote: 0, sprungPuffer: 0,
     phase: 0, angriff: 0, schuss: 0, schussPause: 0, schild: null,
-    tot: false, todZeit: 0, lande: 0, blinzeln: 2, getroffen: 0, doppel: false, dreh: 0,
+    tot: false, todZeit: 0, lande: 0, blinzeln: 2, getroffen: 0, doppel: false, dreh: 0, schweben: 0,
   };
 }
 
@@ -56,6 +68,7 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
   h.angriff = Math.max(0, h.angriff - dt);
   h.schuss = Math.max(0, h.schuss - dt);
   h.schussPause = Math.max(0, h.schussPause - dt);
+  h.schwertPause = Math.max(0, h.schwertPause - dt);
   h.sprungPuffer = Math.max(0, h.sprungPuffer - dt);
   h.lande = Math.max(0, h.lande - dt);
   h.blinzeln -= dt;
@@ -69,18 +82,16 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
 
   // Schild: hoch = über den Kopf, runter = nach vorn (in die Hocke)
   h.schild = null;
-  if (h.stufe >= 1) {
+  if (h.ruestung) {
     if (steuer.gedrueckt('hoch')) h.schild = 'oben';
     else if (steuer.gedrueckt('runter')) h.schild = 'vorn';
   }
 
   // Laufen
   let richtung = (steuer.gedrueckt('rechts') ? 1 : 0) - (steuer.gedrueckt('links') ? 1 : 0);
-  if (h.schild === 'vorn' && h.amBoden) {
-    if (richtung) h.blick = richtung;
-    richtung = 0;
-  }
-  const ziel = richtung * LAUF * (h.schild === 'oben' ? 0.6 : 1);
+  // Mit Schild oben etwas langsamer, mit Schild vorn (geduckt) nur kriechen
+  const tempo = h.schild === 'oben' ? 0.6 : h.schild === 'vorn' && h.amBoden ? 0.3 : 1;
+  const ziel = richtung * LAUF * tempo;
   if (richtung) {
     h.blick = richtung;
     const b = h.amBoden ? BESCHL_BODEN : BESCHL_LUFT;
@@ -109,6 +120,11 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
   // Wer den Knopf früher loslässt, springt weniger hoch
   const halten = steuer.gedrueckt('ok') && h.vy < 0;
   h.vy = Math.min(MAX_FALL, h.vy + SCHWERKRAFT * (halten ? 1 : 2.4) * dt);
+  // Pusteblumen-Schirm: langsam hinabschweben
+  if (h.schweben > 0) {
+    h.schweben = h.amBoden && h.vy >= 0 ? 0 : h.schweben - dt;
+    if (h.vy > 150) h.vy = 150;
+  }
 
   const warAmBoden = h.amBoden;
   const fallVorher = h.vy;
@@ -129,32 +145,76 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
   else if (stichtDistel(h, welt)) spiel.heldGetroffen();
 }
 
+/** Schwert: höchstens 3 Schläge in 2 Sekunden, sonst 1,5 Sekunden Pause. */
+export const SCHWERT = { schlaege: 3, fenster: 2, pause: 1.5 };
+
+/** Wie viele Schläge sind gerade noch frei (für die Energie-Anzeige)? */
+export function schwertEnergie(h, jetzt) {
+  if (h.schwertPause > 0) return 0;
+  return SCHWERT.schlaege - h.schlaege.filter((t) => jetzt - t < SCHWERT.fenster).length;
+}
+
 /** Schwert schwingen oder Pfeile schießen (Taste "extra"). */
 export function angreifen(h, spiel) {
-  if (h.tot || h.stufe === 0) return;
-  if (h.stufe === 1) {
-    if (h.angriff > 0.08) return;
+  if (h.tot) return;
+  if (h.waffe === 'schwert' && h.ruestung) {
+    if (h.angriff > 0.08 || h.schwertPause > 0) return;
+    const jetzt = spiel.uhr();
+    h.schlaege = h.schlaege.filter((t) => jetzt - t < SCHWERT.fenster);
+    h.schlaege.push(jetzt);
     h.angriff = 0.28;
     h.schwungNr = (h.schwungNr ?? 0) + 1;
     spiel.klang('schwert');
+    if (h.schlaege.length >= SCHWERT.schlaege) { h.schwertPause = SCHWERT.pause; h.schlaege = []; }
     return;
   }
-  if (h.schussPause > 0) return;
-  const max = h.stufe === 2 ? 2 : 6;
+  if (h.waffe !== 'bogen' || h.bogen === 0 || h.schussPause > 0) return;
+  const max = h.bogen === 1 ? 2 : 6;
   if (spiel.pfeile.length >= max) return;
   h.schussPause = 0.28;
   h.schuss = 0.2;
   const x = h.x + h.w / 2 + h.blick * 20, y = h.y + 26;
-  const winkel = h.stufe === 3 ? [0, -0.26, 0.26] : [0];
+  const winkel = h.bogen === 2 ? [0, -0.26, 0.26] : [0];
   for (const w of winkel) {
-    spiel.pfeile.push({ x, y, vx: Math.cos(w) * 720 * h.blick, vy: Math.sin(w) * 720, w: 30, h: 8, leben: 0.85, gold: h.stufe === 3 });
+    spiel.pfeile.push({ x, y, vx: Math.cos(w) * 720 * h.blick, vy: Math.sin(w) * 720, w: 30, h: 8, leben: 0.85, gold: h.bogen === 2 });
   }
   spiel.klang('pfeil');
 }
 
+/** Zwischen Schwert und Bogen wechseln (nur wenn beides da ist). */
+export function wechseln(h) {
+  if (h.tot || !h.ruestung || h.bogen === 0) return false;
+  h.waffe = h.waffe === 'schwert' ? 'bogen' : 'schwert';
+  h.angriff = 0;
+  return true;
+}
+
+/** Treffer: Das aktive Teil geht verloren, es wird aufs andere gewechselt. */
+export function verliereAusruestung(h) {
+  if (h.waffe === 'bogen' && h.bogen > 0) { h.bogen = 0; h.waffe = 'schwert'; return 'bogen'; }
+  if (h.ruestung) { h.ruestung = false; h.waffe = h.bogen > 0 ? 'bogen' : 'schwert'; return 'ruestung'; }
+  if (h.bogen > 0) { h.bogen = 0; h.waffe = 'schwert'; return 'bogen'; }
+  return null;
+}
+
+/** Was eine Ausrüstungs-Kiste als Nächstes hergibt. */
+export function naechsteAusruestung(h) {
+  if (!h.ruestung) return 'ruestung';
+  if (h.bogen < 1) return 'bogen';
+  if (h.bogen < 2) return 'dreifach';
+  return 'bonus';
+}
+
+/** Ausrüstung aufnehmen. */
+export function nimmAusruestung(h, art) {
+  if (art === 'ruestung') { h.ruestung = true; if (h.bogen === 0) h.waffe = 'schwert'; }
+  else if (art === 'bogen') { h.bogen = Math.max(h.bogen, 1); h.waffe = 'bogen'; }
+  else if (art === 'dreifach') { h.bogen = 2; h.waffe = 'bogen'; }
+}
+
 /** Bereich, den das Schwert gerade trifft (oder null). */
 export function schwertBereich(h) {
-  if (h.stufe !== 1 || h.angriff <= 0.04) return null;
+  if (!h.ruestung || h.angriff <= 0.04) return null;
   const vorne = h.blick > 0 ? h.x + h.w - 4 : h.x - 52;
   return { x: vorne, y: h.y - 10, w: 56, h: 60 };
 }
@@ -224,7 +284,12 @@ function haltung(h, zeit) {
 
   // Schild und Angriffe überschreiben die Arme
   if (h.schild === 'vorn') {
-    if (h.amBoden) { p.bob = 9; p.bein = [{ a: 0.95, k: 1.75 }, { a: -0.25, k: 1.45 }]; p.neigung = 0.12; }
+    if (h.amBoden) {
+      const kriech = Math.abs(h.vx) > 10 ? Math.sin(h.phase * 1.4) * 0.25 : 0;
+      p.bob = 9 + Math.abs(kriech) * 4;
+      p.bein = [{ a: 0.95 + kriech, k: 1.75 }, { a: -0.25 - kriech, k: 1.45 }];
+      p.neigung = 0.12;
+    }
     p.arm[0] = { b: 1.5, e: 0.05 };
     p.mund = 'grimmig';
   } else if (h.schild === 'oben') {
@@ -259,11 +324,41 @@ export function zeichneHeld(ctx, h, zeit) {
   ctx.scale(h.blick, 1);
   zeichneJunge(ctx, h, haltung(h, zeit), zeit);
   ctx.restore();
+  zeichneSchwertEnergie(ctx, h, fx, fy - 86, zeit);
+}
+
+/** Klinge glüht nach 3 schnellen Schlägen rot und kühlt in der Pause wieder ab. */
+function klingenFarbe(h, normal) {
+  if (h.schwertPause <= 0) return `rgb(${normal})`;
+  const hitze = Math.min(1, h.schwertPause / SCHWERT.pause * 1.15);   // 1 = glühend, 0 = kalt
+  const rot = [235, 60, 40];
+  return `rgb(${normal.map((n, i) => Math.round(n + (rot[i] - n) * hitze))})`;
+}
+
+/** Drei kleine Punkte über dem Kopf: so viele Schwertschläge sind frei. */
+function zeichneSchwertEnergie(ctx, h, x, y, zeit) {
+  if (!h.ruestung || h.waffe !== 'schwert' || h.tot) return;
+  const frei = schwertEnergie(h, zeit);
+  if (frei === SCHWERT.schlaege && h.schwertPause <= 0) return;
+  ctx.save();
+  ctx.lineWidth = 2.5; ctx.strokeStyle = UMRISS;
+  if (h.schwertPause > 0) {
+    // Balken lädt wieder auf
+    const anteil = 1 - h.schwertPause / SCHWERT.pause;
+    rundesRechteck(ctx, x - 22, y - 5, 44, 10, 5); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+    rundesRechteck(ctx, x - 20, y - 3, 40 * anteil, 6, 3); ctx.fillStyle = '#e8463b'; ctx.fill();
+  } else {
+    for (let i = 0; i < SCHWERT.schlaege; i++) {
+      ctx.beginPath(); ctx.arc(x - 14 + i * 14, y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = i < frei ? '#ffc928' : '#fff'; ctx.fill(); ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 
 /** Zeichnet den Jungen mit Füßen bei (0,0), Blick nach rechts. Auch fürs Menü nutzbar. */
 export function zeichneJunge(ctx, h, p, zeit) {
-  const st = h.stufe;
+  const R = !!h.ruestung, B = h.bogen ?? 0;
   const bob = p.bob;
   const hueftY = -23 + bob;
   const schulterY = -41 + bob;
@@ -271,7 +366,7 @@ export function zeichneJunge(ctx, h, p, zeit) {
   ctx.rotate(p.neigung);
 
   // ----- Umhang (ab Stufe 2) hinter allem -----
-  if (st >= 2) {
+  if (B >= 1) {
     const wehen = Math.sin(zeit * 9 + h.phase) * 4 + Math.min(12, Math.abs(h.vx) / 30);
     ctx.beginPath();
     ctx.moveTo(-4, schulterY - 1);
@@ -279,37 +374,37 @@ export function zeichneJunge(ctx, h, p, zeit) {
     ctx.lineTo(-6 - wehen * 0.6, hueftY + 6);
     ctx.quadraticCurveTo(-4, hueftY - 6, 4, schulterY + 2);
     ctx.closePath();
-    fuelle(ctx, st === 3 ? '#7b4fd6' : '#2f7de0');
+    fuelle(ctx, B === 2 ? '#7b4fd6' : '#2f7de0');
   }
 
   // ----- Bogen und Köcher auf dem Rücken -----
-  if (st >= 2) {
+  if (B >= 1) {
     ctx.save(); ctx.translate(-9, schulterY + 8); ctx.rotate(-0.5);
     rundesRechteck(ctx, -5, -14, 10, 24, 3); fuelle(ctx, '#8a5530');
-    const f = st === 3 ? '#3aa0e8' : '#e8463b';
-    for (const dx of st === 3 ? [-3, 0, 3] : [-2, 2]) {
+    const f = B === 2 ? '#3aa0e8' : '#e8463b';
+    for (const dx of B === 2 ? [-3, 0, 3] : [-2, 2]) {
       ctx.beginPath(); ctx.moveTo(dx, -14); ctx.lineTo(dx - 3, -21); ctx.lineTo(dx + 3, -21); ctx.closePath(); fuelle(ctx, f, true, 1.5);
     }
     ctx.restore();
     if (h.schuss <= 0) {
       ctx.lineWidth = 6; ctx.strokeStyle = UMRISS; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(-6, schulterY + 10, 16, -2.4, 0.2); ctx.stroke();
-      ctx.lineWidth = 3.5; ctx.strokeStyle = st === 3 ? '#f2c230' : '#a9672e';
+      ctx.lineWidth = 3.5; ctx.strokeStyle = B === 2 ? '#f2c230' : '#a9672e';
       ctx.beginPath(); ctx.arc(-6, schulterY + 10, 16, -2.4, 0.2); ctx.stroke();
     }
   }
 
   // ----- Hinterer Arm -----
   const ah = armPunkte(-1, schulterY + 2, p.arm[1].b, p.arm[1].e);
-  glied(ctx, -1, schulterY + 2, ah.ex, ah.ey, 6.5, st >= 1 ? '#9aa7b8' : SHIRT_D);
+  glied(ctx, -1, schulterY + 2, ah.ex, ah.ey, 6.5, R ? '#9aa7b8' : SHIRT_D);
   glied(ctx, ah.ex, ah.ey, ah.hx, ah.hy, 6, HAUT_D);
   kreis(ctx, ah.hx, ah.hy, 3.8, HAUT_D);
-  if (h.schuss > 0 && st >= 2) {
+  if (h.schuss > 0 && B >= 1) {
     // Sehne ziehen: Hand hinten am Bogen
   }
 
   // ----- Schild auf dem Rücken (wenn nicht benutzt) -----
-  if (st >= 1 && !h.schild) {
+  if (R && !h.schild) {
     ellipse(ctx, -12, schulterY + 12, 8, 13, '#2f7de0');
     ellipse(ctx, -12, schulterY + 12, 3, 5, '#ffc928', true);
   }
@@ -317,7 +412,7 @@ export function zeichneJunge(ctx, h, p, zeit) {
   // ----- Hinteres Bein -----
   const bh = beinPunkte(-3, hueftY, p.bein[1].a, p.bein[1].k);
   glied(ctx, -3, hueftY, bh.kx, bh.ky, 8, HOSE_D);
-  glied(ctx, bh.kx, bh.ky, bh.fx, bh.fy, 6.5, st >= 1 ? '#8794a8' : HAUT_D);
+  glied(ctx, bh.kx, bh.ky, bh.fx, bh.fy, 6.5, R ? '#8794a8' : HAUT_D);
   schuh(ctx, bh.fx, bh.fy, bh.fussWinkel, true);
 
   // ----- Körper -----
@@ -325,7 +420,7 @@ export function zeichneJunge(ctx, h, p, zeit) {
   fuelle(ctx, SHIRT);
   rundesRechteck(ctx, -10, hueftY - 4, 21, 9, 4);
   fuelle(ctx, HOSE);
-  if (st >= 1) {
+  if (R) {
     // Brustpanzer
     ctx.beginPath();
     ctx.moveTo(-11, schulterY - 2);
@@ -336,11 +431,11 @@ export function zeichneJunge(ctx, h, p, zeit) {
     fuelle(ctx, '#c9d3df');
     ctx.fillStyle = '#eef2f7';
     ctx.beginPath(); ctx.ellipse(4, schulterY + 6, 3.5, 6, 0.2, 0, 7); ctx.fill();
-    rundesRechteck(ctx, -11, hueftY - 5, 23, 5, 2); fuelle(ctx, st === 3 ? '#ffc928' : '#8a5530', true, 2);
-    if (st === 3) { kreis(ctx, 1, schulterY + 9, 3.5, '#ffc928', true); }
+    rundesRechteck(ctx, -11, hueftY - 5, 23, 5, 2); fuelle(ctx, B === 2 ? '#ffc928' : '#8a5530', true, 2);
+    if (B === 2) { kreis(ctx, 1, schulterY + 9, 3.5, '#ffc928', true); }
     // Schwert an der Hüfte
-    if (st === 1 && h.angriff <= 0) {
-      glied(ctx, -8, hueftY - 2, -18, hueftY + 14, 3.5, '#d7dde6');
+    if (h.angriff <= 0) {
+      glied(ctx, -8, hueftY - 2, -18, hueftY + 14, 3.5, klingenFarbe(h, [215, 221, 230]));
       glied(ctx, -6, hueftY - 6, -10, hueftY + 1, 4, '#8a5530');
     }
   }
@@ -348,7 +443,7 @@ export function zeichneJunge(ctx, h, p, zeit) {
   // ----- Vorderes Bein -----
   const bv = beinPunkte(3, hueftY, p.bein[0].a, p.bein[0].k);
   glied(ctx, 3, hueftY, bv.kx, bv.ky, 8, HOSE);
-  glied(ctx, bv.kx, bv.ky, bv.fx, bv.fy, 6.5, st >= 1 ? '#a5b1c2' : HAUT);
+  glied(ctx, bv.kx, bv.ky, bv.fx, bv.fy, 6.5, R ? '#a5b1c2' : HAUT);
   schuh(ctx, bv.fx, bv.fy, bv.fussWinkel, false);
 
   // ----- Kopf -----
@@ -356,21 +451,21 @@ export function zeichneJunge(ctx, h, p, zeit) {
 
   // ----- Vorderer Arm (mit Schild, Schwert oder Bogen) -----
   const av = armPunkte(2, schulterY + 2, p.arm[0].b, p.arm[0].e);
-  glied(ctx, 2, schulterY + 2, av.ex, av.ey, 6.5, st >= 1 ? '#c9d3df' : SHIRT);
+  glied(ctx, 2, schulterY + 2, av.ex, av.ey, 6.5, R ? '#c9d3df' : SHIRT);
   glied(ctx, av.ex, av.ey, av.hx, av.hy, 6, HAUT);
-  if (h.angriff > 0 && st === 1) {
+  if (h.angriff > 0 && R) {
     const w = p.arm[0].b + p.arm[0].e;           // Schwert zeigt in Armrichtung
     const sx = av.hx + Math.sin(w) * 34, sy = av.hy + Math.cos(w) * 34;
     // Schwung-Spur
     ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 10; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(av.hx, av.hy, 32, -Math.PI / 2 - 0.9, -Math.PI / 2 + Math.max(-0.5, 1.6 - (h.angriff / 0.28) * 2.2)); ctx.stroke();
-    glied(ctx, av.hx, av.hy, sx, sy, 5, '#e8edf3');
+    glied(ctx, av.hx, av.hy, sx, sy, 5, klingenFarbe(h, [232, 237, 243]));
     glied(ctx, av.hx - Math.cos(w) * 6, av.hy + Math.sin(w) * 6, av.hx + Math.cos(w) * 6, av.hy - Math.sin(w) * 6, 4, '#ffc928');
   }
-  if (h.schuss > 0 && st >= 2) {
+  if (h.schuss > 0 && B >= 1) {
     ctx.lineWidth = 6; ctx.strokeStyle = UMRISS; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(av.hx - 10, av.hy, 17, -1.1, 1.1); ctx.stroke();
-    ctx.lineWidth = 3.5; ctx.strokeStyle = st === 3 ? '#f2c230' : '#a9672e';
+    ctx.lineWidth = 3.5; ctx.strokeStyle = B === 2 ? '#f2c230' : '#a9672e';
     ctx.beginPath(); ctx.arc(av.hx - 10, av.hy, 17, -1.1, 1.1); ctx.stroke();
   }
   kreis(ctx, av.hx, av.hy, 4, HAUT);
@@ -395,11 +490,11 @@ function schuh(ctx, x, y, w, hinten) {
 }
 
 function zeichneKopf(ctx, h, p, kx, ky, zeit) {
-  const st = h.stufe;
+  const R = !!h.ruestung, B = h.bogen ?? 0;
   ctx.save();
   ctx.translate(kx, ky);
   // Haare hinten
-  if (st === 0) {
+  if (!R) {
     ctx.beginPath();
     ctx.moveTo(-15, 2);
     ctx.quadraticCurveTo(-20, -6, -16, -12);
@@ -438,9 +533,9 @@ function zeichneKopf(ctx, h, p, kx, ky, zeit) {
   // Augenbrauen
   ctx.lineWidth = 2; ctx.strokeStyle = HAARE;
   const zorn = p.mund === 'grimmig' ? 2.5 : 0;
-  if (h.stufe >= 1) { ctx.beginPath(); ctx.moveTo(1, -9 + zorn * 0.2); ctx.lineTo(6, -10 + zorn); ctx.moveTo(9, -9.5 + zorn); ctx.lineTo(13, -8.5); ctx.stroke(); }
+  if (R) { ctx.beginPath(); ctx.moveTo(1, -9 + zorn * 0.2); ctx.lineTo(6, -10 + zorn); ctx.moveTo(9, -9.5 + zorn); ctx.lineTo(13, -8.5); ctx.stroke(); }
 
-  if (st === 0) {
+  if (!R) {
     // Pony vorne
     ctx.beginPath();
     ctx.moveTo(-13, -6);
@@ -459,7 +554,7 @@ function zeichneKopf(ctx, h, p, kx, ky, zeit) {
     ctx.quadraticCurveTo(-12 - busch, -32, -26 - busch, -20);
     ctx.quadraticCurveTo(-14, -22, -10, -12);
     ctx.closePath();
-    fuelle(ctx, st === 3 ? '#ffc928' : '#e8463b');
+    fuelle(ctx, B === 2 ? '#ffc928' : '#e8463b');
     ctx.beginPath();
     ctx.moveTo(-16, 0);
     ctx.quadraticCurveTo(-17, -20, 1, -19);
@@ -468,7 +563,7 @@ function zeichneKopf(ctx, h, p, kx, ky, zeit) {
     ctx.closePath();
     fuelle(ctx, '#c9d3df');
     rundesRechteck(ctx, -16, -8, 33, 6, 3);
-    fuelle(ctx, st === 3 ? '#ffc928' : '#9aa7b8', true, 2.5);
+    fuelle(ctx, B === 2 ? '#ffc928' : '#9aa7b8', true, 2.5);
     ctx.fillStyle = '#fff9'; ctx.beginPath(); ctx.ellipse(-5, -14, 6, 2.6, -0.2, 0, 7); ctx.fill();
   }
   ctx.restore();
@@ -480,7 +575,7 @@ export function zeichnePfeil(ctx, pf) {
 }
 
 export const HELD_TIPPS = {
-  1: { titel: 'Rüstung', text: 'Du bist jetzt ein Ritter. <b>Extra-Taste</b> = Schwert. <b>Hoch</b> halten = Schild über den Kopf, <b>Runter</b> halten = Schild nach vorne. Zerschlägt Ziegel von unten.' },
-  2: { titel: 'Bogen', text: 'Mit der <b>Extra-Taste</b> schießt du jetzt Pfeile geradeaus. Schild geht weiterhin mit Hoch/Runter.' },
+  1: { titel: 'Rüstung', text: 'Helm, Panzer, Schild und Schwert. <b>Extra-Taste</b> = Schwert: 3 schnelle Schläge, dann 1,5 Sekunden Pause (die Punkte über Theos Kopf zeigen es). <b>Hoch</b> halten = Schild über den Kopf, <b>Runter</b> halten = Schild nach vorn, dabei kannst du langsam kriechen. Zerschlägt Ziegel von unten – manchmal ist etwas darunter versteckt.' },
+  2: { titel: 'Bogen', text: 'Pfeile fliegen geradeaus. Mit dem <b>Wechseln-Knopf</b> oben in der Mitte wählst du zwischen Schwert und Bogen. Wirst du getroffen, verlierst du nur das, was du gerade benutzt, und wechselst automatisch aufs andere.' },
   3: { titel: 'Dreifachpfeil', text: 'Jetzt fliegen drei Pfeile: geradeaus, schräg nach oben und schräg nach unten. So triffst du auch Gegner eine Etage höher oder tiefer.' },
 };

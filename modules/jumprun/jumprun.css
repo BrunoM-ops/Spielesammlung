@@ -160,6 +160,30 @@ button:focus-visible { outline: 3px solid #ffb627; outline-offset: 3px; }
 .levelkarte[disabled] { filter: grayscale(.85); opacity: .55; cursor: default; }
 .levelkarte .schloss { position: absolute; right: 10px; bottom: 6px; font-size: 22px; }
 
+/* Ton-Knopf */
+#ton-knopf .aus { display: none; }
+#ton-knopf[aria-pressed="false"] .an { display: none; }
+#ton-knopf[aria-pressed="false"] .aus { display: block; }
+#ton-knopf[aria-pressed="false"] { background: #ffe0dc; }
+
+/* Waffe wechseln */
+.wechsel-knopf {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  top: calc(env(safe-area-inset-top) + 62px);
+  display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 14px;
+  border: var(--rand); border-radius: 999px; background: rgba(255, 255, 255, .92); box-shadow: 3px 3px 0 #2b2338;
+  font-weight: 700; font-size: 16px; touch-action: manipulation;
+}
+.wechsel-knopf span { opacity: .4; }
+.wechsel-knopf .w-pfeil { opacity: .8; }
+.wechsel-knopf[data-waffe="schwert"] .w-schwert, .wechsel-knopf[data-waffe="bogen"] .w-bogen {
+  opacity: 1; background: #ffb627; border-radius: 999px; padding: 2px 10px; border: 2px solid #2b2338;
+}
+.wechsel-knopf:active { transform: translate(-50%, 3px); }
+.modus-wahl { grid-template-columns: repeat(3, 1fr) !important; }
+.modus-wahl button[disabled] { opacity: .45; }
+.herzchen { color: #e8463b; font-size: 13px; letter-spacing: 1px; }
+
 /* Info-i oben mit roter Zahl */
 .info-knopf { position: relative; }
 .info-i {

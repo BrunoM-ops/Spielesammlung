@@ -3,8 +3,9 @@
 //  Tastatur, Gamepad und Touch-Knöpfe landen alle bei denselben
 //  "Aktionen". Spiele fragen nur Aktionen ab, nie einzelne Tasten.
 //
-//  Aktionen: hoch, runter, links, rechts, ok, zurueck, extra
-//  ("extra" ist eine zweite Aktionstaste, z. B. Schießen im Jump & Run)
+//  Aktionen: hoch, runter, links, rechts, ok, zurueck, extra, wechseln
+//  ("extra" ist eine zweite Aktionstaste, z. B. Schießen im Jump & Run,
+//   "wechseln" z. B. Waffe wechseln)
 //
 //  Benutzung:
 //    const steuerung = erstelleSteuerung();
@@ -18,7 +19,7 @@
 //    erstelleSteuerung({ padBelegung: { 1: 'extra' }, tastenBelegung: { KeyX: 'extra' } })
 // ============================================================
 
-export const AKTIONEN = ['hoch', 'runter', 'links', 'rechts', 'ok', 'zurueck', 'extra'];
+export const AKTIONEN = ['hoch', 'runter', 'links', 'rechts', 'ok', 'zurueck', 'extra', 'wechseln'];
 
 const TASTEN = {
   ArrowUp: 'hoch', KeyW: 'hoch',
@@ -28,11 +29,12 @@ const TASTEN = {
   Enter: 'ok', Space: 'ok',
   Escape: 'zurueck', Backspace: 'zurueck',
   KeyX: 'extra', KeyJ: 'extra', KeyF: 'extra',
+  KeyC: 'wechseln', KeyQ: 'wechseln', Tab: 'wechseln',
 };
 
 // Standard-Gamepad-Belegung (Xbox/PlayStation/MFi)
 // 0 = A/Kreuz, 1 = B/Kreis, 2 = X/Quadrat, 3 = Y/Dreieck, 9 = Start/Menü
-const PAD_KNOEPFE = { 0: 'ok', 1: 'zurueck', 2: 'extra', 9: 'zurueck', 12: 'hoch', 13: 'runter', 14: 'links', 15: 'rechts' };
+const PAD_KNOEPFE = { 0: 'ok', 1: 'zurueck', 2: 'extra', 3: 'wechseln', 4: 'wechseln', 5: 'wechseln', 9: 'zurueck', 12: 'hoch', 13: 'runter', 14: 'links', 15: 'rechts' };
 const STICK_SCHWELLE = 0.5;
 
 export function erstelleSteuerung({ ziel = window, padBelegung = {}, tastenBelegung = {} } = {}) {

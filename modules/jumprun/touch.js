@@ -84,16 +84,18 @@ export function erstelleTouch(steuerung) {
 
   return {
     alleLos() { kreuzLos(); },
-    /** Symbol auf dem Extra-Knopf passend zur Ausrüstung. */
-    symbol(stufe) {
-      const bilder = [
-        '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/></svg>',
-        '<svg viewBox="0 0 24 24"><path d="M5 19 L17 7 M17 7 l2 -3 l-3 2 M7 13 l4 4 M4 20 l2 -2"/></svg>',
-        '<svg viewBox="0 0 24 24"><path d="M7 4 q10 8 0 16 M7 4 v16 M4 12 h16 M20 12 l-3 -3 M20 12 l-3 3"/></svg>',
-        '<svg viewBox="0 0 24 24"><path d="M3 12 h17 M20 12 l-3 -3 M20 12 l-3 3 M3 9 l16 -5 M19 4 l-4 -1 M3 15 l16 5 M19 20 l-4 1"/></svg>',
-      ];
-      extra.innerHTML = bilder[stufe] ?? bilder[0];
-      extra.classList.toggle('aus', stufe === 0);
+    /** Symbol auf dem Extra-Knopf passend zur aktiven Waffe. */
+    symbol(held) {
+      const bilder = {
+        nichts: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/></svg>',
+        schwert: '<svg viewBox="0 0 24 24"><path d="M5 19 L17 7 M17 7 l2 -3 l-3 2 M7 13 l4 4 M4 20 l2 -2"/></svg>',
+        bogen: '<svg viewBox="0 0 24 24"><path d="M7 4 q10 8 0 16 M7 4 v16 M4 12 h16 M20 12 l-3 -3 M20 12 l-3 3"/></svg>',
+        dreifach: '<svg viewBox="0 0 24 24"><path d="M3 12 h17 M20 12 l-3 -3 M20 12 l-3 3 M3 9 l16 -5 M19 4 l-4 -1 M3 15 l16 5 M19 20 l-4 1"/></svg>',
+      };
+      const art = held.waffe === 'bogen' && held.bogen ? (held.bogen === 2 ? 'dreifach' : 'bogen')
+        : held.ruestung ? 'schwert' : 'nichts';
+      extra.innerHTML = bilder[art];
+      extra.classList.toggle('aus', art === 'nichts');
     },
   };
 }

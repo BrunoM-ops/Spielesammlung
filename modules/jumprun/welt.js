@@ -6,9 +6,35 @@
 import { UMRISS, fuelle, kreis, ellipse, rundesRechteck, glied } from './zeichnen.js';
 
 export const T = 48;                 // Größe eines Feldes
-const FEST = new Set(['#', 'X', '=', '?', '!', 'U']);
-const GEGNER_ZEICHEN = { k: 'kaefer', r: 'frosch', i: 'biene', e: 'eichhorn', y: 'igel', R: 'ritter', M: 'maulwurf' };
-const DEKO_ZEICHEN = { f: 'blumen', b: 'busch', g: 'gras', t: 'baum' };
+
+export const DISTEL_INFO = {
+  name: 'Dornendistel',
+  faehigkeit: 'Steht still am Boden und hat spitze rote Dornen.',
+  angriff: 'Wer hineinläuft oder darauf springt, wird gestochen.',
+  schwachstelle: 'Nicht zu besiegen – drüberspringen!',
+};
+const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U']);
+const GEGNER_ZEICHEN = {
+  k: 'kaefer', r: 'frosch', i: 'biene', e: 'eichhorn', y: 'igel', R: 'ritter',
+  S: 'schnecke', p: 'pilzling', c: 'kraehe', M: 'maulwurf',
+};
+const DEKO_ZEICHEN = { f: 'blumen', b: 'busch', g: 'gras', t: 'baum', T: 'tanne', h: 'pilze', w: 'farn' };
+const FEDER_ZEICHEN = { u: 'pusteblume', n: 'sprungpilz' };
+
+export const HELFER_INFO = {
+  pusteblume: {
+    name: 'Riesen-Pusteblume',
+    faehigkeit: 'Spring drauf: Sie schießt dich hoch in die Luft.',
+    angriff: 'Keiner – sie hilft dir!',
+    schwachstelle: 'Danach schwebst du mit ihren Schirmchen langsam nach unten. Sie wächst nach ein paar Sekunden nach.',
+  },
+  sprungpilz: {
+    name: 'Sprungpilz',
+    faehigkeit: 'Weicher, federnder Hut – wie ein Trampolin.',
+    angriff: 'Keiner – er hilft dir!',
+    schwachstelle: 'Sprungtaste beim Aufkommen gedrückt halten: Dann geht es noch höher!',
+  },
+};
 
 /** Macht aus der Text-Karte eine Spielwelt. */
 export function ladeLevel(def) {
@@ -20,7 +46,7 @@ export function ladeLevel(def) {
     def, karte, breite, hoehe,
     pxBreite: breite * T, pxHoehe: hoehe * T,
     start: { x: 2 * T, y: (hoehe - 3) * T },
-    gegner: [], muenzen: [], deko: [], kisten: new Map(),
+    gegner: [], muenzen: [], deko: [], federn: [], kisten: new Map(),
     ziel: null, arena: null, boss: null, muenzenGesamt: 0,
     stoss: new Map(),             // Kisten, die gerade angestoßen wurden
   };
@@ -38,7 +64,8 @@ export function ladeLevel(def) {
         const g = { art: GEGNER_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T };
         if (c === 'M') w.boss = g; else w.gegner.push(g);
         leer();
-      } else if (DEKO_ZEICHEN[c]) { w.deko.push({ art: DEKO_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T, saat: x * 7.3 }); leer(); }
+      } else if (FEDER_ZEICHEN[c]) { w.federn.push({ art: FEDER_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T, druck: 0, weg: 0 }); leer(); }
+      else if (DEKO_ZEICHEN[c]) { w.deko.push({ art: DEKO_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T, saat: x * 7.3 }); leer(); }
       else if (c === '?' || c === '!') {
         w.kisten.set(`${x},${y}`, c === '!' ? 'ausruestung' : 'muenze');
         if (c === '?') w.muenzenGesamt++;
@@ -143,7 +170,13 @@ function kachelBild(schluessel, skala, maler) {
   return bild;
 }
 
-function malBoden(c, oben, links, rechts, sorte) {
+const BODEN_FARBEN = {
+  wiese: { erde: '#b4733f', dunkel: '#9c5f31', hell: '#c98a52', gras: '#5cc64a', grasHell: '#8be06a' },
+  wald: { erde: '#7d5536', dunkel: '#5f3f27', hell: '#94694a', gras: '#3e9a52', grasHell: '#6cc46e' },
+};
+
+function malBoden(c, oben, links, rechts, sorte, thema = 'wiese') {
+  const F = BODEN_FARBEN[thema] ?? BODEN_FARBEN.wiese;
   // Erde
   const r = 10;
   c.beginPath();
@@ -155,14 +188,14 @@ function malBoden(c, oben, links, rechts, sorte) {
   c.lineTo(links ? 0 : -1, links ? r : 0);
   if (links) c.quadraticCurveTo(0, 0, r, 0);
   c.closePath();
-  c.fillStyle = '#b4733f';
+  c.fillStyle = F.erde;
   c.fill();
   // Steinchen und dunklere Schichten
-  c.fillStyle = '#9c5f31';
+  c.fillStyle = F.dunkel;
   const s = sorte * 13;
   c.beginPath(); c.ellipse(12 + (s % 11), 30, 6, 3.5, 0, 0, 7); c.fill();
   c.beginPath(); c.ellipse(34 - (s % 7), 16 + (s % 5), 4, 2.6, 0, 0, 7); c.fill();
-  c.fillStyle = '#c98a52';
+  c.fillStyle = F.hell;
   c.beginPath(); c.ellipse(30 + (s % 5), 38, 5, 2.8, 0, 0, 7); c.fill();
   // Umriss an offenen Seiten
   c.strokeStyle = UMRISS; c.lineWidth = 3; c.lineCap = 'round';
@@ -181,15 +214,15 @@ function malBoden(c, oben, links, rechts, sorte) {
     }
     if (links) c.lineTo(-3, 12);
     c.closePath();
-    c.fillStyle = '#5cc64a';
+    c.fillStyle = F.gras;
     c.fill();
     c.lineWidth = 3; c.strokeStyle = UMRISS; c.stroke();
     // heller Streifen oben
-    c.fillStyle = '#8be06a';
+    c.fillStyle = F.grasHell;
     c.fillRect(links ? 2 : 0, 1, T - (links ? 2 : 0) - (rechts ? 2 : 0), 4);
     // Grashalme
     c.strokeStyle = UMRISS; c.lineWidth = 2.5;
-    c.fillStyle = '#5cc64a';
+    c.fillStyle = F.gras;
     for (const hx of [10 + sorte * 4, 30 - sorte * 3]) {
       c.beginPath(); c.moveTo(hx - 4, -1); c.lineTo(hx - 1, -9); c.lineTo(hx + 1, -2); c.lineTo(hx + 4, -7); c.lineTo(hx + 6, -1);
       c.fill(); c.stroke();
@@ -252,19 +285,32 @@ function malBrett(c) {
   c.fillStyle = UMRISS; c.beginPath(); c.arc(8, 7, 1.8, 0, 7); c.arc(T - 8, 7, 1.8, 0, 7); c.fill();
 }
 
-function malDistel(c) {
-  glied(c, T / 2, T, T / 2, T * 0.55, 4, '#4f9e45');
-  glied(c, T / 2, T * 0.8, T / 2 - 10, T * 0.68, 3, '#4f9e45');
-  glied(c, T / 2, T * 0.85, T / 2 + 10, T * 0.72, 3, '#4f9e45');
-  c.beginPath();
-  for (let i = 0; i < 12; i++) {
-    const a = Math.PI + (i / 11) * Math.PI;
-    const r = i % 2 ? 9 : 17;
-    c.lineTo(T / 2 + Math.cos(a) * r, T * 0.52 + Math.sin(a) * r);
+/** Dornendistel: dunkelgrüner Busch mit roten, spitzen Dornen – gut als Gefahr zu erkennen. */
+export function malDistel(c) {
+  const mx = T / 2, by = T;
+  // große rote Dornen rund um den Busch
+  const dornen = [-2.9, -2.45, -2.0, -1.57, -1.14, -0.69, -0.24];
+  for (const w of dornen) {
+    const bx = mx + Math.cos(w) * 15, byy = by - 14 + Math.sin(w) * 13;
+    const sx = mx + Math.cos(w) * 30, sy = by - 14 + Math.sin(w) * 27;
+    const nx = -Math.sin(w) * 5.5, ny = Math.cos(w) * 5.5;
+    c.beginPath(); c.moveTo(bx + nx, byy + ny); c.lineTo(sx, sy); c.lineTo(bx - nx, byy - ny); c.closePath();
+    fuelle(c, '#e8282b', true, 2.5);
+    c.fillStyle = '#ff8a7a';
+    c.beginPath(); c.moveTo(bx + nx * 0.4, byy + ny * 0.4); c.lineTo(sx - Math.cos(w) * 4, sy - Math.sin(w) * 4); c.lineTo(bx, byy); c.closePath(); c.fill();
   }
-  c.closePath();
-  fuelle(c, '#a14fc7');
-  ellipse(c, T / 2, T * 0.56, 9, 7, '#5f9e3d');
+  // dunkelgrüner Busch
+  c.beginPath();
+  c.ellipse(mx, by - 12, 19, 16, 0, Math.PI, 0);
+  c.lineTo(mx + 19, by); c.lineTo(mx - 19, by); c.closePath();
+  fuelle(c, '#2f6b33');
+  c.fillStyle = '#4a8f45';
+  c.beginPath(); c.ellipse(mx - 6, by - 20, 6, 4, -0.4, 0, 7); c.fill();
+  // böse gelbe Augen
+  c.fillStyle = '#ffd23f'; c.strokeStyle = '#2b2338'; c.lineWidth = 1.5;
+  for (const sgn of [-1, 1]) {
+    c.beginPath(); c.moveTo(mx + sgn * 11, by - 15); c.lineTo(mx + sgn * 3, by - 11); c.lineTo(mx + sgn * 11, by - 9); c.closePath(); c.fill(); c.stroke();
+  }
 }
 
 /** Zeichnet die sichtbaren Kacheln. */
@@ -273,6 +319,7 @@ export function zeichneKacheln(ctx, welt, kamX, kamY, sichtB, sichtH, skala, zei
   const y0 = Math.max(0, Math.floor(kamY / T) - 1), y1 = Math.min(welt.hoehe - 1, Math.ceil((kamY + sichtH) / T));
   const k = welt.karte;
   const boden = (fx, fy) => feld(welt, fx, fy) === '#';
+  const thema = welt.def.welt ?? 'wiese';
   for (let fy = y0; fy <= y1; fy++) {
     for (let fx = x0; fx <= x1; fx++) {
       const c = k[fy][fx];
@@ -281,9 +328,9 @@ export function zeichneKacheln(ctx, welt, kamX, kamY, sichtB, sichtH, skala, zei
       if (c === '#') {
         const oben = !boden(fx, fy - 1), links = !boden(fx - 1, fy), rechts = !boden(fx + 1, fy);
         const sorte = (fx * 7 + fy * 3) % 2;
-        bild = kachelBild(`#${+oben}${+links}${+rechts}${sorte}`, skala, (cc) => malBoden(cc, oben, links, rechts, sorte));
+        bild = kachelBild(`#${thema}${+oben}${+links}${+rechts}${sorte}`, skala, (cc) => malBoden(cc, oben, links, rechts, sorte, thema));
       } else if (c === '?' || c === '!' || c === 'U') bild = kachelBild(c === 'U' ? 'U' : '?', skala, (cc) => malKiste(cc, c));
-      else if (c === '=') bild = kachelBild('=', skala, malZiegel);
+      else if (c === '=' || c === '%') bild = kachelBild('=', skala, malZiegel);
       else if (c === 'X') bild = kachelBild('X', skala, malStein);
       else if (c === '-') bild = kachelBild('-', skala, malBrett);
       else if (c === '^') bild = kachelBild('^', skala, malDistel);
@@ -338,6 +385,33 @@ export function zeichneDeko(ctx, d, zeit, vorne) {
       kreis(ctx, 0, -h, 4, '#ffb627');
       ctx.restore();
     }
+  } else if (d.art === 'tanne' && !vorne) {
+    ctx.save(); ctx.translate(x, y);
+    rundesRechteck(ctx, -9, -40, 18, 40, 4); fuelle(ctx, '#6b4428');
+    ctx.rotate(wiegen * 0.25);
+    for (const [ty, b, f] of [[-40, 62, '#2f7d4a'], [-90, 50, '#378f54'], [-135, 38, '#40a05e'], [-172, 24, '#4cb069']]) {
+      ctx.beginPath(); ctx.moveTo(-b, ty); ctx.quadraticCurveTo(0, ty - 8, b, ty); ctx.lineTo(0, ty - b * 1.15); ctx.closePath();
+      fuelle(ctx, f);
+    }
+    ctx.restore();
+  } else if (d.art === 'pilze' && vorne) {
+    for (const [i, gr, f] of [[-12, 1, '#e8463b'], [8, 0.7, '#f08a2e'], [20, 0.5, '#e8463b']]) {
+      ctx.save(); ctx.translate(x + i, y); ctx.scale(gr, gr);
+      rundesRechteck(ctx, -5, -18, 10, 18, 4); fuelle(ctx, '#f6ecd6');
+      ctx.beginPath(); ctx.ellipse(0, -18, 16, 12, 0, Math.PI, 0); ctx.closePath(); fuelle(ctx, f);
+      ctx.fillStyle = '#fff';
+      for (const [px, py] of [[-7, -23], [5, -25], [0, -20]]) { ctx.beginPath(); ctx.arc(px, py, 2.4, 0, 7); ctx.fill(); }
+      ctx.restore();
+    }
+  } else if (d.art === 'farn' && vorne) {
+    ctx.save(); ctx.translate(x, y);
+    for (const a of [-1.1, -0.55, 0, 0.55, 1.1]) {
+      ctx.save(); ctx.rotate(a + wiegen * 1.5);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-8, -22, 0, -40 + Math.abs(a) * 8); ctx.quadraticCurveTo(8, -22, 0, 0);
+      fuelle(ctx, Math.abs(a) > 0.6 ? '#2f8a45' : '#45a85a', true, 2);
+      ctx.restore();
+    }
+    ctx.restore();
   } else if (d.art === 'gras' && vorne) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(wiegen * 2);
     ctx.beginPath();
@@ -349,8 +423,117 @@ export function zeichneDeko(ctx, d, zeit, vorne) {
   }
 }
 
-/** Hintergrund: Himmel, Sonne, Wolken und Hügel in mehreren Ebenen. */
-export function zeichneHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
+/** Wie hoch über dem Boden man auf Pusteblume/Sprungpilz landet. */
+export const FEDER_HOEHE = { pusteblume: 92, sprungpilz: 42 };
+
+/** Pusteblume und Sprungpilz. druck (0..1) = wird gerade zusammengedrückt. */
+export function zeichneFeder(ctx, f, zeit) {
+  const { x, y } = f;
+  const quetsch = Math.sin(Math.min(1, f.druck / 0.25) * Math.PI) * 0.3;
+  ctx.save(); ctx.translate(x, y);
+  if (f.art === 'pusteblume') {
+    const wiegen = Math.sin(zeit * 1.4 + x) * 0.05;
+    ctx.rotate(wiegen);
+    // Blätter
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(s * 26, -6, s * 30, -24); ctx.quadraticCurveTo(s * 12, -16, 0, 0);
+      fuelle(ctx, '#4fb552', true, 2.5);
+    }
+    const kopf = -70 * (1 - quetsch * 0.4);
+    glied(ctx, 0, 0, 0, kopf, 5, '#5cc64a');
+    if (f.weg > 0) {
+      // abgepustet: kleine Knospe wächst nach
+      const wachs = 1 - Math.min(1, f.weg / 4);
+      kreis(ctx, 0, kopf, 6 + wachs * 8, '#9fd86a');
+      ctx.restore();
+      return;
+    }
+    // Pusteball aus vielen Schirmchen
+    ctx.translate(0, kopf);
+    ctx.scale(1 + quetsch, 1 - quetsch);
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    ctx.beginPath(); ctx.arc(0, 0, 24, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(160,170,190,.9)'; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + zeit * 0.2;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 20, Math.sin(a) * 20); ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(Math.cos(a) * 21, Math.sin(a) * 21, 3.4, 0, 7); ctx.fill();
+    }
+    ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(43,35,56,.55)';
+    ctx.beginPath(); ctx.arc(0, 0, 24.5, 0, 7); ctx.stroke();
+    kreis(ctx, 0, 0, 5, '#c7b48a');
+  } else {
+    // Sprungpilz: dicker roter Hut mit weißen Punkten
+    ctx.scale(1 + quetsch, 1 - quetsch);
+    rundesRechteck(ctx, -11, -26, 22, 26, 7); fuelle(ctx, '#f6ecd6');
+    ctx.fillStyle = UMRISS;
+    ctx.beginPath(); ctx.arc(-4, -14, 2, 0, 7); ctx.arc(4, -14, 2, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-34, -22); ctx.quadraticCurveTo(-34, -50, 0, -50); ctx.quadraticCurveTo(34, -50, 34, -22);
+    ctx.quadraticCurveTo(0, -16, -34, -22); ctx.closePath();
+    fuelle(ctx, '#e8463b');
+    ctx.fillStyle = '#fff';
+    for (const [px, py, r] of [[-18, -32, 5], [2, -41, 6], [19, -30, 4.5], [-4, -27, 3]]) { ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill(); }
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(-12, -44, 9, 3, -0.3, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Hintergrund je nach Welt. */
+export function zeichneHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit, thema = 'wiese') {
+  if (thema === 'wald') return waldHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
+  wiesenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
+}
+
+/** Wald: grünes Dämmerlicht, Lichtstrahlen, Tannen in zwei Ebenen, Glühwürmchen. */
+function waldHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
+  const himmel = ctx.createLinearGradient(0, 0, 0, sichtH);
+  himmel.addColorStop(0, '#1f5a44');
+  himmel.addColorStop(0.55, '#5fa77a');
+  himmel.addColorStop(1, '#cfe8b8');
+  ctx.fillStyle = himmel;
+  ctx.fillRect(0, 0, sichtB, sichtH);
+  // Lichtstrahlen durch die Baumkronen
+  ctx.fillStyle = 'rgba(255, 246, 190, .13)';
+  for (let i = 0; i < 5; i++) {
+    const x = ((i * 380 - kamX * 0.1) % (sichtB + 400) + sichtB + 400) % (sichtB + 400) - 200;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 70, 0); ctx.lineTo(x + 260, sichtH); ctx.lineTo(x + 140, sichtH); ctx.closePath(); ctx.fill();
+  }
+  tannenReihe(ctx, kamX * 0.2, sichtB, sichtH - 120 - kamY * 0.1, 210, 150, '#2c6b4c', 3);
+  tannenReihe(ctx, kamX * 0.45, sichtB, sichtH - 60 - kamY * 0.2, 260, 210, '#24573d', 7);
+  // Glühwürmchen
+  for (let i = 0; i < 14; i++) {
+    const gx = ((i * 211 + zeit * 14 - kamX * 0.6) % (sichtB + 100) + sichtB + 100) % (sichtB + 100) - 50;
+    const gy = 140 + ((i * 97) % (sichtH - 260)) + Math.sin(zeit * 1.3 + i) * 18;
+    const hell = 0.4 + 0.6 * Math.max(0, Math.sin(zeit * 2.2 + i * 1.7));
+    ctx.fillStyle = `rgba(255, 245, 150, ${0.25 * hell})`; ctx.beginPath(); ctx.arc(gx, gy, 9, 0, 7); ctx.fill();
+    ctx.fillStyle = `rgba(255, 250, 200, ${hell})`; ctx.beginPath(); ctx.arc(gx, gy, 2.6, 0, 7); ctx.fill();
+  }
+}
+
+function tannenReihe(ctx, verschiebung, sichtB, basis, abstand, hoehe, farbe, saat) {
+  ctx.fillStyle = farbe;
+  ctx.fillRect(0, basis, sichtB, 600);
+  for (let i = Math.floor(verschiebung / abstand) - 1; i < (verschiebung + sichtB) / abstand + 1; i++) {
+    const x = i * abstand + ((i * 53 * saat) % 90) - verschiebung;
+    const h = hoehe * (0.75 + ((i * 37 + saat) % 10) / 30);
+    const b = h * 0.32;
+    ctx.beginPath();
+    ctx.moveTo(x, basis - h);
+    for (let s = 1; s <= 4; s++) {
+      const ty = basis - h + (h * s) / 4;
+      ctx.lineTo(x + b * (s / 4) + 6, ty); ctx.lineTo(x + b * (s / 4) * 0.55, ty);
+    }
+    ctx.lineTo(x - b * 0.55, basis);
+    for (let s = 4; s >= 1; s--) {
+      const ty = basis - h + (h * s) / 4;
+      ctx.lineTo(x - b * (s / 4) * 0.55, ty); ctx.lineTo(x - b * (s / 4) - 6, ty);
+    }
+    ctx.closePath(); ctx.fill();
+  }
+}
+
+function wiesenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
   const himmel = ctx.createLinearGradient(0, 0, 0, sichtH);
   himmel.addColorStop(0, '#5cb8ff');
   himmel.addColorStop(0.65, '#bfe6ff');
@@ -422,13 +605,13 @@ function huegel(ctx, verschiebung, sichtB, basis, hoehe, frequenz, farbe, punkte
   }
 }
 
-/** Ziel-Fahne. */
-export function zeichneZiel(ctx, ziel, zeit, erreicht) {
+/** Ziel-Fahne. hoch: 0 = unten am Mast, 1 = ganz oben (wird beim Erreichen hochgezogen). */
+export function zeichneZiel(ctx, ziel, zeit, hoch = 0) {
   const { x, y } = ziel;
   glied(ctx, x, y, x, y - 240, 7, '#e9edf3');
   kreis(ctx, x, y - 246, 9, '#ffc928');
   rundesRechteck(ctx, x - 22, y - 14, 44, 16, 4); fuelle(ctx, '#a5aec0');
-  const fy = erreicht ? y - 60 : y - 228;
+  const fy = y - 60 - 168 * hoch;
   ctx.beginPath();
   ctx.moveTo(x + 4, fy);
   for (let i = 0; i <= 8; i++) {
@@ -444,6 +627,13 @@ export function zeichneZiel(ctx, ziel, zeit, erreicht) {
   ctx.font = '700 24px Fredoka, ui-rounded, system-ui, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#fff'; ctx.fillText('★', x + 36, fy + 22);
+  if (hoch >= 1) {                                   // oben angekommen: kleine Glitzersterne
+    ctx.fillStyle = '#ffc928';
+    for (let i = 0; i < 5; i++) {
+      const w = zeit * 2 + i * 1.26;
+      ctx.fillText('✦', x + 36 + Math.cos(w) * 52, fy + 20 + Math.sin(w) * 30);
+    }
+  }
 }
 
 /** Dornenhecke, die die Arena schließt. */
