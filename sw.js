@@ -1,0 +1,59 @@
+// ============================================================
+//  OFFLINE-MODUS (Service Worker)
+//  Speichert alle Dateien auf dem iPad, damit die Sammlung ohne
+//  Internet läuft.
+//
+//  WICHTIG bei jeder Änderung:
+//   1. Neue Dateien (z. B. eines neuen Moduls) unten in DATEIEN eintragen.
+//   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
+// ============================================================
+
+const VERSION = 'v1';
+const CACHE = `spielesammlung-${VERSION}`;
+
+const DATEIEN = [
+  './',
+  'index.html',
+  'manifest.webmanifest',
+  'css/mantel.css',
+  'js/app.js',
+  'js/modules.js',
+  'js/icons.js',
+  'js/launch.js',
+  'js/storage.js',
+  'js/input.js',
+  'icons/icon-180.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  // ---- Module: hier die Dateien jedes fertigen Moduls eintragen ----
+  // 'modules/muehle/index.html',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(DATEIEN)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((namen) => Promise.all(namen.filter((n) => n !== CACHE).map((n) => caches.delete(n))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+// Erst im Speicher schauen, sonst aus dem Netz holen und für später merken.
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(
+    caches.match(e.request, { ignoreSearch: true }).then((gespeichert) => {
+      if (gespeichert) return gespeichert;
+      return fetch(e.request).then((antwort) => {
+        if (antwort.ok) {
+          const kopie = antwort.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, kopie));
+        }
+        return antwort;
+      });
+    }),
+  );
+});

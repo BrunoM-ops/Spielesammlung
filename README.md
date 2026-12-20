@@ -1,1 +1,41 @@
 # Spielesammlung
+
+Offlinefähige Spiel- und Lernsammlung für das iPad. Reines HTML, CSS und JavaScript, ohne Bibliotheken und ohne Internet-Pflicht.
+
+## Starten
+
+- **Am Computer:** im Ordner `python3 -m http.server 8000` ausführen und `http://localhost:8000` öffnen.
+  (Direkt per Doppelklick auf `index.html` geht nicht, weil Browser dann die JavaScript-Module blockieren.)
+- **Auf dem iPad:** Seite über GitHub Pages in Safari öffnen → Teilen → „Zum Home-Bildschirm“. Danach läuft sie auch ohne Internet.
+
+## Aufbau
+
+| Datei | Zweck |
+|---|---|
+| `index.html`, `css/mantel.css`, `js/app.js` | Der Mantel: Startseite mit Kachel-, Listen- und DOS-Ansicht |
+| `js/modules.js` | **Modul-Liste** – hier wird jedes Spiel/Lernmodul eingetragen |
+| `js/icons.js` | Icons der Module |
+| `js/launch.js` | Start-Parameter (Schnittstelle Mantel ↔ Modul) |
+| `js/storage.js` | Speicherstände als JSON |
+| `js/input.js` | Gemeinsame Steuerung (Touch, Tastatur, Gamepad) |
+| `sw.js`, `manifest.webmanifest` | Offline-Modus und Home-Bildschirm-App |
+| `modules/_vorlage/` | Vorlage für ein neues Modul |
+
+## Gemeinsames Format (für jedes neue Modul)
+
+**Start:** `modules/<id>/index.html?game=<id>&mode=solo&difficulty=1&lang=de`
+- `mode`: `solo` oder `zuzweit`
+- `difficulty`: 1–5 (bei Lernmodulen = Klassenstufe)
+
+**Speicherstand** (Schlüssel `spielesammlung.v1.<id>`):
+```json
+{ "version": 1, "gameId": "muehle", "highscores": [], "fortschritt": {}, "sterne": 0, "aktualisiert": "…" }
+```
+
+**Steuerung:** Module fragen nur Aktionen ab: `hoch`, `runter`, `links`, `rechts`, `ok`, `zurueck`.
+
+## Neues Modul hinzufügen
+
+1. `modules/_vorlage/` kopieren, z. B. nach `modules/muehle/`.
+2. In `js/modules.js` beim Eintrag `bereit: true` setzen.
+3. In `sw.js` die Dateien des Moduls eintragen und `VERSION` erhöhen.

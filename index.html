@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Spielesammlung</title>
+  <meta name="theme-color" content="#f4efe6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Spiele">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/mantel.css">
+</head>
+<body>
+  <header class="kopf">
+    <div class="marke">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="5" y="14" width="38" height="22" rx="11"/>
+          <path d="M15 21 v8 M11 25 h8"/>
+          <circle cx="31" cy="22.5" r="1.6" fill="currentColor"/><circle cx="35" cy="27.5" r="1.6" fill="currentColor"/>
+        </svg>
+      </span>
+      <h1>Spielesammlung</h1>
+    </div>
+    <nav class="ansicht-wahl" aria-label="Ansicht wählen">
+      <button type="button" data-ansicht="kacheln" title="Kacheln">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
+        <span>Kacheln</span>
+      </button>
+      <button type="button" data-ansicht="liste" title="Liste">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6 h12 M9 12 h12 M9 18 h12"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>
+        <span>Liste</span>
+      </button>
+      <button type="button" data-ansicht="dos" title="DOS">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M7 9.5 l3 2.5 l-3 2.5 M12 15 h5"/></svg>
+        <span>DOS</span>
+      </button>
+    </nav>
+  </header>
+
+  <main id="inhalt"></main>
+  <div id="hinweis" class="hinweis" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

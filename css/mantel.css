@@ -1,0 +1,265 @@
+/* ============================================================
+   MANTEL – Aussehen der Startseite
+   Drei Ansichten: .ansicht-kacheln, .ansicht-liste, .ansicht-dos
+   ============================================================ */
+
+:root {
+  --hintergrund: #f4efe6;
+  --karte: #ffffff;
+  --text: #2b2a33;
+  --text-leise: #7b7686;
+  --linie: #e7e1d6;
+  --akzent: #2f6fd8;
+  --knopf-bg: #e9e3d8;
+  --schatten: 0 1px 2px rgba(60, 45, 20, .06), 0 4px 14px rgba(60, 45, 20, .07);
+  --rund: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --dos-schrift: "Courier New", Courier, ui-monospace, Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; }
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--hintergrund);
+  color: var(--text);
+  font-family: var(--rund);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+button { font: inherit; color: inherit; }
+
+/* ---------- Kopfzeile ---------- */
+.kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 20px 24px 8px;
+}
+
+.marke { display: flex; align-items: center; gap: 12px; }
+.marke h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
+.logo {
+  display: grid; place-items: center;
+  width: 44px; height: 44px; border-radius: 13px;
+  background: linear-gradient(145deg, #ff8a4c, #e8553a);
+  color: #fff;
+  box-shadow: var(--schatten);
+}
+.logo svg { width: 30px; height: 30px; }
+
+.ansicht-wahl {
+  display: flex;
+  padding: 4px;
+  gap: 2px;
+  border-radius: 14px;
+  background: var(--knopf-bg);
+}
+.ansicht-wahl button {
+  display: flex; align-items: center; gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0; border-radius: 10px;
+  background: transparent;
+  color: var(--text-leise);
+  font-size: 15px; font-weight: 700;
+  cursor: pointer;
+}
+.ansicht-wahl svg { width: 20px; height: 20px; }
+.ansicht-wahl button[aria-pressed="true"] {
+  background: var(--karte);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .1);
+}
+
+@media (max-width: 560px) {
+  .kopf, main { padding-left: 16px; padding-right: 16px; }
+  .ansicht-wahl span { display: none; }
+  .ansicht-wahl button { padding: 0 10px; }
+  .marke h1 { font-size: 20px; }
+  .logo { width: 38px; height: 38px; }
+  main.ansicht-kacheln .gitter { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  main.ansicht-kacheln .eintrag { padding: 14px; }
+  main.ansicht-kacheln .icon { width: 56px; height: 56px; border-radius: 15px; }
+  main.ansicht-kacheln .name { font-size: 17px; }
+}
+
+/* ---------- Inhalt allgemein ---------- */
+main {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 8px 24px 40px;
+}
+
+.abschnitt h2 {
+  margin: 24px 4px 12px;
+  font-size: 15px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--text-leise);
+}
+
+.icon {
+  display: grid; place-items: center;
+  flex: none;
+  color: #fff;
+  background: var(--farbe);
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, 0) 60%);
+}
+.icon svg { width: 62%; height: 62%; overflow: visible; }
+
+.eintrag {
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.eintrag:active { transform: scale(.97); }
+.eintrag:focus { outline: none; }
+.eintrag:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
+
+.name { font-weight: 800; }
+.info { color: var(--text-leise); }
+
+/* ---------- Ansicht: Kacheln ---------- */
+.ansicht-kacheln .gitter {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 16px;
+}
+.ansicht-kacheln .eintrag {
+  display: flex; flex-direction: column; align-items: flex-start;
+  gap: 4px;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--karte);
+  box-shadow: var(--schatten);
+}
+.ansicht-kacheln .icon { width: 68px; height: 68px; border-radius: 18px; margin-bottom: 10px; }
+.ansicht-kacheln .name { font-size: 19px; }
+.ansicht-kacheln .info { font-size: 14px; }
+
+/* ---------- Ansicht: Liste ---------- */
+.ansicht-liste .gitter {
+  display: flex; flex-direction: column;
+  border-radius: 18px;
+  background: var(--karte);
+  box-shadow: var(--schatten);
+  overflow: hidden;
+}
+.ansicht-liste .eintrag {
+  display: flex; align-items: center; gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 16px;
+  background: var(--karte);
+  border-radius: 0;
+}
+.ansicht-liste .eintrag + .eintrag { border-top: 1px solid var(--linie); }
+.ansicht-liste .eintrag:active { transform: none; background: #f6f2ea; }
+.ansicht-liste .eintrag:focus-visible { outline-offset: -3px; }
+.ansicht-liste .icon { width: 38px; height: 38px; border-radius: 10px; }
+.ansicht-liste .name { font-size: 17px; flex: 1; }
+.ansicht-liste .info { font-size: 15px; }
+.ansicht-liste .pfeil { width: 18px; height: 18px; color: #c4bdb0; }
+
+/* ---------- Ansicht: DOS ---------- */
+body.dos {
+  --hintergrund: #000;
+  --text: #c0c0c0;
+  --knopf-bg: #000;
+  background: #000;
+  color: #c0c0c0;
+  font-family: var(--dos-schrift);
+}
+body.dos .kopf { padding-top: 12px; }
+body.dos .logo { display: none; }
+body.dos .marke h1 { font-family: var(--dos-schrift); font-size: 20px; font-weight: 700; color: #fff; }
+body.dos .marke h1::before { content: "C:\\> "; color: #c0c0c0; }
+body.dos .ansicht-wahl { padding: 0; gap: 8px; border-radius: 0; }
+body.dos .ansicht-wahl button {
+  border-radius: 0;
+  min-height: 34px;
+  padding: 0 10px;
+  font-family: var(--dos-schrift);
+  font-weight: 700;
+  color: #c0c0c0;
+  border: 2px solid #555;
+}
+body.dos .ansicht-wahl svg { display: none; }
+body.dos .ansicht-wahl span { display: inline; }
+body.dos .ansicht-wahl span::before { content: "["; }
+body.dos .ansicht-wahl span::after { content: "]"; }
+body.dos .ansicht-wahl button[aria-pressed="true"] { background: #c0c0c0; color: #000; border-color: #c0c0c0; box-shadow: none; }
+
+.terminal {
+  font-family: var(--dos-schrift);
+  font-size: 18px;
+  line-height: 1.45;
+  white-space: pre;
+  overflow-x: auto;
+  color: #c0c0c0;
+  text-shadow: 0 0 4px rgba(200, 200, 200, .35);
+}
+.terminal .hell { color: #fff; }
+.terminal .zeile { display: block; min-height: 1.45em; }
+.terminal .datei {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  white-space: pre;
+  cursor: pointer;
+  text-shadow: inherit;
+}
+.terminal .datei.aktiv { background: #c0c0c0; color: #000; text-shadow: none; }
+.terminal .cursor { display: inline-block; width: .6em; background: #c0c0c0; animation: blinken 1s steps(1) infinite; }
+@keyframes blinken { 50% { opacity: 0; } }
+
+/* leichte Röhrenmonitor-Streifen */
+body.dos::after {
+  content: "";
+  position: fixed; inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px);
+}
+
+@media (max-width: 560px) {
+  .terminal { font-size: 14px; }
+}
+
+/* ---------- Kurzer Hinweis unten ---------- */
+.hinweis {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  transform: translate(-50%, 20px);
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: rgba(43, 42, 51, .92);
+  color: #fff;
+  font-size: 16px; font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease, transform .2s ease;
+}
+.hinweis.sichtbar { opacity: 1; transform: translate(-50%, 0); }
+body.dos .hinweis { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

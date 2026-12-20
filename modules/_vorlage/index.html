@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<!--
+  VORLAGE FÜR EIN NEUES MODUL
+  1. Diesen Ordner kopieren und umbenennen, z. B. modules/muehle/
+  2. In js/modules.js den Eintrag anlegen bzw. auf bereit: true setzen
+  3. Die Dateien in sw.js (DATEIEN) eintragen und VERSION erhöhen
+-->
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Modul-Vorlage</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f4efe6;
+           font-family: ui-rounded, system-ui, sans-serif; color: #2b2a33; touch-action: manipulation; }
+    .karte { background: #fff; padding: 24px 32px; border-radius: 22px; box-shadow: 0 4px 14px rgba(0,0,0,.08); }
+    button { font: inherit; font-weight: 800; padding: 12px 20px; border: 0; border-radius: 12px; background: #e9e3d8; margin-right: 8px; }
+  </style>
+</head>
+<body>
+  <div class="karte">
+    <h1>Modul-Vorlage</h1>
+    <p id="parameter"></p>
+    <p>Punkte: <b id="punkte">0</b> · Sterne: <b id="sterne">0</b></p>
+    <button id="plus">+10 Punkte</button>
+    <button id="ende">Fertig &amp; speichern</button>
+    <button id="zurueck">Zurück</button>
+  </div>
+
+  <script type="module">
+    import { leseStartParameter, zurueckZumMantel } from '../../js/launch.js';
+    import { ladeSpielstand, neuerHighscore, sterneDazu } from '../../js/storage.js';
+    import { erstelleSteuerung } from '../../js/input.js';
+
+    // 1. Start-Parameter lesen (Spiel-ID, Modus, Schwierigkeit, Sprache)
+    const start = leseStartParameter();
+    const gameId = start.game || 'vorlage';
+    document.getElementById('parameter').textContent =
+      `Modus: ${start.mode} · Schwierigkeit: ${start.difficulty} · Sprache: ${start.lang}`;
+
+    // 2. Spielstand laden
+    let punkte = 0;
+    document.getElementById('sterne').textContent = ladeSpielstand(gameId).sterne;
+
+    // 3. Gemeinsame Steuerung: "ok" = Punkte, "zurueck" = zur Startseite
+    const steuerung = erstelleSteuerung();
+    const plus = () => { punkte += 10; document.getElementById('punkte').textContent = punkte; };
+    steuerung.bei('ok', plus);
+    steuerung.bei('zurueck', zurueckZumMantel);
+
+    document.getElementById('plus').addEventListener('click', plus);
+    document.getElementById('zurueck').addEventListener('click', zurueckZumMantel);
+
+    // 4. Ergebnis speichern
+    document.getElementById('ende').addEventListener('click', () => {
+      neuerHighscore(gameId, { punkte, modus: start.mode, schwierigkeit: start.difficulty });
+      document.getElementById('sterne').textContent = sterneDazu(gameId, 1);
+    });
+  </script>
+</body>
+</html>

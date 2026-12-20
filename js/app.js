@@ -1,0 +1,212 @@
+// ============================================================
+//  MANTEL – Startseite
+//  Zeigt alle Module aus modules.js in drei Ansichten:
+//  Kacheln, Liste und DOS (Retro).
+// ============================================================
+
+import { MODULE, KATEGORIEN } from './modules.js';
+import { iconSvg } from './icons.js';
+import { startLink } from './launch.js';
+import { ladeEinstellungen, speichereEinstellungen } from './storage.js';
+import { erstelleSteuerung } from './input.js';
+
+const inhalt = document.getElementById('inhalt');
+const hinweis = document.getElementById('hinweis');
+const ansichtKnoepfe = [...document.querySelectorAll('[data-ansicht]')];
+const ANSICHTEN = ['kacheln', 'liste', 'dos'];
+
+const einstellungen = ladeEinstellungen();
+let ansicht = ANSICHTEN.includes(einstellungen.ansicht) ? einstellungen.ansicht : 'kacheln';
+let dosAuswahl = 0;
+
+// ---------- Hilfen ----------
+function html(text) {
+  return String(text).replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[z]));
+}
+
+let hinweisTimer = 0;
+function zeigeHinweis(text) {
+  hinweis.textContent = text;
+  hinweis.classList.add('sichtbar');
+  clearTimeout(hinweisTimer);
+  hinweisTimer = setTimeout(() => hinweis.classList.remove('sichtbar'), 1800);
+}
+
+function starte(modul) {
+  if (!modul.bereit) {
+    zeigeHinweis(`${modul.name} kommt bald!`);
+    return false;
+  }
+  location.href = startLink(modul);
+  return true;
+}
+
+// ---------- Kacheln & Liste ----------
+const PFEIL = '<svg class="pfeil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 l7 7 l-7 7"/></svg>';
+
+function zeichneKarten() {
+  inhalt.innerHTML = KATEGORIEN.map((kat) => {
+    const eintraege = MODULE.filter((m) => m.kategorie === kat.id);
+    if (!eintraege.length) return '';
+    return `
+      <section class="abschnitt">
+        <h2>${html(kat.titel)}</h2>
+        <div class="gitter">
+          ${eintraege.map((m) => `
+            <button type="button" class="eintrag" data-id="${html(m.id)}">
+              <span class="icon" style="--farbe:${html(m.farbe)}">${iconSvg(m)}</span>
+              <span class="name">${html(m.name)}</span>
+              <span class="info">${html(m.beschreibung)}</span>
+              ${ansicht === 'liste' ? PFEIL : ''}
+            </button>`).join('')}
+        </div>
+      </section>`;
+  }).join('');
+}
+
+// ---------- DOS ----------
+function dosName(modul) {
+  const basis = modul.id.toUpperCase()
+    .replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE').replace(/ß/g, 'SS')
+    .replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  return basis.padEnd(9) + 'EXE';
+}
+
+function dosText(text) {
+  return html(text.replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue')
+    .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss'));
+}
+
+function zeichneDos() {
+  const z = (t = '', klasse = '') => `<span class="zeile ${klasse}">${t}</span>`;
+  let nr = 0;
+  let teile = [
+    z('<span class="hell">SPIELESAMMLUNG-DOS  Version 1.0</span>'),
+    z('Freier Speicher: 640 KB'),
+    z(),
+  ];
+  for (const kat of KATEGORIEN) {
+    const eintraege = MODULE.filter((m) => m.kategorie === kat.id);
+    if (!eintraege.length) continue;
+    const ordner = dosText(kat.titel).toUpperCase();
+    teile.push(z(`C:\\&gt; DIR ${ordner}`), z(), z(` Verzeichnis von C:\\${ordner}`), z());
+    for (const m of eintraege) {
+      teile.push(`<button type="button" class="datei" data-id="${html(m.id)}" data-nr="${nr++}">  ${dosName(m)}   ${dosText(m.beschreibung)}</button>`);
+    }
+    teile.push(z(`        ${eintraege.length} Datei(en)`), z());
+  }
+  teile.push(`<span id="dos-ausgabe"></span>`);
+  teile.push(z('C:\\&gt; <span class="cursor">&nbsp;</span>'));
+  teile.push(z(), z('Pfeiltasten + ENTER oder antippen'));
+  inhalt.innerHTML = `<div class="terminal">${teile.join('')}</div>`;
+  markiereDos();
+}
+
+function dosDateien() {
+  return [...inhalt.querySelectorAll('.datei')];
+}
+
+function markiereDos() {
+  dosDateien().forEach((el, i) => el.classList.toggle('aktiv', i === dosAuswahl));
+}
+
+function dosStarte(modul) {
+  const ausgabe = document.getElementById('dos-ausgabe');
+  const datei = dosName(modul).replace(/\s+/, '.');
+  if (modul.bereit) {
+    ausgabe.innerHTML = `<span class="zeile">C:\\&gt; ${datei}</span><span class="zeile">Lade ${datei} ...</span>`;
+    setTimeout(() => starte(modul), 400);
+  } else {
+    ausgabe.innerHTML = `<span class="zeile">C:\\&gt; ${datei}</span>`
+      + `<span class="zeile">${datei} wird noch programmiert.</span>`
+      + `<span class="zeile">Bitte spaeter erneut versuchen.</span><span class="zeile"></span>`;
+  }
+}
+
+// ---------- Ansicht wechseln ----------
+function zeichne() {
+  document.body.classList.toggle('dos', ansicht === 'dos');
+  inhalt.className = `ansicht-${ansicht}`;
+  ansichtKnoepfe.forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.ansicht === ansicht)));
+  if (ansicht === 'dos') zeichneDos(); else zeichneKarten();
+}
+
+function wechsleAnsicht(neu) {
+  if (neu === ansicht) return;
+  ansicht = neu;
+  speichereEinstellungen({ ...ladeEinstellungen(), ansicht });
+  zeichne();
+}
+
+ansichtKnoepfe.forEach((k) => k.addEventListener('click', () => wechsleAnsicht(k.dataset.ansicht)));
+
+inhalt.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-id]');
+  if (!el) return;
+  const modul = MODULE.find((m) => m.id === el.dataset.id);
+  if (!modul) return;
+  if (ansicht === 'dos') {
+    dosAuswahl = Number(el.dataset.nr);
+    markiereDos();
+    dosStarte(modul);
+  } else {
+    starte(modul);
+  }
+});
+
+// ---------- Steuerung (Tastatur / Gamepad) ----------
+// Sucht das nächste Element in einer Richtung, damit Pfeiltasten
+// in Kacheln und Liste natürlich funktionieren.
+function naechstesElement(aktuell, alle, richtung) {
+  const a = aktuell.getBoundingClientRect();
+  const ax = a.left + a.width / 2;
+  const ay = a.top + a.height / 2;
+  let bestes = null;
+  let besterWert = Infinity;
+  for (const el of alle) {
+    if (el === aktuell) continue;
+    const b = el.getBoundingClientRect();
+    const dx = b.left + b.width / 2 - ax;
+    const dy = b.top + b.height / 2 - ay;
+    const passt = { hoch: dy < -4, runter: dy > 4, links: dx < -4, rechts: dx > 4 }[richtung];
+    if (!passt) continue;
+    const quer = richtung === 'hoch' || richtung === 'runter' ? Math.abs(dx) : Math.abs(dy);
+    const laengs = richtung === 'hoch' || richtung === 'runter' ? Math.abs(dy) : Math.abs(dx);
+    const wert = laengs + quer * 3;
+    if (wert < besterWert) { besterWert = wert; bestes = el; }
+  }
+  return bestes;
+}
+
+function bewege(richtung) {
+  if (ansicht === 'dos') {
+    const anzahl = dosDateien().length;
+    if (richtung === 'hoch') dosAuswahl = (dosAuswahl - 1 + anzahl) % anzahl;
+    if (richtung === 'runter') dosAuswahl = (dosAuswahl + 1) % anzahl;
+    markiereDos();
+    dosDateien()[dosAuswahl]?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  const alle = [...inhalt.querySelectorAll('.eintrag')];
+  const aktuell = alle.includes(document.activeElement) ? document.activeElement : null;
+  const ziel = aktuell ? naechstesElement(aktuell, alle, richtung) : alle[0];
+  ziel?.focus();
+  ziel?.scrollIntoView({ block: 'nearest' });
+}
+
+const steuerung = erstelleSteuerung();
+['hoch', 'runter', 'links', 'rechts'].forEach((r) => steuerung.bei(r, () => bewege(r)));
+steuerung.bei('ok', () => {
+  if (ansicht === 'dos') {
+    dosDateien()[dosAuswahl]?.click();
+  } else if (document.activeElement?.matches('.eintrag, [data-ansicht]')) {
+    document.activeElement.click();
+  }
+});
+
+zeichne();
+
+// ---------- Offline-Modus ----------
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
