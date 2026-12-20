@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Blockfall</title>
+  <link rel="stylesheet" href="blockfall.css">
+</head>
+<body class="optik-comic">
+  <!-- Szene hinter allem (Stadt, Samt oder DOS-Muster) -->
+  <canvas class="hintergrund" id="hintergrund" aria-hidden="true"></canvas>
+
+  <header class="leiste">
+    <button type="button" class="knopf haus" id="haus" title="Zur Spielesammlung"></button>
+    <button type="button" class="knopf" id="pause-knopf" title="Pause und Menü">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 v14 M16 5 v14"/></svg><span>Pause</span>
+    </button>
+    <p class="titel" id="titel">Blockfall</p>
+    <div class="werkzeuge">
+      <button type="button" class="knopf" id="ton-knopf" title="Ton an/aus" aria-pressed="true">
+        <svg class="an" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 h4 l5 -4 v14 l-5 -4 H4 z M16 9 q2 3 0 6 M18.5 6.5 q4.5 5.5 0 11"/></svg>
+        <svg class="aus" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 h4 l5 -4 v14 l-5 -4 H4 z M16 9 l5 6 M21 9 l-5 6"/></svg>
+      </button>
+      <button type="button" class="knopf" id="vollbild" title="Vollbild" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 V4 h5 M15 4 h5 v5 M20 15 v5 h-5 M9 20 H4 v-5"/></svg>
+      </button>
+      <nav class="optik-wahl" aria-label="Optik wählen">
+        <button type="button" data-optik="comic">Comic</button>
+        <button type="button" data-optik="edel">Edel</button>
+        <button type="button" data-optik="dos">DOS</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="buehne">
+    <aside class="seite links">
+      <section class="kasten">
+        <h2>Halten</h2>
+        <canvas class="vorschau" id="halten" aria-label="Gehaltener Stein"></canvas>
+      </section>
+      <section class="kasten werte">
+        <p class="spieler" id="spieler"></p>
+        <dl>
+          <dt>Punkte</dt><dd id="w-punkte">0</dd>
+          <dt>Level</dt><dd id="w-level">1</dd>
+          <dt>Reihen</dt><dd id="w-reihen">0</dd>
+          <dt>Zeit</dt><dd id="w-zeit">0:00</dd>
+        </dl>
+      </section>
+    </aside>
+
+    <div class="schacht-rahmen" id="schacht-rahmen">
+      <canvas class="schacht" id="schacht" role="img" aria-label="Spielfeld"></canvas>
+      <div class="jubel" id="jubel" aria-live="polite"></div>
+    </div>
+
+    <aside class="seite rechts">
+      <section class="kasten">
+        <h2>Als Nächstes</h2>
+        <canvas class="vorschau lang" id="naechste" aria-label="Nächste Steine"></canvas>
+      </section>
+      <section class="kasten rekord" id="rekord"></section>
+    </aside>
+  </main>
+
+  <!-- Touch-Knöpfe (zusätzlich kann man direkt auf dem Spielfeld wischen und tippen) -->
+  <div class="touch" id="touch" hidden>
+    <div class="gruppe">
+      <button type="button" class="tk" data-aktion="links" aria-label="Nach links">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 l-7 7 l7 7"/></svg></button>
+      <button type="button" class="tk" data-aktion="runter" aria-label="Schneller fallen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9 l7 7 l7 -7"/></svg></button>
+      <button type="button" class="tk" data-aktion="rechts" aria-label="Nach rechts">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 l7 7 l-7 7"/></svg></button>
+    </div>
+    <div class="gruppe">
+      <button type="button" class="tk klein" data-aktion="wechseln" aria-label="Halten">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 12 h6"/></svg></button>
+      <button type="button" class="tk" data-aktion="extra" aria-label="Links herum drehen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12 a7 7 0 1 0 2.1 -5"/><path d="M4 3.5 v4.5 h4.5"/></svg></button>
+      <button type="button" class="tk" data-aktion="hoch" aria-label="Rechts herum drehen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12 a7 7 0 1 1 -2.1 -5"/><path d="M20 3.5 v4.5 h-4.5"/></svg></button>
+      <button type="button" class="tk" data-aktion="ok" aria-label="Ganz runter fallen lassen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5 l6 6 l6 -6 M6 11 l6 6 l6 -6 M5 21 h14"/></svg></button>
+    </div>
+  </div>
+
+  <div class="ebene" id="ebene" hidden></div>
+
+  <script type="module" src="spiel.js"></script>
+</body>
+</html>
