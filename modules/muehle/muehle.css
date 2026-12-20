@@ -98,6 +98,18 @@ button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
   width: var(--groesse); height: var(--groesse);
 }
 .brett-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.brett-svg { touch-action: none; } /* Finger zieht Steine, statt die Seite zu verschieben */
+
+/* Stein, der gerade mit dem Finger gezogen wird */
+.schwebe-stein {
+  position: fixed; left: 0; top: 0; z-index: 30;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 10px rgba(0, 0, 0, .35));
+}
+.schwebe-stein .mini-stein { width: 100%; height: 100%; }
+.punkt.gezogen .koerper { opacity: .25; transform: none; }
+.punkt.ziel-hover .koerper { opacity: .75; }
+.punkt.ziel-hover .ring { stroke: #2fbf71; stroke-width: 10; stroke-dasharray: none; }
 
 .seite {
   justify-self: center;
@@ -336,6 +348,8 @@ body.optik-dos {
 .optik-dos .punkt.schlagbar .koerper { animation: dos-blinken .5s steps(1) infinite; }
 .optik-dos .punkt.in-muehle .koerper { animation: dos-blinken .25s steps(1) 4; }
 .optik-dos .punkt.neu .koerper { animation: none; }
+.optik-dos .schwebe-stein { filter: drop-shadow(8px 8px 0 #000); }
+.optik-dos .punkt.gezogen .koerper { animation: none; }
 .optik-dos .punkt.zuletzt .ring, .optik-dos .punkt.war-hier .ring { stroke: #555; stroke-dasharray: 8 8; }
 .optik-dos .warn-zeichen circle { fill: #ff55ff; stroke: #000; }
 .optik-dos .warn-zeichen { animation: dos-blinken .8s steps(1) infinite; }
