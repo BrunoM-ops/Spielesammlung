@@ -12,11 +12,12 @@
 //     fortschritt.partie           laufende Partie (zum Weiterspielen nach einer Pause)
 // ============================================================
 
-import { leseStartParameter, zurueckZumMantel } from '../../js/launch.js';
+import { leseStartParameter } from '../../js/launch.js';
 import { ladeSpielstand, speichereSpielstand } from '../../js/storage.js';
 import { erstelleSteuerung } from '../../js/input.js';
 import { alleProfile, profil, GAST } from '../../js/profile.js';
 import { richteVollbildEin } from '../../js/vollbild.js';
+import { richteHausknopfEin } from '../../js/hausknopf.js';
 import * as R from './regeln.js';
 import { OPTIKEN, optikFuerAnsicht, figurPos, figurSvg, wuerfelSvg, FARBNAMEN, farbe } from './optiken.js';
 import { spiele, klangAn } from './klang.js';
@@ -631,7 +632,7 @@ $('ebene').addEventListener('click', async (e) => {
   } else if (aktion === 'weiter') { if (endeOffen) zeigeEnde(); else { schliesseEbene(); zeichne(); } }
   else if (aktion === 'platz') { endeOffen = false; schliesseEbene(); naechsterSpieler(); }
   else if (aktion === 'menue') zeigeEinstellungen();
-  else if (aktion === 'mantel') zurueckZumMantel();
+  else if (aktion === 'mantel') zurSammlung();
 });
 
 // ============================================================
@@ -732,6 +733,8 @@ steuerung.bei('zurueck', () => {
 });
 
 // ---------- Los ----------
+// Haus-Knopf: laufende Partie merken (ohne Partie nichts überschreiben)
+const zurSammlung = richteHausknopfEin($('haus'), { speichern: () => { if (s) speicherePartie(); } });
 klangAn(einst.klang);
 setzeAnsicht(einst.ansicht);
 setzeOptik(optik);

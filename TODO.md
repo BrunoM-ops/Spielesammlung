@@ -1,0 +1,15 @@
+# To-do-Liste
+
+Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
+
+## Optik (am Ende gemeinsam für alle Spiele)
+
+- [ ] **Menüs kompakter machen:** Die Auswahlmenüs (z. B. Schach-Einstellungen, auch Mühle und andere) sind sehr groß und überladen. Ziel: alles Wichtige passt auf **einen Bildschirm**, ohne mit dem Finger runterzuscrollen.
+- [ ] Schriften, Knöpfe und Abstände in den Menüs insgesamt etwas kleiner und ruhiger.
+- [ ] Danach alle Spiele nacheinander auf dem iPad prüfen (Screenshots machen und vergleichen).
+
+## Funktion
+
+- [x] Haus-Knopf ⌂ in jedem Spiel oben links: immer sichtbar, führt zur Spielesammlung.
+- [x] Laufende Partie wird beim Verlassen gemerkt, beim nächsten Öffnen kommt „Weiterspielen?“ (Mühle, Schach, Jump & Run; Mensch ärgere dich nicht hatte das schon).
+- [ ] Idee: In der Spielesammlung bei Spielen mit offener Partie ein kleines ▶-Zeichen auf der Kachel zeigen.

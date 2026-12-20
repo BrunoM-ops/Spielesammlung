@@ -22,6 +22,7 @@ Offlinefähige Spiel- und Lernsammlung für das iPad. Reines HTML, CSS und JavaS
 | `modules/muehle/` | Mühle mit drei Optiken (Comic, Holz, DOS) und Computergegner |
 | `modules/schach/` | Schach mit drei Optiken, 8 Computerstufen (Elo ca. 400–1800), Elo-Erklärung, Partie-Code (PGN) zum Teilen und Nachspielen, einfache Partieanalyse |
 | `modules/mensch/` | Mensch ärgere dich nicht: 2–4 Spieler/Computer, drei Optiken (Klassisch, Comic, DOS), drei Ansichten (Eine Seite, Brett dreht sich, Tisch) |
+| `js/hausknopf.js` | Haus-Knopf ⌂ für alle Module: immer sichtbar oben links, merkt die laufende Partie und führt zur Spielesammlung |
 | `js/vollbild.js` | Vollbild-Knopf für alle Module (bleibt „fixiert“, bis man ihn wieder ausschaltet) |
 | `modules/jumprun/` | Jump & Run „Theo und der geklaute Riesenkürbis“ (Entwurf: Level 1 mit Endgegner). Level sind Text-Karten in `level/` |
 | `sw.js`, `manifest.webmanifest` | Offline-Modus und Home-Bildschirm-App |
@@ -45,6 +46,12 @@ Module speichern Ergebnisse pro Profil in `fortschritt.spieler[<profil-id>]`.
 ```json
 { "version": 1, "gameId": "muehle", "highscores": [], "fortschritt": {}, "sterne": 0, "aktualisiert": "…" }
 ```
+
+**Zwischenstand** (laufende Partie, Schlüssel `spielesammlung.v1._laufend.<id>`):
+```json
+{ "version": 1, "gameId": "schach", "player": "p…", "gespeichert": "…", "daten": { } }
+```
+Jedes Modul hat oben links den Haus-Knopf (`richteHausknopfEin`). Beim Verlassen (Haus-Knopf, App-Wechsel, Bildschirm aus) speichert das Modul seine Partie als Zwischenstand. Beim nächsten Öffnen fragt es „Weiterspielen?“. Ist die Partie zu Ende, wird der Zwischenstand gelöscht.
 
 **Steuerung:** Module fragen nur Aktionen ab: `hoch`, `runter`, `links`, `rechts`, `ok`, `zurueck`, `extra` (zweite Aktionstaste, z. B. Schießen). Ein Modul darf Gamepad-Knöpfe umbelegen: `erstelleSteuerung({ padBelegung: { 1: 'extra' } })`.
 

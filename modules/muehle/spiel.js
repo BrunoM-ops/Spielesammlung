@@ -8,10 +8,12 @@
 //     sterne                       alle gesammelten Sterne
 //     fortschritt.spieler[<id>]    { siege, niederlagen, remis, sterne } pro Profil
 //     fortschritt.einstellungen    zuletzt gewählte Einstellungen
+//   Zwischenstand: spielesammlung.v1._laufend.muehle (laufende Partie, siehe storage.js)
 // ============================================================
 
-import { leseStartParameter, zurueckZumMantel } from '../../js/launch.js';
-import { ladeSpielstand, speichereSpielstand } from '../../js/storage.js';
+import { leseStartParameter } from '../../js/launch.js';
+import { ladeSpielstand, speichereSpielstand, ladeZwischenstand, speichereZwischenstand, loescheZwischenstand, wannGespeichert } from '../../js/storage.js';
+import { richteHausknopfEin } from '../../js/hausknopf.js';
 import { erstelleSteuerung } from '../../js/input.js';
 import { alleProfile, profil, GAST } from '../../js/profile.js';
 import * as R from './regeln.js';
@@ -261,6 +263,7 @@ function zugFertig(zug) {
     s = { ...s, ende: { sieger: 0, grund: 'wiederholung' } };
   }
   zeichne();
+  merkeZwischenstand();
   if (s.ende) setTimeout(spielEnde, 700);
   else if (istComputer(s.amZug)) computerZieht();
 }
@@ -318,6 +321,7 @@ function zuruecknehmen() {
   auswahl = -1;
   letzterZug = null;
   zeichne();
+  merkeZwischenstand();
 }
 
 // ---------- Neues Spiel ----------
@@ -338,7 +342,60 @@ function neuesSpiel(farbeA) {
   laeuft = true;
   schliesseEbene();
   zeichne();
+  merkeZwischenstand();
   if (istComputer(s.amZug)) computerZieht();
+}
+
+// ---------- Zwischenstand: laufende Partie merken und fortsetzen ----------
+function merkeZwischenstand() {
+  if (!laeuft) return;
+  if (s.ende) { loescheZwischenstand(GAME_ID); return; }
+  const kurz = (p) => ({ id: p.id, name: p.name, symbol: p.symbol, farbe: p.farbe });
+  speichereZwischenstand(GAME_ID, {
+    s, verlauf, letzterZug, rueckgaben,
+    // halbe Mühle des Computers nicht merken – er zieht beim Fortsetzen neu
+    wartetSchlag: istComputer(s.amZug) ? null : wartetSchlag,
+    spieler: { 1: kurz(spieler[1]), 2: kurz(spieler[2]) },
+    computerFarbe, gegner: einst.gegner, stufe: einst.stufe,
+  }, spielerA.id);
+}
+
+function setzeFort(z) {
+  const d = z.daten;
+  const wer = (p) => (p.id === COMPUTER.id ? COMPUTER : (alleProfile().find((x) => x.id === p.id) ?? { ...GAST, ...p }));
+  spieler = { 1: wer(d.spieler[1]), 2: wer(d.spieler[2]) };
+  computerFarbe = d.computerFarbe;
+  einst.gegner = d.gegner;
+  einst.stufe = d.stufe;
+  s = d.s;
+  verlauf = d.verlauf ?? [];
+  letzterZug = d.letzterZug;
+  wartetSchlag = d.wartetSchlag;
+  rueckgaben = d.rueckgaben ?? 0;
+  auswahl = -1;
+  denkt = false;
+  zugMarke++;
+  laeuft = true;
+  schliesseEbene();
+  zeichne();
+  if (istComputer(s.amZug)) computerZieht();
+}
+
+function zeigeWeiterFrage(z) {
+  zeigeEbene(() => {
+    const p = z.daten.spieler;
+    const name = (q) => (q.id === COMPUTER.id ? `Computer · ${STUFEN[z.daten.stufe]}` : q.name);
+    $('ebene').innerHTML = `
+      <div class="karte weiter-frage">
+        <h1>Weiterspielen?</h1>
+        <p class="gegen">${avatar(p[1])} ${html(name(p[1]))} <span class="leise">gegen</span> ${avatar(p[2])} ${html(name(p[2]))}</p>
+        <p class="klein-text">Die Partie wurde ${wannGespeichert(z.gespeichert)} gemerkt.</p>
+        <div class="reihe unten">
+          <button type="button" class="knopf gross leise" data-aktion="verwerfen">Neues Spiel</button>
+          <button type="button" class="knopf gross haupt" data-aktion="fortsetzen" data-start>▶ Weiterspielen</button>
+        </div>
+      </div>`;
+  });  $('ebene').querySelector('[data-start]')?.focus({ preventScroll: true });
 }
 
 function spielEnde() {
@@ -362,6 +419,7 @@ function spielEnde() {
     if (st) st.sterne += sterne;
   }
   speichereSpielstand(GAME_ID, stand);
+  loescheZwischenstand(GAME_ID);
   if (sieger && !istComputer(sieger)) spiele('sieg', optik);
   zeigeEnde(sterne);
 }
@@ -526,7 +584,11 @@ $('ebene').addEventListener('click', (e) => {
   } else if (b.dataset.aktion === 'los') starteNeuesSpiel();
   else if (b.dataset.aktion === 'weiter' || b.dataset.aktion === 'brett') { schliesseEbene(); zeichne(); }
   else if (b.dataset.aktion === 'menue') zeigeEinstellungen();
-  else if (b.dataset.aktion === 'mantel') zurueckZumMantel();
+  else if (b.dataset.aktion === 'mantel') zurSammlung();
+  else if (b.dataset.aktion === 'fortsetzen') {
+    const z = ladeZwischenstand(GAME_ID);
+    if (z) setzeFort(z); else zeigeEinstellungen();
+  } else if (b.dataset.aktion === 'verwerfen') { loescheZwischenstand(GAME_ID); zeigeEinstellungen(); }
 });
 
 // ============================================================
@@ -676,6 +738,8 @@ steuerung.bei('zurueck', () => {
 });
 
 // ---------- Los ----------
+const zurSammlung = richteHausknopfEin($('haus'), { speichern: merkeZwischenstand });
 klangAn(einst.klang);
 setzeOptik(optik);
-zeigeEinstellungen();
+const offen = ladeZwischenstand(GAME_ID);
+if (offen) zeigeWeiterFrage(offen); else zeigeEinstellungen();

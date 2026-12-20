@@ -76,3 +76,36 @@ export function ladeEinstellungen() {
 export function speichereEinstellungen(einst) {
   return schreiben(EINSTELLUNGEN, einst);
 }
+
+// ---- Zwischenstand: laufende Partie zum Weiterspielen ----
+//  Verlässt man ein Spiel (Haus-Knopf, App wechseln, iPad aus), speichert
+//  das Modul die laufende Partie hier. Beim nächsten Öffnen fragt es
+//  „Weiterspielen?“. Ist die Partie zu Ende, wird der Eintrag gelöscht.
+//    Schlüssel: "spielesammlung.v1._laufend.<spiel-id>"
+//    Inhalt:    { "version": 1, "gameId": "schach", "player": "p…",
+//                 "gespeichert": "2026-12-20T12:00:00.000Z", "daten": { … frei fürs Modul … } }
+const LAUFEND = PREFIX + '_laufend.';
+
+export function ladeZwischenstand(gameId) {
+  const z = lesen(LAUFEND + gameId);
+  return z && z.version === 1 && z.daten ? z : null;
+}
+
+export function speichereZwischenstand(gameId, daten, player = 'gast') {
+  return schreiben(LAUFEND + gameId, { version: 1, gameId, player, gespeichert: new Date().toISOString(), daten });
+}
+
+export function loescheZwischenstand(gameId) {
+  try { localStorage.removeItem(LAUFEND + gameId); } catch { /* egal */ }
+}
+
+/** „gerade eben“, „vor 5 Minuten“, „gestern“ … für die Weiterspielen-Frage. */
+export function wannGespeichert(iso) {
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (!Number.isFinite(min) || min < 1) return 'gerade eben';
+  if (min < 60) return `vor ${min} Minute${min === 1 ? '' : 'n'}`;
+  const std = Math.round(min / 60);
+  if (std < 24) return `vor ${std} Stunde${std === 1 ? '' : 'n'}`;
+  const tage = Math.round(std / 24);
+  return tage === 1 ? 'gestern' : `vor ${tage} Tagen`;
+}
