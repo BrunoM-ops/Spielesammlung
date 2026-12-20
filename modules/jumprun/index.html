@@ -23,10 +23,19 @@
     <div class="hud-feld stufen" id="hud-stufe" title="Ausrüstung"></div>
     <div class="hud-feld"><span class="muenze-symbol"></span><b id="hud-muenzen">0</b><span class="leise" id="hud-muenzen-max"></span></div>
     <div class="hud-feld"><b id="hud-punkte">0</b></div>
+    <button type="button" class="hud-knopf" id="ton-knopf" title="Ton aus" aria-pressed="true">
+      <svg class="an" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 h4 l5 -4 v14 l-5 -4 H4 z M16 9 q2 3 0 6 M18.5 6.5 q4.5 5.5 0 11"/></svg>
+      <svg class="aus" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 h4 l5 -4 v14 l-5 -4 H4 z M16 9 l5 6 M21 9 l-5 6"/></svg>
+    </button>
     <button type="button" class="hud-knopf" id="vollbild" title="Vollbild" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 V4 h5 M15 4 h5 v5 M20 15 v5 h-5 M9 20 H4 v-5"/></svg>
     </button>
   </header>
+
+  <!-- Waffe wechseln (oben in der Mitte, nur mit Rüstung und Bogen) -->
+  <button type="button" class="wechsel-knopf" id="wechsel-knopf" hidden aria-label="Waffe wechseln">
+    <span class="w-schwert">🗡️ Schwert</span><span class="w-pfeil">⇄</span><span class="w-bogen">🏹 Bogen</span>
+  </button>
 
   <!-- Touch-Knöpfe (nur auf dem iPad sichtbar) -->
   <div class="touch" id="touch" hidden>

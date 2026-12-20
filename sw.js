@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v8';
+const VERSION = 'v10';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -61,6 +61,8 @@ const DATEIEN = [
   'modules/jumprun/klang.js',
   'modules/jumprun/touch.js',
   'modules/jumprun/level/level-1.js',
+  'modules/jumprun/level/level-2.js',
+  'modules/jumprun/level/level-3.js',
   'modules/jumprun/schrift/fredoka-500.woff2',
   'modules/jumprun/schrift/fredoka-600.woff2',
   'modules/jumprun/schrift/fredoka-700.woff2',

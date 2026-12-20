@@ -3,6 +3,7 @@
 //
 //  So liest man die Karte (jedes Zeichen = ein Feld, 48 x 48):
 //    #  Boden          X  Steinblock      =  Ziegel (mit Rüstung zerschlagbar)
+//    %  Ziegel mit verstecktem Gegenstand (sieht aus wie =)
 //    ?  Münz-Kiste     !  Ausrüstungs-Kiste (nächste Stufe)
 //    -  Holzbrett (von unten durchspringbar)   ^  Distel (sticht)
 //    o  Münze          P  Start           Z  Ziel-Fahne
@@ -27,8 +28,8 @@ export default {
     '',
     '                                                                                                                      i                     i              i                                      i                                    e                       i                                               i                             i',
     '                                                                                                                                                   ooo                                                                               ------                                                                                                      ooo',
-    '                                                                                 o o o                                                            -----                                                                  e     ooo                    e                                                                             =?==?=',
-    '          ?=!=?                  =?=          o            ooo           ooo    -----         ?==?                           oo    =?==                                       ==?==  ooo                ?               ----              ooooo      -----                             =?=              =!=        e                               X           ---                ---',
+    '                                                                                 o o o                                                            -----                                                                  e     ooo                    e                                                                             =?%=?=',
+    '          ?=!=?                  =?=          o            ooo           ooo    -----         ?==?                           oo    =?==                                       =%?==  ooo                ?               ----              ooooo      -----                             =?=              =!=        e                               X           ---                ---',
     '                      ooo                    o    ooo                                                          ooo                                               oo                   X                            ooo                !                                oo                                         -----        oo                 XX',
     '                                              X                                                                                                                                      XX                                                                                                                                                          XXX',
     ' f P  b      g    k        b  k       k  k   XX      k  t         r   f               k   r        r   k  k b            g              k      r        k     t         y  b        XXX   y   k      y     r   f            k                 ^^  y        r      k b           R   g       k   R   ^^      y           R   f         r   R     XXXX  g                   M                Z',

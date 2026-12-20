@@ -53,7 +53,7 @@ Module speichern Ergebnisse pro Profil in `fortschritt.spieler[<profil-id>]`.
 ```
 Jedes Modul hat oben links den Haus-Knopf (`richteHausknopfEin`). Beim Verlassen (Haus-Knopf, App-Wechsel, Bildschirm aus) speichert das Modul seine Partie als Zwischenstand. Beim nächsten Öffnen fragt es „Weiterspielen?“. Ist die Partie zu Ende, wird der Zwischenstand gelöscht.
 
-**Steuerung:** Module fragen nur Aktionen ab: `hoch`, `runter`, `links`, `rechts`, `ok`, `zurueck`, `extra` (zweite Aktionstaste, z. B. Schießen). Ein Modul darf Gamepad-Knöpfe umbelegen: `erstelleSteuerung({ padBelegung: { 1: 'extra' } })`.
+**Steuerung:** Module fragen nur Aktionen ab: `hoch`, `runter`, `links`, `rechts`, `ok`, `zurueck`, `extra` (zweite Aktionstaste, z. B. Schießen), `wechseln` (z. B. Waffe wechseln; Tasten C/Q/Tab, Gamepad Y/LB/RB). Ein Modul darf Gamepad-Knöpfe umbelegen: `erstelleSteuerung({ padBelegung: { 1: 'extra' } })`.
 
 ## Neues Modul hinzufügen
 
