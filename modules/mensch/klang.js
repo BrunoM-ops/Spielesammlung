@@ -51,11 +51,11 @@ function ton({ freq = 440, dauer = 0.08, typ = 'sine', laut = 0.2, bis = null, r
 
 const folge = (liste, abstand, fn) => liste.forEach((x, i) => setTimeout(() => fn(x), i * abstand));
 
-/** Geräusche: wuerfeln, schritt, raus, schlagen, ziel, sechs, sieg, fehler */
+/** Geräusche: wurfTick, schritt, raus, schlagen, ziel, sechs, sieg, fehler */
 export function spiele(art, optik) {
   if (optik === 'dos') {
     const t = {
-      wuerfeln: [[300, 0.03], [420, 0.03], [360, 0.03], [480, 0.03]], schritt: [[880, 0.025]],
+      wurfTick: [[420 + Math.random() * 200, 0.02]], schritt: [[880, 0.025]],
       raus: [[392, 0.06], [784, 0.08]], schlagen: [[440, 0.08], [220, 0.08], [110, 0.15]],
       ziel: [[523, 0.07], [659, 0.07], [784, 0.12]], sechs: [[988, 0.05], [988, 0.05]],
       sieg: [[523, 0.1], [659, 0.1], [784, 0.1], [1046, 0.25]], fehler: [[110, 0.1]],
@@ -64,8 +64,9 @@ export function spiele(art, optik) {
     return;
   }
   const holz = optik === 'klassisch';
-  if (art === 'wuerfeln') {
-    folge([0, 1, 2, 3, 4], 55, () => ton({ freq: holz ? 1800 + Math.random() * 600 : 900 + Math.random() * 500, dauer: 0.05, rauschen: holz, typ: 'triangle', laut: holz ? 0.5 : 0.08 }));
+  if (art === 'wurfTick') {
+    // ein leises „Klack“ pro Würfelseite
+    ton({ freq: holz ? 1700 + Math.random() * 500 : 700 + Math.random() * 300, dauer: holz ? 0.035 : 0.04, rauschen: holz, typ: 'triangle', laut: holz ? 0.3 : 0.06 });
   } else if (art === 'schritt') {
     if (holz) ton({ freq: 1300, dauer: 0.04, rauschen: true, laut: 0.35 });
     else ton({ freq: 700, bis: 950, dauer: 0.05, typ: 'triangle', laut: 0.1 });

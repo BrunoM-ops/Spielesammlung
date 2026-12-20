@@ -85,6 +85,9 @@ button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
   color: var(--leise);
 }
 .optik-wahl button[aria-pressed="true"] { background: var(--akzent); color: #fff; }
+.ansicht-wahl button { display: inline-flex; align-items: center; gap: 4px; }
+.ansicht-wahl svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 1100px) { .ansicht-wahl span, #hilfe-knopf span { display: none; } }
 
 .knopf.vollbild { padding: 0 10px; position: relative; z-index: 20; } /* auch über den Bildschirmen bedienbar */
 .knopf.vollbild .aus, .knopf.vollbild[aria-pressed="true"] .an { display: none; }
@@ -103,8 +106,10 @@ button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
   padding: 0 12px 12px;
   min-height: 0;
 }
-.brett-rahmen { grid-area: brett; align-self: center; width: var(--brett); height: var(--brett); }
-.brett-svg { width: 100%; height: 100%; display: block; overflow: visible; touch-action: manipulation; transition: transform .8s cubic-bezier(.5, 0, .25, 1); }
+.brett-rahmen { position: relative; grid-area: brett; align-self: center; width: var(--brett); height: var(--brett); }
+.brett-schrift { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.aufrecht { transform-box: fill-box; transform-origin: center; transition: transform .8s cubic-bezier(.5, 0, .25, 1); }
+.brett-svg { width: 100%; height: 100%; display: block; overflow: visible; touch-action: none; transition: transform .8s cubic-bezier(.5, 0, .25, 1); }
 .ecke[data-ecke="0"] { grid-area: e0; align-self: start; }
 .ecke[data-ecke="1"] { grid-area: e1; align-self: start; }
 .ecke[data-ecke="2"] { grid-area: e2; align-self: end; }
@@ -145,7 +150,7 @@ button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
   border: 4px solid var(--spielerfarbe); opacity: .8;
   animation: puls 1.3s ease-in-out infinite;
 }
-.wuerfel.rollt .wuerfel-svg { animation: rollen .14s linear infinite; }
+.wuerfel.rollt { animation: ausrollen .95s cubic-bezier(.15, .6, .3, 1) both; }
 .wuerfel.wackeln { animation: wackeln .4s ease-in-out 2; }
 .schuettel-hinweis {
   position: absolute; left: 50%; bottom: -16px; translate: -50% 0;
@@ -153,13 +158,18 @@ button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
   background: var(--akzent); color: #fff; font-size: 12px; font-weight: 800; white-space: nowrap;
 }
 @keyframes hops { 50% { transform: translateY(-5px); } }
-@keyframes rollen { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(14deg) scale(.92); } 100% { transform: rotate(0) scale(1); } }
+@keyframes ausrollen { 0% { transform: translate(-14px, -10px) rotate(-280deg) scale(.8); } 70% { transform: translate(2px, 1px) rotate(8deg) scale(1.04); } 100% { transform: none; } }
 @keyframes wackeln { 25% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } }
 @keyframes puls { 50% { opacity: .35; } }
 
 /* ---------- Figuren & Hilfen auf dem Brett ---------- */
 .figur { transition: transform .15s ease-out; }
 .figur.laeuft { transition: transform .14s ease-out; }
+.figur.gezogen { transition: none; pointer-events: none; }
+.figur.gezogen .koerper { transform: scale(1.18); filter: drop-shadow(0 14px 8px rgba(0, 0, 0, .35)); }
+.figur.ausgewaehlt .ring { stroke: #2f6fd8; stroke-width: 10; animation: none; }
+.figur.ausgewaehlt .koerper { transform: translateY(-10px) scale(1.08); animation: none; }
+.ziel.versteckt .ziel-ring { visibility: hidden; }
 .figur.geschlagen { transition: transform .5s cubic-bezier(.3, -.3, .5, 1.3); }
 .figur.geschlagen .koerper { animation: kreiseln .5s ease-in-out; }
 @keyframes kreiseln { 50% { transform: scale(1.4) rotate(180deg); } }
@@ -287,7 +297,7 @@ button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
 @media (orientation: portrait) {
   .spielfeld {
     --platte: 164px;
-    --brett: min(calc(100vw - 24px), calc(100dvh - 92px - 2 * var(--platte)));
+    --brett: min(calc(100vw - 24px), calc(100dvh - 128px - 2 * var(--platte)));
     grid-template-columns: 1fr 1fr;
     grid-template-rows: auto auto auto;
     grid-template-areas: "e0 e1" "brett brett" "e3 e2";
@@ -301,9 +311,9 @@ button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
   .wuerfel { width: 54px; height: 54px; }
   .platte { gap: 2px; }
 }
-@media (max-width: 760px) {
-  .leiste { flex-wrap: wrap; }
-  .status { order: 3; width: 100%; font-size: 17px; }
+@media (max-width: 1000px) {
+  .leiste { flex-wrap: wrap; justify-content: space-between; row-gap: 4px; }
+  .status { order: 3; width: 100%; flex: none; font-size: 17px; }
   .knopf span { display: none; }
 }
 /* kleine Bildschirme quer: Platten schmaler */
@@ -330,7 +340,8 @@ body.optik-klassisch {
   background: #e9e2d2 radial-gradient(ellipse at 50% 40%, #f6f1e6 0%, #ddd3bf 100%);
 }
 .optik-klassisch .knopf:active { transform: translateY(2px); box-shadow: none; }
-.optik-klassisch .buchstabe { font: 700 40px Georgia, serif; }
+.optik-klassisch .buchstabe { font-family: Georgia, "Times New Roman", serif; font-weight: 700; }
+.optik-klassisch .schreibschrift { font-family: "Snell Roundhand", "Brush Script MT", "Segoe Script", "Apple Chancery", cursive; font-style: italic; font-size: 96px; font-weight: 700; fill: #1d1a16; }
 .optik-klassisch .platte { background: rgba(255, 255, 255, .45); border: 2px solid rgba(43, 33, 24, .15); }
 .optik-klassisch .platte.dran { background: #fffaf0; border-color: var(--spielerfarbe); box-shadow: 0 6px 18px rgba(0, 0, 0, .15); }
 .optik-klassisch .avatar { box-shadow: 0 2px 4px rgba(0, 0, 0, .25); }
@@ -378,7 +389,7 @@ body.optik-dos {
 .optik-dos .avatar { border-radius: 0; background: #555; }
 .optik-dos .wuerfel.bereit { animation: none; }
 .optik-dos .wuerfel.bereit::after { border-radius: 0; animation: dos-blinken .8s steps(1) infinite; }
-.optik-dos .wuerfel.rollt .wuerfel-svg { animation: none; }
+.optik-dos .wuerfel.rollt { animation: none; }
 .optik-dos .figur, .optik-dos .figur.laeuft { transition: none; }
 .optik-dos .figur.laeuft .koerper, .optik-dos .figur.waehlbar .koerper { animation: none; }
 .optik-dos .figur.waehlbar .koerper { animation: dos-blinken .6s steps(1) infinite; }
