@@ -101,23 +101,26 @@ button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
 
 .seite {
   justify-self: center;
-  display: flex; flex-direction: column; gap: 10px;
-  width: 100%; max-width: 210px;
-  padding: 14px;
-  border: var(--rand); border-radius: calc(var(--rund) + 4px);
-  background: var(--karte);
-  box-shadow: var(--schatten);
-  opacity: .7;
-  transition: opacity .2s ease, transform .2s ease;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  width: 100%; max-width: 170px;
+  text-align: center;
+  opacity: .55;
+  transition: opacity .25s ease;
 }
-.seite.dran { opacity: 1; transform: scale(1.04); outline: 4px solid var(--akzent); outline-offset: 3px; }
-.seite .wer { display: flex; align-items: center; gap: 10px; }
-.seite .name { font-size: 18px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
-.seite .farbe { display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--leise); }
+.seite.dran { opacity: 1; }
+.seite .wer { position: relative; }
+.seite .avatar { width: 64px; height: 64px; font-size: 38px; transition: box-shadow .25s ease, transform .25s ease; }
+.seite.dran .avatar { transform: scale(1.08); box-shadow: 0 0 0 4px var(--akzent), 0 0 22px 4px var(--akzent); }
+.mini-stein.abzeichen { position: absolute; right: -8px; bottom: -6px; width: 30px; height: 30px; }
+.seite .name { max-width: 100%; font-size: 16px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dran-hinweis { font-size: 13px; font-weight: 800; color: var(--akzent); visibility: hidden; }
+.seite.dran .dran-hinweis { visibility: visible; animation: puls 1.4s ease-in-out infinite; }
 .mini-stein { width: 34px; height: 34px; overflow: visible; }
-.mini-stein.klein { width: 20px; height: 20px; margin-right: -6px; }
-.seite .vorrat { display: flex; flex-wrap: wrap; min-height: 22px; row-gap: 2px; }
-.seite .zahlen { font-size: 14px; color: var(--leise); line-height: 1.45; }
+.mini-stein.klein { width: 26px; height: 26px; margin: 0 -3px; }
+/* Vorrat: Steine liegen locker in zwei Reihen, geschlagene etwas kleiner */
+.seite .vorrat, .seite .beute { display: flex; flex-wrap: wrap; justify-content: center; max-width: 124px; min-height: 26px; row-gap: 0; }
+.seite .beute { min-height: 0; margin-top: 4px; }
+.seite .beute .mini-stein { width: 18px; height: 18px; opacity: .8; }
 
 /* ---------- Steine & Hilfen auf dem Brett ---------- */
 .punkt .treffer { fill: transparent; cursor: pointer; }
@@ -244,8 +247,9 @@ button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
 @media (orientation: portrait) {
   .spielfeld { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto; align-content: center; }
   .brett-rahmen { grid-column: 1 / -1; grid-row: 1; justify-self: center; --groesse: min(calc(100vw - 32px), calc(100dvh - 330px)); }
-  .seite { max-width: none; flex-direction: row; flex-wrap: wrap; align-items: center; }
-  .seite .zahlen { width: 100%; }
+  .seite { width: auto; max-width: none; display: grid; grid-template-columns: auto auto; column-gap: 12px; justify-items: start; text-align: left; }
+  .seite .wer { grid-row: span 2; }
+  .seite .vorrat, .seite .beute { max-width: none; justify-content: flex-start; grid-column: 1 / -1; }
 }
 @media (max-width: 760px) {
   .leiste { flex-wrap: wrap; }
@@ -256,6 +260,9 @@ button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
 /* ============================================================
    OPTIK: COMIC – bunt, dicke Umrisse
    ============================================================ */
+.optik-comic .seite .avatar { border: 3px solid #23213a; box-shadow: 3px 3px 0 #23213a; }
+.optik-comic .seite.dran .avatar { box-shadow: 3px 3px 0 #23213a, 0 0 0 6px #fff, 0 0 0 9px var(--akzent); }
+.optik-comic .seite .name { background: #fff; border: 2px solid #23213a; border-radius: 999px; padding: 2px 12px; }
 body.optik-comic {
   background: #8fd3ff radial-gradient(circle, rgba(255, 255, 255, .35) 2px, transparent 2.5px) 0 0 / 22px 22px;
 }
@@ -279,7 +286,10 @@ body.optik-holz {
 .optik-holz .brett-svg { transform: perspective(1700px) rotateX(16deg); transform-origin: 50% 55%; }
 .optik-holz .knopf:active { transform: scale(.97); }
 .optik-holz .punkt.zuletzt .ring { stroke: #fff3d6; }
-.optik-holz .seite.dran { outline-color: #e0a75e; }
+.optik-holz .seite { color: #f3e3c6; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
+.optik-holz .seite .avatar { box-shadow: 0 4px 10px rgba(0, 0, 0, .5); }
+.optik-holz .seite.dran .avatar { box-shadow: 0 0 0 3px #e0a75e, 0 0 26px 6px rgba(240, 180, 90, .55); }
+.optik-holz .dran-hinweis { color: #f0c27a; font-style: italic; font-weight: 600; }
 .optik-holz .optik-wahl button[aria-pressed="true"] { background: #6b3a1c; }
 .optik-holz .karte { box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
 .optik-holz .karte h1 { font-weight: 700; }
@@ -310,8 +320,11 @@ body.optik-dos {
 .optik-dos .optik-wahl button { color: #000; border-radius: 0; min-height: 32px; }
 .optik-dos .optik-wahl button[aria-pressed="true"] { background: #000; color: #fff; }
 .optik-dos .sterne { color: #ffff55; text-shadow: 2px 2px 0 #000; }
-.optik-dos .seite { background: #000; color: #fff; border: 4px double #aaaaaa; opacity: .75; }
-.optik-dos .seite.dran { outline: 4px solid #ffff55; outline-offset: 0; transform: none; }
+.optik-dos .seite { color: #aaaaaa; opacity: .7; text-transform: uppercase; }
+.optik-dos .seite.dran { color: #fff; opacity: 1; }
+.optik-dos .seite.dran .avatar { transform: none; box-shadow: 0 0 0 4px #ffff55; }
+.optik-dos .dran-hinweis { color: #ffff55; }
+.optik-dos .seite.dran .dran-hinweis { animation: dos-blinken 1s steps(1) infinite; }
 .optik-dos .avatar { border-radius: 0; background: #555; }
 .optik-dos .mini-stein.klein { margin-right: -2px; }
 .optik-dos .punkt .ring { stroke-width: 8; }

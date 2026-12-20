@@ -151,19 +151,21 @@ function zeichne() {
 function zeichneSeiten() {
   for (const f of [1, 2]) {
     const p = spieler[f];
-    const imSpiel = R.anzahl(s, f);
     const hand = s.hand[f];
-    const verloren = R.STEINE_PRO_SPIELER - hand - imSpiel;
     const name = p === COMPUTER ? `Computer · ${STUFEN[einst.stufe]}` : p.name;
     $(`seite-${f}`).className = `seite${s.amZug === f && laeuft && !s.ende ? ' dran' : ''}`;
+    // Wie am echten Tisch: Spieler, daneben die noch zu setzenden Steine
+    // und die geschlagenen Steine des Gegners
+    const beute = R.STEINE_PRO_SPIELER - s.hand[R.gegner(f)] - R.anzahl(s, R.gegner(f));
     $(`seite-${f}`).innerHTML = `
-      <div class="wer">
+      <div class="wer" title="${html(OPTIKEN[optik].farbnamen[f])}">
         <span class="avatar" style="--farbe:${html(p.farbe)}">${html(p.symbol)}</span>
-        <span class="name">${html(name)}</span>
+        ${steinSvg(optik, f, 'abzeichen')}
       </div>
-      <div class="farbe">${steinSvg(optik, f)}<span>${OPTIKEN[optik].farbnamen[f]}</span></div>
-      <div class="vorrat" title="Steine zum Setzen">${Array.from({ length: hand }, () => steinSvg(optik, f, 'klein')).join('')}</div>
-      <div class="zahlen">${hand ? `Noch ${hand} setzen<br>` : ''}Auf dem Brett: ${imSpiel}<br>Verloren: ${verloren}</div>`;
+      <span class="name">${html(name)}</span>
+      <span class="dran-hinweis">${optik === 'dos' ? '&gt; AM ZUG &lt;' : 'ist dran'}</span>
+      <div class="vorrat" title="Noch ${hand} Steine zu setzen" aria-label="Noch ${hand} Steine zu setzen">${Array.from({ length: hand }, () => steinSvg(optik, f, 'klein')).join('')}</div>
+      <div class="beute" title="${beute} Steine geschlagen" aria-label="${beute} Steine geschlagen">${Array.from({ length: beute }, () => steinSvg(optik, R.gegner(f), 'klein')).join('')}</div>`;
   }
 }
 
