@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -22,11 +22,18 @@ const DATEIEN = [
   'js/launch.js',
   'js/storage.js',
   'js/input.js',
+  'js/profile.js',
+  'js/profilwahl.js',
   'icons/icon-180.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
   // ---- Module: hier die Dateien jedes fertigen Moduls eintragen ----
-  // 'modules/muehle/index.html',
+  'modules/muehle/index.html',
+  'modules/muehle/muehle.css',
+  'modules/muehle/spiel.js',
+  'modules/muehle/regeln.js',
+  'modules/muehle/optiken.js',
+  'modules/muehle/klang.js',
 ];
 
 self.addEventListener('install', (e) => {
