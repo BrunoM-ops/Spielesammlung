@@ -31,7 +31,7 @@ const ANSICHTEN = {
   tisch: { name: 'Tisch', text: 'iPad liegt in der Mitte: Jeder hat Würfel und Namen zu seiner Seite gedreht.' },
 };
 const TISCH_DREHUNG = [90, 180, -90, 0]; // Ecke oben links, oben rechts, unten rechts, unten links
-const REIHENFOLGE_ANZEIGE = [3, 0, 1, 2]; // im Menü: Rot, Gelb, Grün, Schwarz
+const REIHENFOLGE_ANZEIGE = [2, 0, 1, 3]; // im Menü: Rot, Gelb, Grün, Schwarz
 
 const $ = (id) => document.getElementById(id);
 const html = (t) => String(t).replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[z]));
@@ -49,15 +49,23 @@ const einst = {
   schuetteln: false,
   hilfe: true,
   klang: true,
+  selbstZiehen: true, // Figur mit dem Finger ziehen (sonst läuft sie nach dem Antippen allein)
   ...(stand.fortschritt.einstellungen ?? {}),
 };
 
 // Sitze: je Farbe { typ: 'mensch'|'computer'|'frei', profil: <id> }
+// (Farben 2 und 3 wurden getauscht, damit sie wie auf dem alten Brett liegen: alte Sitze umstellen)
+if (stand.fortschritt.sitze && !stand.fortschritt.farbenV2) {
+  const x = stand.fortschritt.sitze;
+  [x[2], x[3]] = [x[3], x[2]];
+  delete stand.fortschritt.partie;
+}
+stand.fortschritt.farbenV2 = true;
 let sitze = stand.fortschritt.sitze ?? [
-  { typ: 'frei', profil: 'gast' },
   { typ: start.mode === 'zuzweit' ? 'mensch' : 'computer', profil: 'gast' },
   { typ: 'frei', profil: 'gast' },
   { typ: 'mensch', profil: start.player },
+  { typ: 'frei', profil: 'gast' },
 ];
 // Wer im Mantel gewählt wurde, sitzt auf dem ersten Menschen-Platz
 {
@@ -89,6 +97,8 @@ let winkel = 0;            // Winkel fürs Animieren (läuft immer den kurzen We
 let meldung = '';          // kurzer Hinweis in der Statuszeile …
 let meldungTimer = 0;      // … verschwindet nach ein paar Sekunden von selbst
 let ersterSieger = -1;
+let rollt = false;         // Würfel ist gerade in Bewegung
+let gewaehlt = -1;         // „selbst ziehen“: angetippte Figur, deren Ziel gezeigt wird
 let endeOffen = false;     // Sieger-Bildschirm wurde gezeigt, Weiterspielen um Plätze noch offen
 
 const laeuft = () => phase !== 'aus';
@@ -116,6 +126,8 @@ function setzeOptik(neu) {
   document.body.classList.add(`optik-${optik}`);
   document.querySelectorAll('[data-optik]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.optik === optik)));
   $('brett-ebene').innerHTML = OPTIKEN[optik].brett();
+  $('schrift').innerHTML = OPTIKEN[optik].schrift?.() ?? '';
+  richteAuf();
   baueFiguren();
   zeichne();
   if (!$('ebene').hidden) ebeneNeu?.();
@@ -125,7 +137,7 @@ function setzeAnsicht(neu) {
   einst.ansicht = neu;
   document.body.classList.remove('ansicht-eine', 'ansicht-drehen', 'ansicht-tisch');
   document.body.classList.add(`ansicht-${neu}`);
-  $('ansicht-name').textContent = ANSICHTEN[neu].name;
+  document.querySelectorAll('[data-ansicht]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ansicht === neu)));
   if (neu !== 'drehen') dreheZu(0);
   else if (laeuft() && !istComputer(s.amZug)) dreheZu((3 - s.amZug + 4) % 4);
   zeichne();
@@ -139,6 +151,12 @@ function dreheZu(k) {
   drehung = k;
   $('brett').style.transform = `rotate(${winkel}deg)`;
   document.querySelectorAll('#figuren .dreh').forEach((g) => { g.style.transform = `rotate(${-winkel}deg)`; });
+  richteAuf();
+}
+
+/** Buchstaben auf dem Brett bleiben beim Drehen aufrecht. */
+function richteAuf() {
+  document.querySelectorAll('#brett-ebene .aufrecht').forEach((el) => { el.style.transform = `rotate(${-winkel}deg)`; });
 }
 
 /** Figuren einmal anlegen; danach werden sie nur verschoben (das gibt weiche Bewegungen). */
@@ -179,15 +197,18 @@ function zeichne() {
       const i = Number(g.dataset.s), k = Number(g.dataset.k);
       const nr = waehlen ? moeglich.findIndex((z) => z.k === k && i === s.amZug) : -1;
       g.classList.toggle('waehlbar', nr >= 0);
+      g.classList.toggle('ausgewaehlt', nr >= 0 && k === gewaehlt);
       g.classList.toggle('cursor', nr >= 0 && nr === cursor && tastaturBenutzt);
       g.classList.toggle('am-zug', i === s.amZug && laeuft() && !s.ende);
     });
     // Zielfelder als Hilfe
     let ziele = '';
-    if (waehlen && einst.hilfe) {
+    if (waehlen) {
+      // Ohne Hilfe sind die Zielfelder unsichtbar, lassen sich aber trotzdem antippen
       moeglich.forEach((z, nr) => {
+        if (gewaehlt >= 0 && z.k !== gewaehlt) return;
         const [x, y] = figurPos(s.amZug, z.k, z.nach);
-        ziele += `<g class="ziel${z.schlag ? ' schlag' : ''}${nr === cursor && tastaturBenutzt ? ' cursor' : ''}" data-nr="${nr}" transform="translate(${x} ${y})">
+        ziele += `<g class="ziel${z.schlag ? ' schlag' : ''}${einst.hilfe ? '' : ' versteckt'}${nr === cursor && tastaturBenutzt ? ' cursor' : ''}" data-nr="${nr}" transform="translate(${x} ${y})">
           <circle class="ziel-ring" r="40"/><circle class="treffer" r="48"/></g>`;
       });
     }
@@ -224,7 +245,7 @@ function zeichneEcken() {
         </div>
         <span class="name">${html(nameVon(i))}</span>
         <span class="info">${info}</span>
-        ${dran ? `<button type="button" class="wuerfel${phase === 'rollt' ? ' rollt' : ''}${wuerfelBar ? ' bereit' : ''}" data-wuerfel ${wuerfelBar ? '' : 'disabled'}
+        ${dran ? `<button type="button" class="wuerfel${rollt ? ' rollt' : ''}${wuerfelBar ? ' bereit' : ''}" data-wuerfel ${wuerfelBar ? '' : 'disabled'}
             aria-label="${wurf ? `Gewürfelt: ${wurf}` : 'Würfeln'}">${wuerfelSvg(optik, phase === 'wuerfeln' ? 0 : wurf, i)}
             ${wuerfelBar && einst.schuetteln && bewegungDa ? '<span class="schuettel-hinweis">schütteln!</span>' : ''}</button>` : ''}
       </div>`;
@@ -243,6 +264,7 @@ function zeichneStatus() {
     if (meldung) text = meldung;
     else if (istComputer(s.amZug)) text = `${wer} ist dran …`;
     else if (phase === 'wuerfeln') text = einst.schuetteln && bewegungDa ? `${wer}: iPad schütteln zum Würfeln!` : `${wer}: Tippe auf den Würfel!`;
+    else if (phase === 'waehlen' && einst.selbstZiehen) text = `${wer}: Zieh eine Figur ${wurf} ${wurf === 1 ? 'Feld' : 'Felder'} weit!`;
     else if (phase === 'waehlen') text = `${wer}: Welche Figur soll ${wurf} ${wurf === 1 ? 'Feld' : 'Felder'} ziehen?`;
     else text = `${wer} ist dran`;
   }
@@ -275,20 +297,32 @@ function beginneZug() {
   }
 }
 
+/** Nur das Würfelbild tauschen (die Roll-Bewegung des Knopfs läuft dabei weiter). */
+function zeigeWuerfel() {
+  const b = document.querySelector('[data-wuerfel]');
+  if (b) b.innerHTML = wuerfelSvg(optik, wurf, s.amZug);
+}
+
 async function wuerfle() {
   if (phase !== 'wuerfeln' || s.ende) return;
   const m = marke;
   phase = 'rollt';
-  spiele('wuerfeln', optik);
-  // Würfel klappert: ein paar zufällige Seiten zeigen
+  // Würfel rollt aus: erst schneller, dann immer langsamer wechselnde Seiten
   const schnell = istComputer(s.amZug);
-  for (let i = 0; i < (schnell ? 4 : 7); i++) {
-    wurf = 1 + Math.floor(Math.random() * 6);
-    zeichneEcken();
-    await warte(65);
+  const pausen = schnell ? [55, 70, 90, 115, 145] : [70, 80, 95, 115, 140, 170, 210];
+  rollt = true;
+  zeichneEcken(); // Würfel bekommt die Roll-Bewegung (läuft einmal, langsam auslaufend)
+  for (const pause of pausen) {
+    let neu = 1 + Math.floor(Math.random() * 6);
+    for (let n = 0; n < 5 && neu === wurf; n++) neu = 1 + Math.floor(Math.random() * 6); // nicht zweimal dieselbe Seite
+    wurf = neu;
+    zeigeWuerfel();
+    spiele('wurfTick', optik);
+    await warte(pause);
     if (m !== marke) return;
   }
   wurf = 1 + Math.floor(Math.random() * 6);
+  rollt = false;
   s = { ...s, versuche: s.versuche + 1 };
   zeichne();
   if (wurf === 6) spiele('sechs', optik);
@@ -316,7 +350,8 @@ function nachWurf() {
     return;
   }
   cursor = 0;
-  if (moeglich.length === 1) {
+  gewaehlt = -1;
+  if (moeglich.length === 1 && (istComputer(s.amZug) || !einst.selbstZiehen)) {
     phase = 'pause';
     zeichne();
     setTimeout(() => { if (m === marke) ziehe(moeglich[0]); }, istComputer(s.amZug) ? 350 : 450);
@@ -333,8 +368,9 @@ function nachWurf() {
   zeichne();
 }
 
-async function ziehe(zug) {
+async function ziehe(zug, direkt = false) {
   if (phase === 'zieht') return;
+  gewaehlt = -1;
   const m = marke;
   const i = s.amZug;
   phase = 'zieht';
@@ -342,13 +378,20 @@ async function ziehe(zug) {
   zeichne();
   const el = figurEl(i, zug.k);
   el.parentNode.append(el); // nach oben legen
-  el.classList.add('laeuft');
-  if (zug.von === -1) {
+  if (direkt) {
+    // mit dem Finger gezogen: Figur liegt schon fast am Ziel, nur noch einrasten
+    anzeige[i][zug.k] = zug.nach;
+    setzeFigurOrte();
+    spiele(zug.von === -1 ? 'raus' : 'schritt', optik);
+    await warte(200);
+  } else if (zug.von === -1) {
+    el.classList.add('laeuft');
     anzeige[i][zug.k] = 0;
     setzeFigurOrte();
     spiele('raus', optik);
     await warte(300);
   } else {
+    el.classList.add('laeuft');
     for (let p = zug.von + 1; p <= zug.nach; p++) {
       anzeige[i][zug.k] = p;
       setzeFigurOrte();
@@ -465,6 +508,7 @@ function starte(text) {
   $('brett').style.transform = '';
   $('brett').getBoundingClientRect();
   $('brett').style.transition = '';
+  richteAuf();
   schliesseEbene();
   baueFiguren();
   beginneZug();
@@ -541,6 +585,12 @@ function zeigeEinstellungen() {
           ${schalter('dreiVersuche', einst.dreiVersuche, '3× würfeln, wenn keine Figur ziehen kann')}
         </div>
         <p class="klein-text">Immer gilt: Mit der 6 raus, das Startfeld frei machen, bei einer 6 nochmal würfeln. Im Ziel darf man nicht über eigene Figuren springen.</p>
+        <h2>Figuren ziehen</h2>
+        <div class="reihe">
+          ${wahl('selbstZiehen', 'ja', einst.selbstZiehen, '👆 Selbst mit dem Finger')}
+          ${wahl('selbstZiehen', 'nein', !einst.selbstZiehen, '🏃 Läuft automatisch')}
+        </div>
+        <p class="klein-text">${einst.selbstZiehen ? 'Du ziehst die Figur selbst auf ihr Zielfeld (oder tippst erst die Figur, dann das Ziel an).' : 'Du tippst die Figur an, sie läuft dann allein. Gibt es nur einen Zug, passiert er von selbst.'}</p>
         <h2>Bedienung</h2>
         <div class="spalte">
           ${schalter('schuetteln', einst.schuetteln, 'iPad schütteln zum Würfeln')}
@@ -608,6 +658,7 @@ $('ebene').addEventListener('click', async (e) => {
     const { gruppe, wert } = b.dataset;
     if (gruppe === 'stufe' || gruppe === 'figuren') einst[gruppe] = Number(wert);
     else if (gruppe === 'ansicht') setzeAnsicht(wert);
+    else if (gruppe === 'selbstZiehen') { einst.selbstZiehen = wert === 'ja'; zeichne(); }
     speichereEinst();
     ebeneNeu();
     return;
@@ -652,24 +703,92 @@ document.querySelector('.spielfeld').addEventListener('click', (e) => {
     wuerfle();
     return;
   }
-  if (phase !== 'waehlen' || !mensch()) return;
+  if (phase !== 'waehlen' || !mensch() || klickSperre) return;
   const ziel = e.target.closest('#ziele .ziel');
-  if (ziel) { tastaturBenutzt = false; ziehe(moeglich[Number(ziel.dataset.nr)]); return; }
+  if (ziel) { tastaturBenutzt = false; ziehe(moeglich[Number(ziel.dataset.nr)], einst.selbstZiehen); return; }
   const fig = e.target.closest('#figuren .figur');
   if (!fig) return;
   const i = Number(fig.dataset.s), k = Number(fig.dataset.k);
   const zug = i === s.amZug ? moeglich.find((z) => z.k === k) : null;
-  if (zug) { tastaturBenutzt = false; ziehe(zug); } else spiele('fehler', optik);
+  if (!zug) { spiele('fehler', optik); return; }
+  tastaturBenutzt = false;
+  if (einst.selbstZiehen) {
+    // Selbst ziehen: Antippen wählt die Figur, dann aufs Zielfeld tippen (oder gleich ziehen)
+    gewaehlt = gewaehlt === k ? -1 : k;
+    zeichne();
+  } else ziehe(zug);
 });
+
+// ---------- Figur mit dem Finger ziehen ----------
+let finger = null; // { k, el, x0, y0, aktiv }
+
+/** Bildschirm-Punkt → Punkt auf dem Brett (klappt auch, wenn das Brett gedreht ist) */
+function brettPunkt(x, y) {
+  const pt = $('brett').createSVGPoint();
+  pt.x = x;
+  pt.y = y;
+  return pt.matrixTransform($('figuren').getScreenCTM().inverse());
+}
+
+$('brett').addEventListener('pointerdown', (e) => {
+  const fig = e.target.closest('#figuren .figur.waehlbar');
+  if (!fig || phase !== 'waehlen' || !mensch() || e.button > 0) return;
+  finger = { k: Number(fig.dataset.k), el: fig, x0: e.clientX, y0: e.clientY, aktiv: false };
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!finger) return;
+  if (!finger.aktiv) {
+    if (Math.hypot(e.clientX - finger.x0, e.clientY - finger.y0) < 10) return;
+    finger.aktiv = true;
+    try { $('brett').setPointerCapture(e.pointerId); } catch { /* egal */ }
+    gewaehlt = finger.k;
+    zeichne();
+    finger.el.parentNode.append(finger.el);
+    finger.el.classList.add('gezogen');
+  }
+  const p = brettPunkt(e.clientX, e.clientY);
+  finger.el.style.transform = `translate(${p.x}px, ${p.y - 30}px)`;
+});
+
+window.addEventListener('pointerup', (e) => {
+  if (!finger) return;
+  const { k, el, aktiv } = finger;
+  finger = null;
+  if (!aktiv) return; // nur angetippt: das erledigt der Klick
+  el.classList.remove('gezogen');
+  klickSperre = true;
+  setTimeout(() => { klickSperre = false; }, 60);
+  const p = brettPunkt(e.clientX, e.clientY);
+  // Ziel in der Nähe des Fingers?
+  const zug = moeglich.find((z) => {
+    if (z.k !== k) return false;
+    const [x, y] = figurPos(s.amZug, z.k, z.nach);
+    return Math.hypot(p.x - x, p.y - 30 - y) < 62 || Math.hypot(p.x - x, p.y - y) < 62;
+  });
+  if (zug && phase === 'waehlen') ziehe(zug, true);
+  else {
+    spiele('fehler', optik);
+    setzeFigurOrte(); // zurück an den alten Platz
+  }
+});
+
+window.addEventListener('pointercancel', () => {
+  if (!finger) return;
+  finger.el.classList.remove('gezogen');
+  finger = null;
+  setzeFigurOrte();
+});
+let klickSperre = false;
 
 $('menue').addEventListener('click', () => (endeOffen ? zeigeEnde() : zeigeEinstellungen()));
 $('hilfe-knopf').addEventListener('click', () => { einst.hilfe = !einst.hilfe; speichereEinst(); zeichne(); });
-$('ansicht-knopf').addEventListener('click', () => {
-  const liste = Object.keys(ANSICHTEN);
-  setzeAnsicht(liste[(liste.indexOf(einst.ansicht) + 1) % liste.length]);
+
+document.querySelectorAll('[data-ansicht]').forEach((b) => b.addEventListener('click', () => {
+  setzeAnsicht(b.dataset.ansicht);
   speichereEinst();
-  melde(`Ansicht: ${ANSICHTEN[einst.ansicht].name}`, 1500);
-});
+  if (!$('ebene').hidden) ebeneNeu?.();
+}));
 document.querySelectorAll('[data-optik]').forEach((b) => b.addEventListener('click', () => setzeOptik(b.dataset.optik)));
 
 // ---------- Schütteln ----------
@@ -712,6 +831,7 @@ function bewegeCursor(schritt) {
   }
   if (phase !== 'waehlen' || !moeglich.length) return;
   tastaturBenutzt = true;
+  gewaehlt = -1;
   cursor = (cursor + schritt + moeglich.length) % moeglich.length;
   zeichne();
 }
