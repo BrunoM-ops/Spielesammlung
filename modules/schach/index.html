@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Schach</title>
+  <link rel="stylesheet" href="schach.css">
+</head>
+<body class="optik-comic">
+  <header class="leiste">
+    <button type="button" class="knopf" id="menue" title="Menü">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 l-7 7 l7 7"/></svg><span>Menü</span>
+    </button>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <div class="werkzeuge">
+      <span class="sterne" id="sterne-anzeige" title="Mögliche Sterne"></span>
+      <button type="button" class="knopf" id="zuruecknehmen" title="Zug zurücknehmen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 l-5 -5 l5 -5"/><path d="M4 9 h10 a6 6 0 0 1 0 12 h-3"/></svg><span>Zurück</span>
+      </button>
+      <button type="button" class="knopf" id="tipp-knopf" title="Tipp: guter Zug">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 L14 10"/><path d="M9 10 h5 v5"/><path d="M17 3 l1 2.5 l2.5 1 l-2.5 1 l-1 2.5 l-1 -2.5 l-2.5 -1 l2.5 -1 z"/></svg><span>Tipp</span>
+      </button>
+      <button type="button" class="knopf" id="hilfe-knopf" title="Hilfen an/aus" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18 h6 M10 21 h4"/><path d="M12 3 a6 6 0 0 0 -3.5 10.9 c.6 .5 1 1.2 1 2 v.1 h5 v-.1 c0 -.8 .4 -1.5 1 -2 A6 6 0 0 0 12 3 z"/></svg><span>Hilfe</span>
+      </button>
+      <nav class="optik-wahl" aria-label="Optik wählen">
+        <button type="button" data-optik="comic">Comic</button>
+        <button type="button" data-optik="holz">Holz</button>
+        <button type="button" data-optik="dos">DOS</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="spielfeld">
+    <section class="seite" id="seite-oben"></section>
+    <div class="brett-rahmen">
+      <svg class="brett-svg" id="brett" viewBox="0 0 1000 1000" role="img" aria-label="Schachbrett">
+        <defs>
+          <radialGradient id="schach-glut"><stop offset=".2" stop-color="#ff3b3b" stop-opacity=".95"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></radialGradient>
+        </defs>
+        <g id="brett-ebene"></g>
+        <g id="figuren"></g>
+        <g id="pfeile"></g>
+      </svg>
+    </div>
+    <section class="seite" id="seite-unten"></section>
+  </main>
+
+  <div class="ebene" id="ebene" hidden></div>
+
+  <script type="module" src="spiel.js"></script>
+</body>
+</html>

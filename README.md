@@ -20,6 +20,7 @@ Offlinefähige Spiel- und Lernsammlung für das iPad. Reines HTML, CSS und JavaS
 | `js/input.js` | Gemeinsame Steuerung (Touch, Tastatur, Gamepad) |
 | `js/profile.js`, `js/profilwahl.js` | Spielerprofile („Wer spielt heute?“) für alle Module |
 | `modules/muehle/` | Mühle mit drei Optiken (Comic, Holz, DOS) und Computergegner |
+| `modules/schach/` | Schach mit drei Optiken, 8 Computerstufen (Elo ca. 400–1800) und Elo-Erklärung |
 | `sw.js`, `manifest.webmanifest` | Offline-Modus und Home-Bildschirm-App |
 | `modules/_vorlage/` | Vorlage für ein neues Modul |
 
@@ -49,3 +50,14 @@ Module speichern Ergebnisse pro Profil in `fortschritt.spieler[<profil-id>]`.
 1. `modules/_vorlage/` kopieren, z. B. nach `modules/muehle/`.
 2. In `js/modules.js` beim Eintrag `bereit: true` setzen.
 3. In `sw.js` die Dateien des Moduls eintragen und `VERSION` erhöhen.
+
+## Fremde Bausteine (Lizenzen)
+
+Alles liegt im Projekt, nichts wird aus dem Internet geladen. Beide Lizenzen erlauben auch einen späteren Verkauf der App – Bedingung ist nur, den Lizenztext mitzuliefern (z. B. auf einer „Über diese App“-Seite).
+
+| Baustein | Wofür | Lizenz | Datei |
+|---|---|---|---|
+| [chess.js](https://github.com/jhlywa/chess.js) 1.4.0 | Schachregeln (erlaubte Züge, Matt, Remis) | BSD-2-Clause | `modules/schach/vendor/chess.js` |
+| [js-chess-engine](https://github.com/josefjadrny/js-chess-engine) 2.4.6 | Computergegner beim Schach | MIT | `modules/schach/vendor/ki-worker.js` (gebündelt aus `werkzeuge/ki-worker-quelle.js`) |
+
+Bewusst **nicht** verwendet: Stockfish (GPL-Lizenz – würde beim Verkauf im App Store verlangen, den ganzen App-Quelltext offenzulegen, und verträgt sich schlecht mit den App-Store-Bedingungen).
