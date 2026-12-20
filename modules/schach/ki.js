@@ -35,21 +35,21 @@ function holeWorker() {
   if (!worker) {
     worker = new Worker(new URL('./vendor/ki-worker.js', import.meta.url));
     worker.onmessage = (e) => {
-      const { nr, von, nach, fehler } = e.data;
+      const { nr, von, nach, wert, gespieltWert, fehler } = e.data;
       const fertig = offen.get(nr);
       offen.delete(nr);
-      if (fertig) fertig(fehler ? null : { from: von, to: nach });
+      if (fertig) fertig(fehler ? null : { from: von, to: nach, wert, gespieltWert });
     };
   }
   return worker;
 }
 
 /** Fragt die Engine nach einem Zug für die Stellung (FEN). */
-function frageEngine(fen, { level, randomness = 0, tiefe }) {
+function frageEngine(fen, { level, randomness = 0, tiefe, analyse = false, gespielt }) {
   return new Promise((fertig) => {
     const nr = ++nummer;
     offen.set(nr, fertig);
-    holeWorker().postMessage({ nr, fen, level, randomness, tiefe });
+    holeWorker().postMessage({ nr, fen, level, randomness, tiefe, analyse, gespielt });
   });
 }
 
@@ -73,6 +73,16 @@ export async function computerZug(spiel, stufeNr) {
 /** Ein guter Zug als Tipp für den Menschen (immer ordentlich stark). */
 export async function tippZug(spiel) {
   return frageEngine(spiel.fen(), { level: 4, randomness: 0 });
+}
+
+/**
+ * Für die Partieanalyse: bester Zug und Bewertung einer Stellung.
+ * gespielt: der wirklich gespielte Zug, z. B. 'e2e4'.
+ * Antwort: { from, to, wert, gespieltWert } – in Hundertstel-Bauern aus
+ * Sicht dessen, der am Zug ist. Matt = sehr große Zahl (±999999).
+ */
+export function bewerte(fen, gespielt) {
+  return frageEngine(fen, { level: 4, analyse: true, gespielt });
 }
 
 /** Alle laufenden Anfragen vergessen (z. B. nach Zurücknehmen). */

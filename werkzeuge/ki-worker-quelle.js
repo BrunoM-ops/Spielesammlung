@@ -12,15 +12,24 @@
 
 import { ai } from 'js-chess-engine';
 
-// Nachricht: { nr, fen, level, randomness, tiefe }
-// Antwort:   { nr, von, nach }   (z. B. von 'e2', nach 'e4')
+// Nachricht: { nr, fen, level, randomness, tiefe, analyse, gespielt }
+// Antwort:   { nr, von, nach, wert, gespieltWert }   (z. B. von 'e2', nach 'e4')
+//   wert (nur mit analyse): Bewertung der Stellung in Hundertstel-Bauern
+//   aus Sicht dessen, der am Zug ist (+100 = ein Bauer besser).
+//   gespieltWert: dieselbe Bewertung für den Zug „gespielt“ (z. B. 'e2e4').
 self.onmessage = (e) => {
-  const { nr, fen, level, randomness = 0, tiefe } = e.data;
+  const { nr, fen, level, randomness = 0, tiefe, analyse = false, gespielt } = e.data;
   try {
-    const optionen = { level, play: false, randomness };
+    const optionen = { level, play: false, randomness, analysis: analyse };
     if (tiefe) optionen.depth = { base: tiefe };
-    const [[von, nach]] = Object.entries(ai(fen, optionen).move);
-    self.postMessage({ nr, von: von.toLowerCase(), nach: nach.toLowerCase() });
+    const ergebnis = ai(fen, optionen);
+    const [[von, nach]] = Object.entries(ergebnis.move);
+    let gespieltWert;
+    if (analyse && gespielt) {
+      const treffer = ergebnis.analysis.find((a) => Object.entries(a.move)[0].join('').toLowerCase() === gespielt);
+      gespieltWert = treffer?.score;
+    }
+    self.postMessage({ nr, von: von.toLowerCase(), nach: nach.toLowerCase(), wert: analyse ? ergebnis.bestScore : undefined, gespieltWert });
   } catch (fehler) {
     self.postMessage({ nr, fehler: String(fehler) });
   }

@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -24,6 +24,7 @@ const DATEIEN = [
   'js/input.js',
   'js/profile.js',
   'js/profilwahl.js',
+  'js/vollbild.js',
   'icons/icon-180.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
@@ -39,6 +40,7 @@ const DATEIEN = [
   'modules/schach/spiel.js',
   'modules/schach/optiken.js',
   'modules/schach/ki.js',
+  'modules/schach/partie.js',
   'modules/schach/klang.js',
   'modules/schach/vendor/chess.js',
   'modules/schach/vendor/ki-worker.js',
