@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Jump &amp; Run</title>
+  <link rel="stylesheet" href="jumprun.css">
+</head>
+<body>
+  <canvas id="leinwand" aria-label="Spielfeld"></canvas>
+
+  <!-- Anzeige oben -->
+  <header class="hud" id="hud" hidden>
+    <button type="button" class="hud-knopf" id="pause-knopf" aria-label="Pause">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 v14 M16 5 v14"/></svg>
+    </button>
+    <div class="hud-feld" id="hud-level"></div>
+    <div class="hud-feld stufen" id="hud-stufe" title="Ausrüstung"></div>
+    <div class="hud-feld"><span class="muenze-symbol"></span><b id="hud-muenzen">0</b><span class="leise" id="hud-muenzen-max"></span></div>
+    <div class="hud-feld"><b id="hud-punkte">0</b></div>
+    <button type="button" class="hud-knopf" id="vollbild" title="Vollbild" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 V4 h5 M15 4 h5 v5 M20 15 v5 h-5 M9 20 H4 v-5"/></svg>
+    </button>
+  </header>
+
+  <!-- Touch-Knöpfe (nur auf dem iPad sichtbar) -->
+  <div class="touch" id="touch" hidden>
+    <div class="steuerkreuz" id="steuerkreuz" aria-label="Laufen und Schild">
+      <span class="pfeil hoch"></span><span class="pfeil runter"></span>
+      <span class="pfeil links"></span><span class="pfeil rechts"></span>
+      <span class="punkt" id="steuerkreuz-punkt"></span>
+    </div>
+    <div class="aktionen">
+      <button type="button" class="aktion extra" id="knopf-extra" aria-label="Schwert oder Pfeil"></button>
+      <button type="button" class="aktion sprung" id="knopf-sprung" aria-label="Springen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19 V6 M6 11 l6 -6 l6 6"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Menüs, Infokasten, Ergebnis -->
+  <div class="ebene" id="ebene" hidden></div>
+
+  <script type="module" src="spiel.js"></script>
+</body>
+</html>

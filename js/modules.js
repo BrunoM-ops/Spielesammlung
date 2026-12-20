@@ -15,7 +15,7 @@
 
 export const MODULE = [
   // ---- Spiele ----
-  { id: 'jumprun',     name: 'Jump & Run',     beschreibung: 'Hüpfen und sammeln', kategorie: 'spiel',  icon: 'jumprun',     farbe: '#3fa66b', modi: ['solo'],            bereit: false },
+  { id: 'jumprun',     name: 'Jump & Run',     beschreibung: 'Theo und der Riesenkürbis', kategorie: 'spiel',  icon: 'jumprun',     farbe: '#3fa66b', modi: ['solo'],            bereit: true },
   { id: 'muehle',      name: 'Mühle',          beschreibung: 'Brettspiel zu zweit', kategorie: 'spiel',  icon: 'muehle',      farbe: '#b9773c', modi: ['solo', 'zuzweit'], bereit: true },
   { id: 'schach',      name: 'Schach',         beschreibung: 'Gegen Tiere oder zu zweit', kategorie: 'spiel',  icon: 'schach',      farbe: '#5b6577', modi: ['solo', 'zuzweit'], bereit: true },
   { id: 'minensucher', name: 'Minensucher',    beschreibung: 'Finde alle Minen',    kategorie: 'spiel',  icon: 'minensucher', farbe: '#7a5bc4', modi: ['solo'],            bereit: false },
