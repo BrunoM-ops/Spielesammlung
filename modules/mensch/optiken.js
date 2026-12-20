@@ -44,12 +44,12 @@ function alleFelder() {
   return liste;
 }
 
-// ---------- Farben je Optik (Platz 0–3: Gelb, Grün, Schwarz, Rot) ----------
-export const FARBNAMEN = ['Gelb', 'Grün', 'Schwarz', 'Rot'];
+// ---------- Farben je Optik (Platz 0–3: Gelb, Grün, Rot, Schwarz – wie auf dem alten Brett) ----------
+export const FARBNAMEN = ['Gelb', 'Grün', 'Rot', 'Schwarz'];
 const FARBEN = {
-  klassisch: ['#f2c41a', '#2f8a3c', '#26262a', '#c62828'],
-  comic: ['#ffd23f', '#4cc26a', '#4a4860', '#ff5a4e'],
-  dos: ['#ffff55', '#55ff55', '#555555', '#ff5555'],
+  klassisch: ['#ecc435', '#2f8a3c', '#c8302c', '#26262a'],
+  comic: ['#ffd23f', '#4cc26a', '#ff5a4e', '#4a4860'],
+  dos: ['#ffff55', '#55ff55', '#ff5555', '#555555'],
 };
 export const farbe = (optik, s) => FARBEN[optik][s];
 
@@ -63,28 +63,37 @@ function bahnLinie() {
 }
 
 const brettKlassisch = () => {
+  // Wie das alte Spielbrett: blassgelbes Feld, dünne schwarze Linien, weiße Laufbahn,
+  // farbige Start- (A), Ziel- (a–d) und Hausfelder (B), Schriftzug in Schreibschrift
   const F = FARBEN.klassisch;
+  const L = 'stroke="#1d1a16" stroke-width="3"';
+  const schrift = (s) => (s === 0 ? '#1d1a16' : '#fff');
   const felder = alleFelder().map(({ xy: [x, y], art, s }) => {
-    const voll = art !== 'bahn';
-    return `<circle cx="${x}" cy="${y}" r="${art === 'haus' ? 36 : 38}" fill="${voll ? F[s] : '#fffdf6'}" stroke="#1d1a16" stroke-width="5"/>
-      ${voll ? `<circle cx="${x - 10}" cy="${y - 12}" r="10" fill="#fff" opacity=".18"/>` : ''}`;
+    const r = art === 'bahn' || art === 'start' ? 37 : 33;
+    return `<circle cx="${x}" cy="${y}" r="${r}" fill="${art === 'bahn' ? '#ffffff' : F[s]}" ${L}/>`;
   }).join('');
-  const ecken = [[100, 100], [1000, 100], [1000, 1000], [100, 1000]]
-    .map(([x, y], s) => `<circle cx="${x}" cy="${y}" r="118" fill="${F[s]}" opacity=".16"/>`).join('');
+  const buchstaben = [
+    ...[0, 10, 20, 30].map((i, s) => [mitte(BAHN_FELDER[i]), 'A', s, 34]),
+    ...ZIEL_FELDER.flatMap((fs, s) => fs.map((f, n) => [mitte(f), 'abcd'[n], s, 30])),
+    ...[[100, 100], [1000, 100], [1000, 1000], [100, 1000]].map((xy, s) => [xy, 'B', 3, 30]),
+  ].map(([[x, y], z, s, g]) => `<text x="${x}" y="${y + g * 0.36}" text-anchor="middle" font-size="${g}" class="buchstabe aufrecht" fill="${z === 'B' ? '#1d1a16' : schrift(s)}">${z}</text>`).join('');
+  // kleine Doppelpfeile zeigen die Laufrichtung hinter jedem Startfeld
+  const pfeile = [[150, 392], [708, 150], [950, 708], [392, 950]].map(([x, y], s) =>
+    `<path d="M-14 -9 l9 9 l-9 9 M2 -9 l9 9 l-9 9" transform="translate(${x} ${y}) rotate(${s * 90})" fill="none" stroke="#6b6250" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
   return `
-    <rect x="-40" y="-40" width="1180" height="1180" rx="36" fill="#b3201f"/>
-    <rect x="-40" y="-40" width="1180" height="1180" rx="36" fill="none" stroke="#7d1212" stroke-width="6"/>
-    <rect x="-14" y="-14" width="1128" height="1128" rx="16" fill="#f4dfa6"/>
-    ${ecken}
-    <path d="${bahnLinie()}" fill="none" stroke="#1d1a16" stroke-width="5"/>
-    <path d="M150 550 H450 M550 150 V450 M950 550 H650 M550 950 V650" stroke="#1d1a16" stroke-width="5"/>
+    <rect x="-40" y="-40" width="1180" height="1180" rx="30" fill="#b3201f"/>
+    <rect x="-40" y="-40" width="1180" height="1180" rx="30" fill="none" stroke="#7d1212" stroke-width="5"/>
+    <rect x="-18" y="-18" width="1136" height="1136" rx="12" fill="#f6edc6" stroke="#1d1a16" stroke-width="3"/>
+    <path d="${bahnLinie()}" fill="none" stroke="#1d1a16" stroke-width="3"/>
     ${felder}
-    ${[0, 10, 20, 30].map((i, s) => {
-      const [x, y] = mitte(BAHN_FELDER[i]);
-      return `<text x="${x}" y="${y + 14}" text-anchor="middle" class="buchstabe" fill="${s === 0 ? '#1d1a16' : '#fff'}">A</text>`;
-    }).join('')}
-    <circle cx="550" cy="550" r="22" fill="#b3201f" stroke="#1d1a16" stroke-width="4"/>`;
+    ${buchstaben}
+    ${pfeile}`;
 };
+
+/** Schriftzug fürs klassische Brett. Liegt auf einer eigenen Ebene, die sich nicht mitdreht,
+ *  damit man „Mensch ärgere Dich nicht“ immer in der richtigen Reihenfolge liest. */
+const schriftKlassisch = () => [['Mensch', 245, 300], ['ärgere', 860, 300], ['Dich', 245, 840], ['nicht', 860, 840]]
+  .map(([w, x, y]) => `<text x="${x}" y="${y}" text-anchor="middle" class="schreibschrift" transform="rotate(-8 ${x} ${y})">${w}</text>`).join('');
 
 const brettComic = () => {
   const F = FARBEN.comic;
@@ -167,7 +176,7 @@ function figurComic(s) {
       <path d="M-20 2 q20 18 40 0" fill="#ff8fa3" ${L}/>
       <circle cx="-20" cy="-6" r="4" fill="#ff8fa3" opacity=".7"/><circle cx="20" cy="-6" r="4" fill="#ff8fa3" opacity=".7"/>`;
   }
-  if (s === 2) {
+  if (s === 3) {
     // Pirat: Kopftuch, Augenklappe, Totenkopf-Punkt
     return `${schatten}
       ${koerper}
@@ -211,7 +220,7 @@ function figurDos(s) {
   PIXEL.forEach((zeile, y) => [...zeile].forEach((z, x) => {
     if (z === '#') r += `<rect x="${(x - 3.5) * g}" y="${(y - 4.5) * g}" width="${g}" height="${g}"/>`;
   }));
-  const rand = s === 2 ? '#ffffff' : '#000000';
+  const rand = s === 3 ? '#ffffff' : '#000000';
   return `<g fill="${rand}" transform="translate(3 3)">${r}</g><g fill="${f}">${r}</g>`;
 }
 
@@ -251,7 +260,7 @@ export function wuerfelSvg(optik, zahl, s) {
 // ============================================================
 
 export const OPTIKEN = {
-  klassisch: { name: 'Klassisch', brett: brettKlassisch, figur: figurKlassisch },
+  klassisch: { name: 'Klassisch', brett: brettKlassisch, figur: figurKlassisch, schrift: schriftKlassisch },
   comic: { name: 'Comic', brett: brettComic, figur: figurComic },
   dos: { name: 'DOS', brett: brettDos, figur: figurDos },
 };
