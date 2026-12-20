@@ -60,6 +60,9 @@ const DATEIEN = [
   'modules/jumprun/klang.js',
   'modules/jumprun/touch.js',
   'modules/jumprun/level/level-1.js',
+  'modules/jumprun/schrift/fredoka-500.woff2',
+  'modules/jumprun/schrift/fredoka-600.woff2',
+  'modules/jumprun/schrift/fredoka-700.woff2',
 ];
 
 self.addEventListener('install', (e) => {
