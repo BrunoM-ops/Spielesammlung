@@ -1,0 +1,66 @@
+// ============================================================
+//  ICONS – einfache Linien-Zeichnungen (SVG), weiß auf Farbe.
+//  Alle im gleichen Stil: 48 x 48, runde Linien.
+// ============================================================
+
+const ICONS = {
+  jumprun: `
+    <circle cx="20" cy="11" r="4"/>
+    <path d="M20 15 l-2 10 l7 5 l-2 8 M18 25 l-6 7 M19 18 l8 -2 l4 -5 M19 19 l-7 1"/>
+    <path d="M30 32 h10 v8 h-10 z" fill="currentColor" stroke="none" opacity=".9"/>
+    <path d="M6 42 h36"/>`,
+  muehle: `
+    <rect x="8" y="8" width="32" height="32" rx="1"/>
+    <rect x="15" y="15" width="18" height="18" rx="1"/>
+    <path d="M24 8 v7 M24 33 v7 M8 24 h7 M33 24 h7"/>
+    <circle cx="8" cy="8" r="3.2" fill="currentColor"/>
+    <circle cx="33" cy="24" r="3.2" fill="currentColor"/>
+    <circle cx="24" cy="40" r="3.2" fill="currentColor"/>`,
+  schach: `
+    <circle cx="24" cy="12" r="5"/>
+    <path d="M19 19 h10 l-2 3 c0 6 2 11 5 15 h-16 c3 -4 5 -9 5 -15 z"/>
+    <path d="M13 41 h22"/>`,
+  minensucher: `
+    <circle cx="24" cy="25" r="9" fill="currentColor"/>
+    <path d="M24 10 v5 M24 35 v5 M9 25 h5 M34 25 h5 M13.5 14.5 l3.5 3.5 M31 32 l3.5 3.5 M13.5 35.5 l3.5 -3.5 M31 18 l3.5 -3.5"/>
+    <circle cx="21" cy="22" r="2" fill="#fff" stroke="none" opacity=".55"/>`,
+  blockfall: `
+    <g fill="currentColor" stroke="none">
+      <rect x="10" y="8"  width="9" height="9" rx="2"/><rect x="20" y="8" width="9" height="9" rx="2"/><rect x="30" y="8" width="9" height="9" rx="2"/>
+      <rect x="20" y="18" width="9" height="9" rx="2"/>
+      <rect x="10" y="31" width="9" height="9" rx="2" opacity=".75"/><rect x="20" y="31" width="9" height="9" rx="2" opacity=".75"/>
+      <rect x="30" y="31" width="9" height="9" rx="2" opacity=".75"/><rect x="30" y="21" width="9" height="9" rx="2" opacity=".75"/>
+    </g>`,
+  ausbrecher: `
+    <g fill="currentColor" stroke="none">
+      <rect x="6" y="7" width="10" height="5" rx="1.5"/><rect x="19" y="7" width="10" height="5" rx="1.5"/><rect x="32" y="7" width="10" height="5" rx="1.5"/>
+      <rect x="12" y="15" width="10" height="5" rx="1.5" opacity=".75"/><rect x="26" y="15" width="10" height="5" rx="1.5" opacity=".75"/>
+      <circle cx="29" cy="30" r="3"/>
+      <rect x="15" y="38" width="18" height="4" rx="2"/>
+    </g>`,
+  darts: `
+    <circle cx="22" cy="26" r="15"/>
+    <circle cx="22" cy="26" r="9"/>
+    <circle cx="22" cy="26" r="3" fill="currentColor"/>
+    <path d="M23 25 l16 -16 M35 7 l4 2 l2 4"/>`,
+  mathe: `
+    <path d="M15 9 v12 M9 15 h12"/>
+    <path d="M27 15 h12"/>
+    <path d="M10 29 l10 10 M20 29 l-10 10"/>
+    <path d="M27 31 h12 M27 37 h12"/>`,
+  deutsch: `
+    <path d="M24 13 c-5 -3 -11 -4 -17 -3 v26 c6 -1 12 0 17 3 c5 -3 11 -4 17 -3 v-26 c-6 -1 -12 0 -17 3 z"/>
+    <path d="M24 13 v26"/>
+    <path d="M12 18 h7 M12 24 h7 M29 18 h7 M29 24 h7"/>`,
+  sprache: `
+    <path d="M9 9 h30 a3 3 0 0 1 3 3 v18 a3 3 0 0 1 -3 3 h-17 l-8 7 v-7 h-5 a3 3 0 0 1 -3 -3 v-18 a3 3 0 0 1 3 -3 z"/>
+    <text x="24" y="26.5" text-anchor="middle" font-size="13" font-weight="800" fill="currentColor" stroke="none"
+      font-family="ui-rounded, system-ui, sans-serif">{K}</text>`,
+};
+
+/** Gibt das SVG für ein Modul zurück. */
+export function iconSvg(modul) {
+  const inhalt = (ICONS[modul.icon] ?? ICONS.blockfall).replace('{K}', modul.kuerzel ?? '');
+  return `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inhalt}</svg>`;
+}

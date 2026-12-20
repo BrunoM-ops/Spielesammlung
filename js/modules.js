@@ -1,0 +1,37 @@
+// ============================================================
+//  MODUL-LISTE
+//  Hier wird jedes Spiel und jedes Lernmodul eingetragen.
+//  Neues Modul? Einfach einen Eintrag kopieren und anpassen.
+//
+//  id          eindeutiger Name, gleich wie der Ordner unter modules/
+//  name        Anzeigename auf der Startseite
+//  beschreibung  kurzer Untertitel
+//  kategorie   'spiel' oder 'lernen'
+//  icon        Name eines Icons aus js/icons.js
+//  farbe       Hintergrundfarbe des Icons
+//  modi        erlaubte Spielmodi, z. B. ['solo', 'zuzweit']
+//  bereit      false = "Kommt bald", true = startbar
+// ============================================================
+
+export const MODULE = [
+  // ---- Spiele ----
+  { id: 'jumprun',     name: 'Jump & Run',     beschreibung: 'Hüpfen und sammeln', kategorie: 'spiel',  icon: 'jumprun',     farbe: '#3fa66b', modi: ['solo'],            bereit: false },
+  { id: 'muehle',      name: 'Mühle',          beschreibung: 'Brettspiel zu zweit', kategorie: 'spiel',  icon: 'muehle',      farbe: '#b9773c', modi: ['zuzweit', 'solo'], bereit: false },
+  { id: 'schach',      name: 'Schach',         beschreibung: 'Der Klassiker',       kategorie: 'spiel',  icon: 'schach',      farbe: '#5b6577', modi: ['zuzweit', 'solo'], bereit: false },
+  { id: 'minensucher', name: 'Minensucher',    beschreibung: 'Finde alle Minen',    kategorie: 'spiel',  icon: 'minensucher', farbe: '#7a5bc4', modi: ['solo'],            bereit: false },
+  { id: 'blockfall',   name: 'Blockfall',      beschreibung: 'Steine stapeln',      kategorie: 'spiel',  icon: 'blockfall',   farbe: '#e0662f', modi: ['solo'],            bereit: false },
+  { id: 'ausbrecher',  name: 'Ausbrecher',     beschreibung: 'Ball und Balken',     kategorie: 'spiel',  icon: 'ausbrecher',  farbe: '#2f8fd8', modi: ['solo'],            bereit: false },
+  { id: 'darts',       name: 'Darts',          beschreibung: 'Triff die Mitte',     kategorie: 'spiel',  icon: 'darts',       farbe: '#d6455d', modi: ['solo', 'zuzweit'], bereit: false },
+
+  // ---- Lernen ----
+  { id: 'mathe',          name: 'Mathe',          beschreibung: 'Rechnen üben',      kategorie: 'lernen', icon: 'mathe',   farbe: '#1f9e9a', modi: ['solo'], bereit: false },
+  { id: 'deutsch',        name: 'Deutsch',        beschreibung: 'Lesen & Schreiben', kategorie: 'lernen', icon: 'deutsch', farbe: '#c9a227', modi: ['solo'], bereit: false },
+  { id: 'englisch',       name: 'Englisch',       beschreibung: 'Wörter lernen',     kategorie: 'lernen', icon: 'sprache', kuerzel: 'EN', farbe: '#3d6fd1', modi: ['solo'], bereit: false },
+  { id: 'niederlaendisch', name: 'Niederländisch', beschreibung: 'Wörter lernen',    kategorie: 'lernen', icon: 'sprache', kuerzel: 'NL', farbe: '#e07b28', modi: ['solo'], bereit: false },
+  { id: 'spanisch',       name: 'Spanisch',       beschreibung: 'Wörter lernen',     kategorie: 'lernen', icon: 'sprache', kuerzel: 'ES', farbe: '#c93f3f', modi: ['solo'], bereit: false },
+];
+
+export const KATEGORIEN = [
+  { id: 'spiel',  titel: 'Spiele' },
+  { id: 'lernen', titel: 'Lernen' },
+];

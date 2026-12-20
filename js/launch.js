@@ -1,0 +1,37 @@
+// ============================================================
+//  START-PARAMETER (gemeinsame Schnittstelle Mantel <-> Modul)
+//
+//  Der Mantel startet ein Modul so:
+//    modules/<id>/index.html?game=<id>&mode=solo&difficulty=1&lang=de
+//
+//  game        Spiel-ID (wie in modules.js)
+//  mode        'solo' | 'zuzweit' (später evtl. 'netzwerk')
+//  difficulty  1 (leicht) bis 5 (schwer) – bei Lernmodulen = Klassenstufe
+//  lang        Sprache der Oberfläche, z. B. 'de'
+// ============================================================
+
+export const STANDARD = { mode: 'solo', difficulty: 1, lang: 'de' };
+
+/** Baut den Link, mit dem der Mantel ein Modul startet. */
+export function startLink(modul, params = {}) {
+  const p = { ...STANDARD, mode: modul.modi?.[0] ?? STANDARD.mode, ...params };
+  const q = new URLSearchParams({ game: modul.id, mode: p.mode, difficulty: String(p.difficulty), lang: p.lang });
+  return `modules/${modul.id}/index.html?${q}`;
+}
+
+/** Im Modul aufrufen: liest die Start-Parameter aus der Adresse. */
+export function leseStartParameter() {
+  const q = new URLSearchParams(location.search);
+  const diff = parseInt(q.get('difficulty'), 10);
+  return {
+    game: q.get('game') ?? '',
+    mode: q.get('mode') ?? STANDARD.mode,
+    difficulty: Number.isFinite(diff) ? Math.min(5, Math.max(1, diff)) : STANDARD.difficulty,
+    lang: q.get('lang') ?? STANDARD.lang,
+  };
+}
+
+/** Im Modul aufrufen: zurück zur Startseite. */
+export function zurueckZumMantel() {
+  location.href = '../../index.html';
+}
