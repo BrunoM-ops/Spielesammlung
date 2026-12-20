@@ -14,6 +14,7 @@ import { leseStartParameter, zurueckZumMantel } from '../../js/launch.js';
 import { ladeSpielstand, speichereSpielstand } from '../../js/storage.js';
 import { erstelleSteuerung } from '../../js/input.js';
 import { profil } from '../../js/profile.js';
+import { richteVollbildEin } from '../../js/vollbild.js';
 import { T, ladeLevel, feld, istFest, zeichneKacheln, zeichneHintergrund, zeichneDeko, zeichneZiel, zeichneHecke } from './welt.js';
 import { neuerHeld, bewegeHeld, angreifen, schwertBereich, zeichneHeld, zeichneJunge, zeichnePfeil, HELD_TIPPS, STUFEN } from './held.js';
 import { GEGNER, BOSS_INFO, neuerBoss, bewegeBoss, bossOben, bossGetroffen, zeichneBoss, zeichneGeschoss, zeichneVorschau, stern } from './gegner.js';
@@ -973,6 +974,7 @@ function schleife(jetzt) {
   requestAnimationFrame(schleife);
 }
 
+richteVollbildEin(document.getElementById('vollbild'));
 zeigeTitel();
 requestAnimationFrame(schleife);
 

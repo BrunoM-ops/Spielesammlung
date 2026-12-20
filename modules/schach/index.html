@@ -29,6 +29,10 @@
         <button type="button" data-optik="holz">Holz</button>
         <button type="button" data-optik="dos">DOS</button>
       </nav>
+      <button type="button" class="knopf vollbild" id="vollbild" title="Vollbild" aria-pressed="false">
+        <svg class="an" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 V4 h5 M15 4 h5 v5 M20 15 v5 h-5 M9 20 H4 v-5"/></svg>
+        <svg class="aus" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 v5 H4 M20 9 h-5 V4 M15 20 v-5 h5 M4 15 h5 v5"/></svg>
+      </button>
     </div>
   </header>
 
@@ -46,6 +50,23 @@
     </div>
     <section class="seite" id="seite-unten"></section>
   </main>
+
+  <footer class="nachspiel" id="nachspiel" hidden>
+    <div class="np-steuer">
+      <button type="button" class="knopf" data-np="anfang" title="Zum Anfang"><svg viewBox="0 0 24 24"><path d="M6 5 v14 M18 5 l-9 7 l9 7 z"/></svg></button>
+      <button type="button" class="knopf" data-np="zurueck" title="Ein Zug zurück"><svg viewBox="0 0 24 24"><path d="M15 5 l-7 7 l7 7"/></svg></button>
+      <button type="button" class="knopf haupt" data-np="play" id="np-play" title="Abspielen"></button>
+      <button type="button" class="knopf" data-np="vor" title="Ein Zug vor"><svg viewBox="0 0 24 24"><path d="M9 5 l7 7 l-7 7"/></svg></button>
+      <button type="button" class="knopf" data-np="ende" title="Zum Ende"><svg viewBox="0 0 24 24"><path d="M18 5 v14 M6 5 l9 7 l-9 7 z"/></svg></button>
+      <span class="np-zaehler" id="np-zaehler"></span>
+    </div>
+    <div class="np-zuege" id="np-zuege"></div>
+    <div class="np-aktionen">
+      <button type="button" class="knopf" data-np="analyse" id="np-analyse"></button>
+      <button type="button" class="knopf" data-np="code" title="Partie-Code (PGN) teilen">📤 <span>Code</span></button>
+      <button type="button" class="knopf" data-np="schliessen" title="Nachspielen beenden">✕ <span>Fertig</span></button>
+    </div>
+  </footer>
 
   <div class="ebene" id="ebene" hidden></div>
 
