@@ -20,6 +20,11 @@ const ICONS = {
     <circle cx="24" cy="12" r="5"/>
     <path d="M19 19 h10 l-2 3 c0 6 2 11 5 15 h-16 c3 -4 5 -9 5 -15 z"/>
     <path d="M13 41 h22"/>`,
+  mensch: `
+    <circle cx="24" cy="24" r="17"/>
+    <circle cx="13" cy="13" r="3.4" fill="currentColor"/><circle cx="35" cy="35" r="3.4" fill="currentColor"/>
+    <circle cx="24" cy="17" r="4.5" fill="currentColor" stroke="none"/>
+    <path d="M17.5 33 c1.5 -6 4 -9 6.5 -11 c2.5 2 5 5 6.5 11 z" fill="currentColor" stroke="none"/>`,
   minensucher: `
     <circle cx="24" cy="25" r="9" fill="currentColor"/>
     <path d="M24 10 v5 M24 35 v5 M9 25 h5 M34 25 h5 M13.5 14.5 l3.5 3.5 M31 32 l3.5 3.5 M13.5 35.5 l3.5 -3.5 M31 18 l3.5 -3.5"/>
