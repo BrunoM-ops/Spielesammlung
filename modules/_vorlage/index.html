@@ -14,22 +14,26 @@
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f4efe6;
            font-family: ui-rounded, system-ui, sans-serif; color: #2b2a33; touch-action: manipulation; }
     .karte { background: #fff; padding: 24px 32px; border-radius: 22px; box-shadow: 0 4px 14px rgba(0,0,0,.08); }
+    .haus { position: fixed; top: 12px; left: 12px; width: 48px; height: 48px; padding: 0; display: grid; place-items: center; }
+    .haus svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
     button { font: inherit; font-weight: 800; padding: 12px 20px; border: 0; border-radius: 12px; background: #e9e3d8; margin-right: 8px; }
   </style>
 </head>
 <body>
+  <!-- Haus-Knopf: immer sichtbar, zurück zur Spielesammlung -->
+  <button type="button" class="haus" id="haus"></button>
   <div class="karte">
     <h1>Modul-Vorlage</h1>
     <p id="parameter"></p>
     <p>Punkte: <b id="punkte">0</b> · Sterne: <b id="sterne">0</b></p>
     <button id="plus">+10 Punkte</button>
     <button id="ende">Fertig &amp; speichern</button>
-    <button id="zurueck">Zurück</button>
   </div>
 
   <script type="module">
-    import { leseStartParameter, zurueckZumMantel } from '../../js/launch.js';
-    import { ladeSpielstand, neuerHighscore, sterneDazu } from '../../js/storage.js';
+    import { leseStartParameter } from '../../js/launch.js';
+    import { ladeSpielstand, neuerHighscore, sterneDazu, ladeZwischenstand, speichereZwischenstand, loescheZwischenstand } from '../../js/storage.js';
+    import { richteHausknopfEin } from '../../js/hausknopf.js';
     import { erstelleSteuerung } from '../../js/input.js';
 
     // 1. Start-Parameter lesen (Spiel-ID, Modus, Schwierigkeit, Sprache)
@@ -38,23 +42,29 @@
     document.getElementById('parameter').textContent =
       `Modus: ${start.mode} · Schwierigkeit: ${start.difficulty} · Sprache: ${start.lang}`;
 
-    // 2. Spielstand laden
-    let punkte = 0;
+    // 2. Spielstand laden – und eine offene Partie fortsetzen
+    let punkte = ladeZwischenstand(gameId)?.daten.punkte ?? 0;
+    document.getElementById('punkte').textContent = punkte;
     document.getElementById('sterne').textContent = ladeSpielstand(gameId).sterne;
 
-    // 3. Gemeinsame Steuerung: "ok" = Punkte, "zurueck" = zur Startseite
+    // 3. Haus-Knopf: merkt die laufende Partie und geht zur Spielesammlung
+    const zurSammlung = richteHausknopfEin(document.getElementById('haus'), {
+      speichern: () => speichereZwischenstand(gameId, { punkte }, start.player),
+    });
+
+    // 4. Gemeinsame Steuerung: "ok" = Punkte, "zurueck" = zur Startseite
     const steuerung = erstelleSteuerung();
     const plus = () => { punkte += 10; document.getElementById('punkte').textContent = punkte; };
     steuerung.bei('ok', plus);
-    steuerung.bei('zurueck', zurueckZumMantel);
+    steuerung.bei('zurueck', zurSammlung);
 
     document.getElementById('plus').addEventListener('click', plus);
-    document.getElementById('zurueck').addEventListener('click', zurueckZumMantel);
 
-    // 4. Ergebnis speichern
+    // 5. Ergebnis speichern (Partie ist fertig: Zwischenstand löschen)
     document.getElementById('ende').addEventListener('click', () => {
       neuerHighscore(gameId, { punkte, modus: start.mode, schwierigkeit: start.difficulty });
       document.getElementById('sterne').textContent = sterneDazu(gameId, 1);
+      loescheZwischenstand(gameId);
     });
   </script>
 </body>

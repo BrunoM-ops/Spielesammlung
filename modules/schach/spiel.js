@@ -9,12 +9,14 @@
 //     fortschritt.spieler[<id>]    { siege, niederlagen, remis, sterne, besteStufe } pro Profil
 //     fortschritt.einstellungen    zuletzt gewählte Einstellungen
 //     fortschritt.partien          die letzten 20 Partien als PGN (zum Nachspielen)
+//   Zwischenstand: spielesammlung.v1._laufend.schach (laufende Partie, siehe storage.js)
 //
 //  Regeln: chess.js (BSD-Lizenz)   Computer: js-chess-engine (MIT-Lizenz)
 // ============================================================
 
-import { leseStartParameter, zurueckZumMantel } from '../../js/launch.js';
-import { ladeSpielstand, speichereSpielstand } from '../../js/storage.js';
+import { leseStartParameter } from '../../js/launch.js';
+import { ladeSpielstand, speichereSpielstand, ladeZwischenstand, speichereZwischenstand, loescheZwischenstand, wannGespeichert } from '../../js/storage.js';
+import { richteHausknopfEin } from '../../js/hausknopf.js';
 import { erstelleSteuerung } from '../../js/input.js';
 import { alleProfile, profil, GAST } from '../../js/profile.js';
 import { Chess } from './vendor/chess.js';
@@ -329,6 +331,7 @@ function ziehe(eingabe) {
   else spiele('ziehen', optik);
   if (spiel.inCheck() && !spiel.isCheckmate()) setTimeout(() => spiele('schach', optik), 150);
   zeichne();
+  merkeZwischenstand();
   if (istVorbei()) setTimeout(spielEnde, 900);
   else if (istComputer(spiel.turn())) computerZieht();
 }
@@ -377,6 +380,7 @@ function zuruecknehmen() {
   auswahl = null;
   tipp = null;
   zeichne();
+  merkeZwischenstand();
 }
 
 async function holeTipp() {
@@ -414,7 +418,66 @@ function neuesSpiel(farbeA) {
   laeuft = true;
   schliesseEbene();
   zeichne();
+  merkeZwischenstand();
   if (istComputer(spiel.turn())) computerZieht();
+}
+
+// ---------- Zwischenstand: laufende Partie merken und fortsetzen ----------
+function merkeZwischenstand() {
+  if (!laeuft) return;
+  const echt = nachspiel ? echtesSpiel.spiel : spiel;   // beim Nachspielen das echte Spiel merken
+  if (aufgegeben || echt.isGameOver()) { loescheZwischenstand(GAME_ID); return; }
+  const kurz = (p) => ({ id: p.id, name: p.name, symbol: p.symbol, farbe: p.farbe, computer: !!p.computer, elo: p.elo });
+  speichereZwischenstand(GAME_ID, {
+    zuege: echt.history(), rueckgaben, tipps,
+    spieler: { w: kurz(spieler.w), b: kurz(spieler.b) },
+    computerFarbe, gegner: einst.gegner, stufe: einst.stufe,
+  }, spielerA.id);
+}
+
+function setzeFort(z) {
+  const d = z.daten;
+  const neu = new Chess();
+  try { for (const san of d.zuege) neu.move(san); } catch { loescheZwischenstand(GAME_ID); zeigeEinstellungen(); return; }
+  einst.gegner = d.gegner;
+  einst.stufe = d.stufe;
+  const wer = (p) => (p.computer ? computerProfil() : (alleProfile().find((x) => x.id === p.id) ?? { ...GAST, ...p }));
+  spieler = { w: wer(d.spieler.w), b: wer(d.spieler.b) };
+  computerFarbe = d.computerFarbe;
+  spiel = neu;
+  const verlauf = spiel.history({ verbose: true });
+  letzterZug = verlauf[verlauf.length - 1] ?? null;
+  zugMarke++;
+  vergiss();
+  auswahl = null;
+  tipp = null;
+  rueckgaben = d.rueckgaben ?? 0;
+  tipps = d.tipps ?? 0;
+  aufgegeben = null;
+  denkt = false;
+  tippSucht = false;
+  laeuft = true;
+  schliesseEbene();
+  zeichne();
+  if (istComputer(spiel.turn())) computerZieht();
+}
+
+function zeigeWeiterFrage(z) {
+  zeigeEbene(() => {
+    const p = z.daten.spieler;
+    const name = (q) => (q.computer ? `${q.name} (Computer)` : q.name);
+    const zuege = Math.ceil(z.daten.zuege.length / 2);
+    $('ebene').innerHTML = `
+      <div class="karte weiter-frage">
+        <h1>Weiterspielen?</h1>
+        <p class="gegen">${avatar(p.w)} ${html(name(p.w))} <span class="leise">gegen</span> ${avatar(p.b)} ${html(name(p.b))}</p>
+        <p class="klein-text">${zuege ? `Zug ${zuege} · ` : ''}gemerkt ${wannGespeichert(z.gespeichert)}</p>
+        <div class="reihe unten">
+          <button type="button" class="knopf gross leise" data-aktion="verwerfen">Neues Spiel</button>
+          <button type="button" class="knopf gross haupt" data-aktion="fortsetzen" data-start>▶ Weiterspielen</button>
+        </div>
+      </div>`;
+  });  $('ebene').querySelector('[data-start]')?.focus({ preventScroll: true });
 }
 
 function ergebnis() {
@@ -453,6 +516,7 @@ function spielEnde() {
   const kurz = (p) => ({ name: p.name, symbol: p.symbol, farbe: p.farbe, computer: !!p.computer, elo: p.elo });
   stand.fortschritt.partien = [{ pgn, datum: new Date().toISOString().slice(0, 10), weiss: kurz(spieler.w), schwarz: kurz(spieler.b), ergebnis: ergebnisKuerzel(sieger), gedreht: computerFarbe === 'w' }, ...(stand.fortschritt.partien ?? [])].slice(0, 20);
   speichereSpielstand(GAME_ID, stand);
+  loescheZwischenstand(GAME_ID);
   if (!sieger) spiele('remis', optik);
   else if (istComputer(sieger)) spiele('niederlage', optik);
   else spiele('sieg', optik);
@@ -908,7 +972,11 @@ $('ebene').addEventListener('click', (e) => {
   else if (b.dataset.aktion === 'elo') zeigeElo();
   else if (b.dataset.aktion === 'ansehen') starteNachspiel(stand.fortschritt.partien?.[0], { analysieren: true });
   else if (b.dataset.aktion === 'partien') zeigePartien();
-  else if (b.dataset.aktion === 'mantel') zurueckZumMantel();
+  else if (b.dataset.aktion === 'mantel') zurSammlung();
+  else if (b.dataset.aktion === 'fortsetzen') {
+    const z = ladeZwischenstand(GAME_ID);
+    if (z) setzeFort(z); else zeigeEinstellungen();
+  } else if (b.dataset.aktion === 'verwerfen') { loescheZwischenstand(GAME_ID); zeigeEinstellungen(); }
   else if (b.dataset.aktion === 'aufgeben') {
     // Wer gibt auf? Gegen den Computer der Mensch, zu zweit wer gerade dran ist.
     aufgegeben = computerFarbe ? gegner(computerFarbe) : spiel.turn();
@@ -1003,7 +1071,9 @@ steuerung.bei('zurueck', () => {
 });
 
 // ---------- Los ----------
+const zurSammlung = richteHausknopfEin($('haus'), { speichern: merkeZwischenstand });
 richteVollbildEin($('vollbild'));
 klangAn(einst.klang);
 setzeOptik(optik);
-zeigeEinstellungen();
+const offen = ladeZwischenstand(GAME_ID);
+if (offen) zeigeWeiterFrage(offen); else zeigeEinstellungen();

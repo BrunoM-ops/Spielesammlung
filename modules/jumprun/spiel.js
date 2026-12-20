@@ -8,10 +8,12 @@
 //    fortschritt.spieler[<id>]      { freigeschaltet, level: { <nr>: { geschafft, bestPunkte,
 //                                     alleMuenzen, ohneTreffer, sterne } }, gesehen: [...] }
 //    fortschritt.einstellungen      { musik, toene }
+//  Zwischenstand: spielesammlung.v1._laufend.jumprun (laufendes Level, siehe storage.js)
 // ============================================================
 
-import { leseStartParameter, zurueckZumMantel } from '../../js/launch.js';
-import { ladeSpielstand, speichereSpielstand } from '../../js/storage.js';
+import { leseStartParameter } from '../../js/launch.js';
+import { ladeSpielstand, speichereSpielstand, ladeZwischenstand, speichereZwischenstand, loescheZwischenstand, wannGespeichert } from '../../js/storage.js';
+import { richteHausknopfEin } from '../../js/hausknopf.js';
 import { erstelleSteuerung } from '../../js/input.js';
 import { profil } from '../../js/profile.js';
 import { richteVollbildEin } from '../../js/vollbild.js';
@@ -128,11 +130,12 @@ document.getElementById('pause-knopf').addEventListener('click', () => { if (mod
 //  LEVEL STARTEN
 // ============================================================
 
-function starteLevel(nr, stufe = 0, neuerVersuch = false) {
+function starteLevel(nr, stufe = 0, neuerVersuch = false, zwischen = null) {
   const eintrag = LEVELS[nr - 1];
   if (!eintrag?.def) return zeigeLevelwahl();
+  if (!zwischen) loescheZwischenstand(GAME_ID);   // neu begonnen: alter Zwischenstand gilt nicht mehr
   levelNr = nr;
-  versuch = neuerVersuch ? versuch + 1 : 1;
+  versuch = zwischen ? zwischen.versuch ?? 1 : neuerVersuch ? versuch + 1 : 1;
   const welt = ladeLevel(eintrag.def);
   spiel.welt = welt;
   spiel.held = neuerHeld(welt.start, stufe);
@@ -147,23 +150,54 @@ function starteLevel(nr, stufe = 0, neuerVersuch = false) {
   boss = welt.boss ? neuerBoss(welt.boss) : null;
   punkte = 0; muenzen = 0; levelZeit = 0; getroffen = false;
   arenaAktiv = false; bossWeg = false; zielUhr = 0;
+  if (zwischen) setzeFort(zwischen);
   kam.x = 0;
   kameraFolgen(1);
   hudAktualisieren(true);
   document.getElementById('hud').hidden = false;
   document.getElementById('touch').hidden = !istTouch;
-  touch.symbol(stufe);
+  touch.symbol(spiel.held.stufe);
 
   modus = 'start';
   zeigeEbene(`
     <div class="karte" style="width:min(460px,100%)">
       <p style="margin:0;font-weight:900;opacity:.6">${eintrag.welt} · Level ${nr} von 12</p>
       <h1>${eintrag.name}</h1>
-      ${versuch > 1 ? `<p><b>Versuch ${versuch}</b> – du schaffst das!</p>` : '<p>Sammle alle Münzen für die goldene Münzkrone.</p>'}
+      ${zwischen ? '<p><b>Weiter geht’s</b> – genau da, wo du aufgehört hast.</p>'
+        : versuch > 1 ? `<p><b>Versuch ${versuch}</b> – du schaffst das!</p>` : '<p>Sammle alle Münzen für die goldene Münzkrone.</p>'}
       <div class="reihe"><button class="gross haupt" data-aktion="los" data-standard>Los!</button></div>
     </div>`, true);
   clearTimeout(starteLevel.uhr);
-  starteLevel.uhr = setTimeout(() => { if (modus === 'start') losGehts(); }, versuch > 1 ? 1100 : 2600);
+  starteLevel.uhr = setTimeout(() => { if (modus === 'start') losGehts(); }, versuch > 1 || zwischen ? 1600 : 2600);
+}
+
+// ---------- Zwischenstand: laufendes Level merken und fortsetzen ----------
+// Gemerkt wird alles, was sich im Level verändert: Held, Gegner, Münzen,
+// geöffnete Kisten, Punkte und der Endgegner.
+function merkeZwischenstand() {
+  if (!spiel.welt || !['spiel', 'pause', 'start', 'info'].includes(modus) || spiel.held.tot) return;
+  const w = spiel.welt;
+  speichereZwischenstand(GAME_ID, {
+    levelNr, versuch, punkte, muenzen, levelZeit, getroffen, arenaAktiv, bossWeg,
+    held: spiel.held, gegner, gegenstaende, boss,
+    karte: w.karte.map((z) => z.join('')),
+    muenzenWeg: w.muenzen.map((m) => m.weg),
+    kisten: [...w.kisten],
+  }, spieler.id);
+}
+
+function setzeFort(d) {
+  const w = spiel.welt;
+  w.karte = d.karte.map((z) => z.split(''));
+  d.muenzenWeg.forEach((weg, i) => { if (w.muenzen[i]) w.muenzen[i].weg = weg; });
+  w.kisten = new Map(d.kisten);
+  Object.assign(spiel.held, d.held, { sprungPuffer: 0, schild: null });
+  gegner = d.gegner;
+  gegenstaende = d.gegenstaende;
+  boss = d.boss;
+  ({ punkte, muenzen, levelZeit, getroffen, arenaAktiv, bossWeg } = d);
+  // Beim Verlassen lief gerade die Endgegner-Ansage: beim Betreten der Arena neu starten
+  if (boss && arenaAktiv && boss.zustand === 'schlaeft') arenaAktiv = false;
 }
 
 function losGehts() {
@@ -711,12 +745,15 @@ ebene.addEventListener('click', (e) => {
   const a = knopf.dataset.aktion;
   const nr = Number(knopf.dataset.level);
   if (a === 'los') losGehts();
-  else if (a === 'weiterspielen') starteLevel(Math.min(mein.freigeschaltet, LEVELS.filter((l) => l.def).length));
+  else if (a === 'fortsetzen') {
+    const z = ladeZwischenstand(GAME_ID);
+    if (z?.player === spieler.id) starteLevel(z.daten.levelNr, z.daten.held.stufe, false, z.daten);
+  } else if (a === 'weiterspielen') starteLevel(Math.min(mein.freigeschaltet, LEVELS.filter((l) => l.def).length));
   else if (a === 'levelwahl') zeigeLevelwahl();
   else if (a === 'level') starteLevel(nr);
   else if (a === 'titel') zeigeTitel();
   else if (a === 'hilfe') zeigeHilfe(knopf.dataset.zurueck);
-  else if (a === 'mantel') { klang.vergissMusik(); zurueckZumMantel(); }
+  else if (a === 'mantel') zurSammlung();
   else if (a === 'weiter') weiter();
   else if (a === 'neu') { versteckeEbene(); starteLevel(levelNr, 0); }
   else if (a === 'info-zu') schliesseInfo();
@@ -741,6 +778,8 @@ function zeigeTitel() {
   document.getElementById('touch').hidden = true;
   klang.vergissMusik();
   const weiterNr = Math.min(mein.freigeschaltet, LEVELS.filter((l) => l.def).length);
+  const offen = ladeZwischenstand(GAME_ID);
+  const fortsetzen = offen?.player === spieler.id && LEVELS[offen.daten.levelNr - 1]?.def ? offen : null;
   zeigeEbene(`
     <div class="karte">
       <h1>${HELD_NAME} und der<br>geklaute Riesenkürbis</h1>
@@ -753,7 +792,9 @@ function zeigeTitel() {
       </div>
       <p class="hinweis-quer">Tipp: Das iPad quer halten.</p>
       <div class="reihe">
-        <button class="gross haupt" data-aktion="weiterspielen" data-standard>${mein.level[1]?.geschafft ? `Weiter: Level ${weiterNr}` : 'Spielen'}</button>
+        ${fortsetzen ? `<button class="gross haupt" data-aktion="fortsetzen" data-standard>▶ Weiterspielen: Level ${fortsetzen.daten.levelNr}
+          <small class="unterzeile">gemerkt ${wannGespeichert(fortsetzen.gespeichert)}</small></button>` : ''}
+        <button class="gross${fortsetzen ? '' : ' haupt'}" data-aktion="weiterspielen" ${fortsetzen ? '' : 'data-standard'}>${fortsetzen ? (mein.level[1]?.geschafft ? `Level ${weiterNr} neu` : 'Neu anfangen') : mein.level[1]?.geschafft ? `Weiter: Level ${weiterNr}` : 'Spielen'}</button>
         <button class="gross" data-aktion="levelwahl">Level wählen</button>
         <button class="gross" data-aktion="hilfe" data-zurueck="titel">Steuerung</button>
       </div>
@@ -800,6 +841,7 @@ function zeigeHilfe(zurueck = 'titel') {
 function zeigePause() {
   if (modus !== 'spiel') return;
   modus = 'pause';
+  merkeZwischenstand();
   klang.stoppeMusik();
   touch.alleLos();
   const schalter = (a, text) => `<div class="schalter">${text}<button data-aktion="${a}" aria-pressed="${einst[a]}">${einst[a] ? 'An' : 'Aus'}</button></div>`;
@@ -923,6 +965,7 @@ function zeigeErgebnis() {
   stand.highscores.sort((a, b) => b.punkte - a.punkte);
   stand.highscores = stand.highscores.slice(0, 10);
   speichern();
+  loescheZwischenstand(GAME_ID);
 
   const naechstes = LEVELS[levelNr];
   zeigeEbene(`
@@ -974,6 +1017,10 @@ function schleife(jetzt) {
   requestAnimationFrame(schleife);
 }
 
+const zurSammlung = richteHausknopfEin(document.getElementById('haus'), {
+  speichern: merkeZwischenstand,
+  vorVerlassen: () => klang.vergissMusik(),
+});
 richteVollbildEin(document.getElementById('vollbild'));
 zeigeTitel();
 requestAnimationFrame(schleife);

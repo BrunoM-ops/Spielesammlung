@@ -65,6 +65,7 @@ button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
 .knopf svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .knopf:active { transform: translate(2px, 2px); box-shadow: none; }
 .knopf:disabled { opacity: .35; cursor: default; }
+.knopf.haus { padding: 0 11px; position: relative; z-index: 20; } /* immer sichtbar, auch über den Bildschirmen */
 #hilfe-knopf[aria-pressed="false"] { opacity: .55; }
 .sterne { font-size: 22px; color: #ffb400; letter-spacing: 1px; text-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
 .sterne .leer, .gewonnen-sterne .leer { color: rgba(0, 0, 0, .18); text-shadow: none; }
@@ -250,6 +251,10 @@ button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
 .knopf.gross { min-height: 56px; padding: 0 22px; font-size: 18px; }
 .knopf.haupt { background: var(--akzent); color: #fff; }
 .klein-text { font-size: 14px; color: var(--leise); }
+.weiter-frage { text-align: center; }
+.weiter-frage .gegen { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; font-size: 20px; font-weight: 800; }
+.weiter-frage .gegen .leise { color: var(--leise); font-weight: 600; }
+.weiter-frage .reihe { justify-content: center; }
 .tabelle { width: 100%; border-collapse: collapse; font-size: 15px; }
 .tabelle th { font-size: 12px; color: var(--leise); text-align: center; }
 .tabelle td { padding: 4px; text-align: center; font-weight: 700; }
