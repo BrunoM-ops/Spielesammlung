@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v7';
+const VERSION = 'v8';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -45,6 +45,12 @@ const DATEIEN = [
   'modules/schach/klang.js',
   'modules/schach/vendor/chess.js',
   'modules/schach/vendor/ki-worker.js',
+  'modules/mensch/index.html',
+  'modules/mensch/mensch.css',
+  'modules/mensch/spiel.js',
+  'modules/mensch/regeln.js',
+  'modules/mensch/optiken.js',
+  'modules/mensch/klang.js',
   'modules/jumprun/index.html',
   'modules/jumprun/jumprun.css',
   'modules/jumprun/spiel.js',

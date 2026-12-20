@@ -11,5 +11,5 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 ## Funktion
 
 - [x] Haus-Knopf ⌂ in jedem Spiel oben links: immer sichtbar, führt zur Spielesammlung.
-- [x] Laufende Partie wird beim Verlassen gemerkt, beim nächsten Öffnen kommt „Weiterspielen?“ (Mühle, Schach, Jump & Run).
+- [x] Laufende Partie wird beim Verlassen gemerkt, beim nächsten Öffnen kommt „Weiterspielen?“ (Mühle, Schach, Jump & Run; Mensch ärgere dich nicht hatte das schon).
 - [ ] Idee: In der Spielesammlung bei Spielen mit offener Partie ein kleines ▶-Zeichen auf der Kachel zeigen.
