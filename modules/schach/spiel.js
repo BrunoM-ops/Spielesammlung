@@ -8,6 +8,7 @@
 //     sterne                       alle gesammelten Sterne
 //     fortschritt.spieler[<id>]    { siege, niederlagen, remis, sterne, besteStufe } pro Profil
 //     fortschritt.einstellungen    zuletzt gewählte Einstellungen
+//     fortschritt.partien          die letzten 20 Partien als PGN (zum Nachspielen)
 //
 //  Regeln: chess.js (BSD-Lizenz)   Computer: js-chess-engine (MIT-Lizenz)
 // ============================================================
@@ -20,6 +21,8 @@ import { Chess } from './vendor/chess.js';
 import { OPTIKEN, optikFuerAnsicht, feldXY, figurSvg, ALLE_FELDER, FELD, FIGUR_NAMEN, FIGUR_WERT } from './optiken.js';
 import { STUFEN, stufeAusSchwierigkeit, computerZug, tippZug, vergiss } from './ki.js';
 import { spiele, klangAn } from './klang.js';
+import { erstellePgn, ladePgn, ergebnisKuerzel, analysiere, deutsch, ARTEN } from './partie.js';
+import { richteVollbildEin } from '../../js/vollbild.js';
 
 const start = leseStartParameter();
 const GAME_ID = 'schach';
@@ -74,13 +77,16 @@ let tippSucht = false;
 let aufgegeben = null;      // Farbe, die aufgegeben hat
 let zugMarke = 0;           // macht laufende Computer-Züge ungültig
 let gezeichnetesBrett = '';
+let nachspiel = null;       // Nachspiel-Modus: { zuege, index, analyse, … }
+let echtesSpiel = null;     // laufendes Spiel, solange nachgespielt wird
 
 const istComputer = (f) => f === computerFarbe;
 const istVorbei = () => !!aufgegeben || spiel.isGameOver();
-const anDerReihe = () => laeuft && !istVorbei() && !denkt && !istComputer(spiel.turn());
+const anDerReihe = () => !nachspiel && laeuft && !istVorbei() && !denkt && !istComputer(spiel.turn());
 const name = (f) => (spieler[f].computer ? `${spieler[f].name} (Computer)` : spieler[f].name);
 
 function gedreht() {
+  if (nachspiel) return nachspiel.gedreht;
   if (computerFarbe) return computerFarbe === 'w';
   return einst.drehen && laeuft && spiel.turn() === 'b';
 }
@@ -91,7 +97,7 @@ function gedreht() {
 
 function setzeOptik(neu) {
   optik = neu;
-  document.body.className = `optik-${optik}`;
+  document.body.className = `optik-${optik}${nachspiel ? ' nachspiel-modus' : ''}`;
   document.querySelectorAll('[data-optik]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.optik === optik)));
   gezeichnetesBrett = '';
   zeichne();
@@ -174,8 +180,10 @@ function zeichne() {
       kl.push('gleitet');
       stil = ` style="--dx:${ax - x};--dy:${ay - y}"`;
     }
-    const warn = warnungen.has(feld)
-      ? '<g class="warn-zeichen" transform="translate(92 18)"><circle r="17"/><text y="9" text-anchor="middle">!</text></g>' : '';
+    const bewertung = nachspiel && letzterZug && feld === letzterZug.to ? nachspiel.analyse?.zuege[nachspiel.index - 1] : null;
+    const abzeichen = bewertung ? `<g transform="translate(90 20)"><g class="abzeichen art-${bewertung.art}"><circle r="20"/><text y="8" text-anchor="middle">${ARTEN[bewertung.art].zeichen}</text></g></g>` : '';
+    const warn = abzeichen || warnungen.has(feld)
+      ? abzeichen || '<g class="warn-zeichen" transform="translate(92 18)"><circle r="17"/><text y="9" text-anchor="middle">!</text></g>' : '';
     return `<g class="${kl.join(' ')}" data-feld="${feld}" transform="translate(${x} ${y})"${stil}>
       <rect class="markierung" width="${FELD}" height="${FELD}"/>
       <circle class="ziel-ring" cx="55" cy="55" r="47"/>
@@ -230,10 +238,10 @@ function zeichneSeiten(dreh) {
   const material = (f) => geschlagen(gegner(f)).reduce((s, t) => s + FIGUR_WERT[t], 0);
   const farbeOben = dreh ? 'w' : 'b';
   for (const [id, f] of [['seite-oben', farbeOben], ['seite-unten', gegner(farbeOben)]]) {
-    const p = spieler[f];
+    const p = nachspiel ? nachspiel.spieler[f] : spieler[f];
     const beute = geschlagen(gegner(f));
     const vorsprung = material(f) - material(gegner(f));
-    const dran = laeuft && !istVorbei() && spiel.turn() === f;
+    const dran = !nachspiel && laeuft && !istVorbei() && spiel.turn() === f;
     $(id).className = `seite${dran ? ' dran' : ''}`;
     $(id).innerHTML = `
       <span class="avatar" style="--farbe:${html(p.farbe)}">${html(p.symbol)}</span>
@@ -253,7 +261,8 @@ function dosText(t) {
 function zeichneStatus() {
   const f = spiel.turn();
   let text;
-  if (!laeuft) text = 'Schach';
+  if (nachspiel) text = nachspielText();
+  else if (!laeuft) text = 'Schach';
   else if (istVorbei()) text = 'Spiel vorbei';
   else if (denkt) text = `${spieler[f].name} überlegt …`;
   else if (tippSucht) text = 'Ich suche einen guten Zug …';
@@ -266,12 +275,12 @@ function zeichneStatus() {
   $('status').textContent = dosText(text);
 
   const gegenComputer = !!computerFarbe;
-  $('sterne-anzeige').hidden = !gegenComputer || !laeuft;
+  $('sterne-anzeige').hidden = !gegenComputer || !laeuft || !!nachspiel;
   const moeglich = Math.max(1, 3 - rueckgaben - tipps);
   $('sterne-anzeige').innerHTML = '★'.repeat(moeglich) + `<span class="leer">${'★'.repeat(3 - moeglich)}</span>`;
   const menschFarben = computerFarbe ? [gegner(computerFarbe)] : ['w', 'b'];
   const kannZurueck = spiel.history({ verbose: true }).some((z) => menschFarben.includes(z.color));
-  $('zuruecknehmen').disabled = !laeuft || istVorbei() || !kannZurueck;
+  $('zuruecknehmen').disabled = !!nachspiel || !laeuft || istVorbei() || !kannZurueck;
   $('tipp-knopf').disabled = !anDerReihe() || tippSucht;
   $('hilfe-knopf').setAttribute('aria-pressed', String(einst.hilfeZuege));
 }
@@ -317,7 +326,7 @@ function ziehe(eingabe) {
   auswahl = null;
   tipp = null;
   if (zug.captured) spiele('schlagen', optik);
-  else spiele('setzen', optik);
+  else spiele('ziehen', optik);
   if (spiel.inCheck() && !spiel.isCheckmate()) setTimeout(() => spiele('schach', optik), 150);
   zeichne();
   if (istVorbei()) setTimeout(spielEnde, 900);
@@ -440,8 +449,13 @@ function spielEnde() {
       st.besteStufe = Math.max(st.besteStufe ?? 0, einst.stufe);
     }
   }
+  const pgn = erstellePgn(spiel, { weiss: name('w'), schwarz: name('b'), ergebnis: ergebnisKuerzel(sieger) });
+  const kurz = (p) => ({ name: p.name, symbol: p.symbol, farbe: p.farbe, computer: !!p.computer, elo: p.elo });
+  stand.fortschritt.partien = [{ pgn, datum: new Date().toISOString().slice(0, 10), weiss: kurz(spieler.w), schwarz: kurz(spieler.b), ergebnis: ergebnisKuerzel(sieger), gedreht: computerFarbe === 'w' }, ...(stand.fortschritt.partien ?? [])].slice(0, 20);
   speichereSpielstand(GAME_ID, stand);
-  if (sieger && !istComputer(sieger)) spiele('sieg', optik);
+  if (!sieger) spiele('remis', optik);
+  else if (istComputer(sieger)) spiele('niederlage', optik);
+  else spiele('sieg', optik);
   zeichne();
   zeigeEnde(sieger, grund, sterne);
 }
@@ -528,6 +542,7 @@ function zeigeEinstellungen() {
         ${tabelle ? `<h2>Siege &amp; Sterne</h2><table class="tabelle"><tr><th></th><th>Siege</th><th>Niederl.</th><th>Remis</th><th>Sterne</th><th>Bester Sieg</th></tr>${tabelle}</table>` : ''}
         <div class="reihe unten">
           <button type="button" class="knopf gross leise" data-aktion="mantel">Zur Spielesammlung</button>
+          <button type="button" class="knopf gross leise" data-aktion="partien">📜 Partien</button>
           ${imSpiel ? '<button type="button" class="knopf gross leise" data-aktion="aufgeben">🏳️ Aufgeben</button>' : ''}
           ${imSpiel ? '<button type="button" class="knopf gross leise" data-aktion="weiter">Weiterspielen</button>' : ''}
           <button type="button" class="knopf gross haupt" data-aktion="los" data-start>${imSpiel ? 'Neues Spiel' : 'Los geht’s!'}</button>
@@ -584,7 +599,7 @@ function zeigeHaende() {
       </div>`;
     $('ebene').querySelectorAll('[data-hand]').forEach((b) => b.addEventListener('click', () => {
       gewaehlt = Number(b.dataset.hand);
-      spiele('setzen', optik);
+      spiele('ziehen', optik);
       ebeneNeu();
       $('ebene').querySelector('[data-start]')?.focus();
     }));
@@ -626,12 +641,241 @@ function zeigeEnde(sieger, grund, sterne) {
         ${verlorenGegenComputer ? '<p>Beim nächsten Mal klappt’s! Probier doch eine leichtere Stufe.</p>' : ''}
         <div class="reihe unten">
           <button type="button" class="knopf gross leise" data-aktion="menue">Einstellungen</button>
-          <button type="button" class="knopf gross leise" data-aktion="brett">Brett ansehen</button>
+          <button type="button" class="knopf gross leise" data-aktion="ansehen">🔍 Partie ansehen</button>
           <button type="button" class="knopf gross haupt" data-aktion="los" data-start>Nochmal!</button>
         </div>
       </div>`;
   });
 }
+
+// ============================================================
+//  NACHSPIELEN: Partie Zug für Zug ansehen, Analyse, Code teilen
+// ============================================================
+
+let abspielUhr = 0;
+
+/** Öffnet eine gespeicherte oder eingefügte Partie. false = Code unlesbar. */
+function starteNachspiel(eintrag, { analysieren = false } = {}) {
+  if (!eintrag) return false;
+  let daten;
+  try { daten = ladePgn(eintrag.pgn); } catch { return false; }
+  const ersatz = (n, f) => ({ name: n && n !== '?' ? n : (f === 'w' ? 'Weiß' : 'Schwarz'), symbol: f === 'w' ? '⚪' : '⚫', farbe: '#9a94a6' });
+  if (!nachspiel) echtesSpiel = { spiel, letzterZug, tipp, auswahl };
+  stoppeAbspielen();
+  nachspiel = {
+    zuege: daten.zuege, startFen: daten.startFen, index: daten.zuege.length, pgn: eintrag.pgn,
+    spieler: { w: eintrag.weiss ?? ersatz(daten.kopf.White, 'w'), b: eintrag.schwarz ?? ersatz(daten.kopf.Black, 'b') },
+    gedreht: !!eintrag.gedreht, analyse: null, analyseStand: null,
+  };
+  schliesseEbene();
+  document.body.classList.add('nachspiel-modus');
+  $('nachspiel').hidden = false;
+  geheZu(nachspiel.zuege.length);
+  if (analysieren) starteAnalyse();
+  return true;
+}
+
+function beendeNachspiel() {
+  if (!nachspiel) return;
+  stoppeAbspielen();
+  vergiss();
+  nachspiel = null;
+  document.body.classList.remove('nachspiel-modus');
+  $('nachspiel').hidden = true;
+  ({ spiel, letzterZug, tipp, auswahl } = echtesSpiel);
+  echtesSpiel = null;
+  zeichne();
+  if (!laeuft || istVorbei()) zeigeEinstellungen();
+}
+
+/** Zeigt die Stellung nach i Zügen (0 = Anfang). */
+function geheZu(i, animieren = false) {
+  const n = nachspiel.zuege.length;
+  i = Math.max(0, Math.min(n, i));
+  const c = new Chess(nachspiel.startFen);
+  for (let k = 0; k < i; k++) c.move(nachspiel.zuege[k].san);
+  spiel = c;
+  nachspiel.index = i;
+  letzterZug = i ? nachspiel.zuege[i - 1] : null;
+  animiere = animieren ? letzterZug : null;
+  tipp = (i && nachspiel.analyse?.zuege[i - 1].besser) || null;
+  auswahl = null;
+  if (animieren && letzterZug) spiele(letzterZug.captured ? 'schlagen' : 'ziehen', optik);
+  zeichne();
+  zeichneNachspielLeiste();
+}
+
+function nachspielText() {
+  const { index, zuege, analyse } = nachspiel;
+  if (!index) return 'Anfangsstellung';
+  const z = zuege[index - 1];
+  const nr = `${Math.ceil(index / 2)}.${z.color === 'b' ? '..' : ''} ${deutsch(z.san)}`;
+  const b = analyse?.zuege[index - 1];
+  if (!b) return `Zug ${nr}`;
+  return `${nr} – ${ARTEN[b.art].text}${b.besser ? `. Besser wäre ${deutsch(b.besser.san)}` : ''}`;
+}
+
+function zeichneNachspielLeiste() {
+  if (!nachspiel) return;
+  const { index, zuege, analyse, analyseStand } = nachspiel;
+  $('np-zaehler').textContent = `${index} / ${zuege.length}`;
+  $('np-play').innerHTML = abspielUhr
+    ? '<svg viewBox="0 0 24 24"><path d="M8 5 v14 M16 5 v14"/></svg><span>Pause</span>'
+    : '<svg viewBox="0 0 24 24"><path d="M7 4 l12 8 l-12 8 z"/></svg><span>Abspielen</span>';
+  $('np-analyse').innerHTML = analyseStand !== null
+    ? `⏳ <span>${Math.round(analyseStand * 100)} %</span>`
+    : analyse ? '📊 <span>Auswertung</span>' : '🔍 <span>Analyse</span>';
+  $('np-zuege').innerHTML = zuege.map((z, i) => {
+    const art = analyse?.zuege[i].art;
+    const zeichen = art && art !== 'gut' ? `<sup>${ARTEN[art].zeichen}</sup>` : '';
+    return `${z.color === 'w' ? `<span class="np-nr">${i / 2 + 1}.</span>` : ''}<button type="button" class="np-zug${i === index - 1 ? ' aktiv' : ''}${art ? ` art-${art}` : ''}" data-zug="${i + 1}">${html(deutsch(z.san))}${zeichen}</button>`;
+  }).join('');
+  $('np-zuege').querySelector('.aktiv')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+
+function stoppeAbspielen() {
+  clearInterval(abspielUhr);
+  abspielUhr = 0;
+  zeichneNachspielLeiste();
+}
+
+function abspielen() {
+  if (abspielUhr) { stoppeAbspielen(); return; }
+  if (nachspiel.index >= nachspiel.zuege.length) geheZu(0);
+  abspielUhr = setInterval(() => {
+    if (!nachspiel || nachspiel.index >= nachspiel.zuege.length) { stoppeAbspielen(); return; }
+    geheZu(nachspiel.index + 1, true);
+  }, 1300);
+  zeichneNachspielLeiste();
+}
+
+async function starteAnalyse() {
+  const np = nachspiel;
+  if (!np) return;
+  if (np.analyse) { zeigeAuswertung(); return; }
+  if (np.analyseStand !== null) return;
+  np.analyseStand = 0;
+  zeichneNachspielLeiste();
+  const a = await analysiere(np.zuege, np.startFen, (fertig, gesamt) => {
+    np.analyseStand = fertig / gesamt;
+    if (nachspiel === np) zeichneNachspielLeiste();
+  });
+  np.analyseStand = null;
+  if (nachspiel !== np) return;
+  np.analyse = a;
+  geheZu(np.index);
+  if (a) zeigeAuswertung();
+}
+
+function zeigeAuswertung() {
+  stoppeAbspielen();
+  const { analyse, spieler: sp } = nachspiel;
+  const erster = analyse.zuege.findIndex((z) => z.art === 'fehler' || z.art === 'patzer');
+  zeigeEbene(() => {
+    const block = (f) => {
+      const z = analyse.zusammenfassung[f];
+      const p = sp[f];
+      const lob = z.genauigkeit >= 85 ? 'Super gespielt! 🌟' : z.genauigkeit >= 70 ? 'Gut gemacht! 👍' : z.genauigkeit >= 50 ? 'Da geht noch was. 💪' : 'Knifflige Partie – weiter üben! 🙂';
+      return `
+        <div class="auswertung-spieler">
+          ${avatar(p)}
+          <div class="wer-text"><b>${html(p.name)}</b> <span class="klein-text">(${OPTIKEN[optik].farbnamen[f]})</span><br>${lob}</div>
+          <div class="genau" title="Genauigkeit">${z.genauigkeit}<small>%</small></div>
+        </div>
+        <div class="auswertung-zahlen">
+          <span class="art-bester">! ${z.bester} beste</span><span class="art-gut">✓ ${z.gut} gute</span>
+          <span class="art-ungenau">?! ${z.ungenau} ungenau</span><span class="art-fehler">? ${z.fehler} Fehler</span><span class="art-patzer">?? ${z.patzer} Patzer</span>
+        </div>`;
+    };
+    $('ebene').innerHTML = `
+      <div class="karte auswertung">
+        <h1>Auswertung</h1>
+        ${block('w')}${block('b')}
+        <p class="klein-text">Genauigkeit heißt: Wie nah waren die Züge am besten Zug, den der Computer (Stufe 🐺 Wolf) findet?
+          Unten in der Zugliste sind die Züge farbig markiert. Bei Fehlern zeigt ein grüner Pfeil, was besser gewesen wäre.</p>
+        <div class="reihe unten">
+          ${erster >= 0 ? '<button type="button" class="knopf gross leise" data-aktion="erster-fehler">Zum ersten Fehler</button>' : ''}
+          <button type="button" class="knopf gross haupt" data-aktion="weiter" data-start>Partie ansehen</button>
+        </div>
+      </div>`;
+    $('ebene').querySelector('[data-aktion="erster-fehler"]')?.addEventListener('click', () => { schliesseEbene(); geheZu(erster + 1); });
+  });
+}
+
+function zeigeCode() {
+  stoppeAbspielen();
+  const pgn = nachspiel.pgn;
+  zeigeEbene(() => {
+    $('ebene').innerHTML = `
+      <div class="karte code-karte">
+        <h1>Partie-Code</h1>
+        <p>So schreibt man Schachpartien auf: Das Format heißt <b>PGN</b>. Jede Schach-App und viele Webseiten können es lesen –
+          zum Verschicken, Aufheben oder Nachspielen.</p>
+        <textarea id="pgn-text" readonly rows="8">${html(pgn)}</textarea>
+        <p class="klein-text" id="code-meldung" role="status"></p>
+        <div class="reihe unten">
+          <button type="button" class="knopf gross leise" data-aktion="weiter">Zurück</button>
+          ${navigator.share ? '<button type="button" class="knopf gross leise" data-aktion="teilen">📤 Teilen</button>' : ''}
+          <button type="button" class="knopf gross haupt" data-aktion="kopieren" data-start>📋 Kopieren</button>
+        </div>
+      </div>`;
+    const meldung = (t) => { $('code-meldung').textContent = t; };
+    $('ebene').querySelector('[data-aktion="kopieren"]').addEventListener('click', () => {
+      const ersatz = () => { $('pgn-text').select(); meldung(document.execCommand('copy') ? 'Kopiert! ✓' : 'Bitte den Text markieren und kopieren.'); };
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(pgn).then(() => meldung('Kopiert! ✓'), ersatz);
+      else ersatz();
+    });
+    $('ebene').querySelector('[data-aktion="teilen"]')?.addEventListener('click', () => {
+      navigator.share({ title: 'Schachpartie', text: pgn }).catch(() => {});
+    });
+  });
+}
+
+function zeigePartien(meldung = '') {
+  zeigeEbene(() => {
+    const liste = stand.fortschritt.partien ?? [];
+    $('ebene').innerHTML = `
+      <div class="karte partien">
+        <h1>Partien</h1>
+        <h2>Zuletzt gespielt</h2>
+        ${liste.length ? `<div class="partie-liste">${liste.map((p, i) => `
+          <button type="button" class="partie-eintrag" data-partie="${i}">
+            <span class="links">${avatar(p.weiss, 'klein')} ${html(p.weiss.name)}</span>
+            <span class="erg">${html(p.ergebnis === '1/2-1/2' ? '½ : ½' : p.ergebnis.replace('-', ' : '))}</span>
+            <span class="rechts">${html(p.schwarz.name)} ${avatar(p.schwarz, 'klein')}</span>
+            <span class="datum">${html(p.datum.split('-').reverse().join('.'))}</span>
+          </button>`).join('')}</div>` : '<p class="klein-text">Noch keine Partie gespeichert. Nach jedem Spiel landet sie hier.</p>'}
+        <h2>Partie-Code einfügen</h2>
+        <textarea id="pgn-eingabe" rows="4" placeholder="1. e4 e5 2. Nf3 Nc6 …"></textarea>
+        ${meldung ? `<p class="fehler-text" role="alert">${html(meldung)}</p>` : ''}
+        <div class="reihe unten">
+          <button type="button" class="knopf gross leise" data-aktion="menue">Zurück</button>
+          <button type="button" class="knopf gross haupt" data-aktion="code-laden">Ansehen</button>
+        </div>
+      </div>`;
+    $('ebene').querySelectorAll('[data-partie]').forEach((b) => b.addEventListener('click', () => starteNachspiel(liste[Number(b.dataset.partie)])));
+    $('ebene').querySelector('[data-aktion="code-laden"]').addEventListener('click', () => {
+      const text = $('pgn-eingabe').value;
+      if (!starteNachspiel({ pgn: text })) zeigePartien('Dieser Code konnte nicht gelesen werden. Bitte die ganze Partie einfügen.');
+    });
+  });
+}
+
+$('nachspiel').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || !nachspiel) return;
+  if (b.dataset.zug) { stoppeAbspielen(); geheZu(Number(b.dataset.zug)); return; }
+  const was = b.dataset.np;
+  if (was !== 'play' && was !== 'analyse') stoppeAbspielen();
+  if (was === 'anfang') geheZu(0);
+  else if (was === 'zurueck') geheZu(nachspiel.index - 1);
+  else if (was === 'vor') geheZu(nachspiel.index + 1, true);
+  else if (was === 'ende') geheZu(nachspiel.zuege.length);
+  else if (was === 'play') abspielen();
+  else if (was === 'analyse') starteAnalyse();
+  else if (was === 'code') zeigeCode();
+  else if (was === 'schliessen') beendeNachspiel();
+});
 
 function starteNeuesSpiel() {
   if (einst.farbwahl === 'haende') zeigeHaende();
@@ -662,6 +906,8 @@ $('ebene').addEventListener('click', (e) => {
   else if (b.dataset.aktion === 'weiter' || b.dataset.aktion === 'brett') { schliesseEbene(); zeichne(); }
   else if (b.dataset.aktion === 'menue') zeigeEinstellungen();
   else if (b.dataset.aktion === 'elo') zeigeElo();
+  else if (b.dataset.aktion === 'ansehen') starteNachspiel(stand.fortschritt.partien?.[0], { analysieren: true });
+  else if (b.dataset.aktion === 'partien') zeigePartien();
   else if (b.dataset.aktion === 'mantel') zurueckZumMantel();
   else if (b.dataset.aktion === 'aufgeben') {
     // Wer gibt auf? Gegen den Computer der Mensch, zu zweit wer gerade dran ist.
@@ -683,7 +929,11 @@ $('figuren').addEventListener('click', (e) => {
   if (g) tippe(g.dataset.feld);
 });
 
-$('menue').addEventListener('click', () => (istVorbei() && laeuft ? zeigeEnde(ergebnis().sieger, ergebnis().grund, 0) : zeigeEinstellungen()));
+$('menue').addEventListener('click', () => {
+  if (nachspiel) beendeNachspiel();
+  else if (istVorbei() && laeuft) zeigeEnde(ergebnis().sieger, ergebnis().grund, 0);
+  else zeigeEinstellungen();
+});
 $('zuruecknehmen').addEventListener('click', zuruecknehmen);
 $('tipp-knopf').addEventListener('click', holeTipp);
 $('hilfe-knopf').addEventListener('click', () => {
@@ -734,17 +984,26 @@ function bewege(richtung) {
 }
 
 const steuerung = erstelleSteuerung();
-['hoch', 'runter', 'links', 'rechts'].forEach((r) => steuerung.bei(r, () => bewege(r)));
+const imNachspiel = () => nachspiel && $('ebene').hidden;
+['hoch', 'runter', 'links', 'rechts'].forEach((r) => steuerung.bei(r, () => {
+  if (imNachspiel()) {
+    stoppeAbspielen();
+    geheZu({ links: nachspiel.index - 1, rechts: nachspiel.index + 1, hoch: 0, runter: nachspiel.zuege.length }[r], r === 'rechts');
+  } else bewege(r);
+}));
 steuerung.bei('ok', () => {
   if (!$('ebene').hidden) document.activeElement?.closest('.ebene button')?.click();
+  else if (imNachspiel()) abspielen();
   else if (cursor) tippe(cursor);
 });
 steuerung.bei('zurueck', () => {
-  if (!$('ebene').hidden) { if (laeuft && !istVorbei()) { schliesseEbene(); zeichne(); } return; }
+  if (!$('ebene').hidden) { if (nachspiel || (laeuft && !istVorbei())) { schliesseEbene(); zeichne(); } return; }
+  if (nachspiel) { beendeNachspiel(); return; }
   if (auswahl) { auswahl = null; zeichne(); } else zeigeEinstellungen();
 });
 
 // ---------- Los ----------
+richteVollbildEin($('vollbild'));
 klangAn(einst.klang);
 setzeOptik(optik);
 zeigeEinstellungen();

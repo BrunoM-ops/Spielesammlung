@@ -20,7 +20,8 @@ Offlinefähige Spiel- und Lernsammlung für das iPad. Reines HTML, CSS und JavaS
 | `js/input.js` | Gemeinsame Steuerung (Touch, Tastatur, Gamepad) |
 | `js/profile.js`, `js/profilwahl.js` | Spielerprofile („Wer spielt heute?“) für alle Module |
 | `modules/muehle/` | Mühle mit drei Optiken (Comic, Holz, DOS) und Computergegner |
-| `modules/schach/` | Schach mit drei Optiken, 8 Computerstufen (Elo ca. 400–1800) und Elo-Erklärung |
+| `modules/schach/` | Schach mit drei Optiken, 8 Computerstufen (Elo ca. 400–1800), Elo-Erklärung, Partie-Code (PGN) zum Teilen und Nachspielen, einfache Partieanalyse |
+| `js/vollbild.js` | Vollbild-Knopf für alle Module (bleibt „fixiert“, bis man ihn wieder ausschaltet) |
 | `sw.js`, `manifest.webmanifest` | Offline-Modus und Home-Bildschirm-App |
 | `modules/_vorlage/` | Vorlage für ein neues Modul |
 
