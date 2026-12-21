@@ -43,6 +43,10 @@ const ICONS = {
       <circle cx="29" cy="30" r="3"/>
       <rect x="15" y="38" width="18" height="4" rx="2"/>
     </g>`,
+  snake: `
+    <path d="M8 38 h14 a7 7 0 0 0 0 -14 h-4 a7 7 0 0 1 0 -14 h10"/>
+    <circle cx="33" cy="10" r="4.5" fill="currentColor" stroke="none"/>
+    <circle cx="36" cy="33" r="3.5" fill="currentColor" stroke="none"/>`,
   darts: `
     <circle cx="22" cy="26" r="15"/>
     <circle cx="22" cy="26" r="9"/>
