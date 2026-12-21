@@ -22,6 +22,8 @@
 //  SPIELFORMEN (alle gleich aufgerufen):
 //    const lauf = blitzrunde(buehne, { quelle, verteiler, optik, beiEnde, eingabe: 'zahl' | 'wahl' });
 //    lauf.stopp()     // beim Verlassen
+//  Zahlenfeld: sofort: true  → wird gewertet, sobald genug Ziffern da sind (schnell)
+//              sofort: false → erst mit OK/Enter (weniger Tippfehler)
 //  beiEnde(ergebnis) bekommt:
 //    { form, punkte, richtig, falsch, msSchnitt, fehler: [aufgabe…], sterne? }
 //
@@ -72,7 +74,7 @@ function behauptungAus(quelle) {
 //  Eine Frage stellen (Zahlenfeld oder Auswahl)
 //  Ergebnis: Promise { richtig, ms, eingabe } – oder null bei Abbruch
 // ------------------------------------------------------------
-function stelleFrage(bereich, a, { eingabe, verteiler, optik, versuche = 1, zeigeHilfe = null, kurz = false }) {
+function stelleFrage(bereich, a, { eingabe, verteiler, optik, versuche = 1, zeigeHilfe = null, kurz = false, sofort = true }) {
   let abgebrochen = false;
   let abbrechen = () => {};
   const promise = new Promise((fertig) => {
@@ -133,7 +135,7 @@ function stelleFrage(bereich, a, { eingabe, verteiler, optik, versuche = 1, zeig
         if (text.length >= 4) return;
         text += z;
         zeige();
-        if (text.length >= laenge) pruefe(text);  // sofort prüfen, sobald genug Ziffern da sind
+        if (sofort && text.length >= laenge) pruefe(text);  // sofort prüfen, sobald genug Ziffern da sind
       };
       const loeschen = () => { if (!gesperrt) { text = text.slice(0, -1); zeige(); } };
       const ok = () => { if (text) pruefe(text); };
@@ -169,7 +171,7 @@ const schnitt = (zeiten) => (zeiten.length ? Math.round(zeiten.reduce((s, z) => 
 // ============================================================
 //  BLITZRUNDE – 60 Sekunden
 // ============================================================
-export function blitzrunde(buehne, { quelle, verteiler, optik, beiEnde, eingabe = 'zahl', dauer = 60 }) {
+export function blitzrunde(buehne, { quelle, verteiler, optik, beiEnde, eingabe = 'zahl', dauer = 60, sofort = true }) {
   let laeuft = true, aktuell = null, timer = 0;
   const erg = { form: 'blitzrunde', punkte: 0, richtig: 0, falsch: 0, zeiten: [], fehler: [] };
   buehne.innerHTML = kopf(quelle.titel);
@@ -193,7 +195,7 @@ export function blitzrunde(buehne, { quelle, verteiler, optik, beiEnde, eingabe 
     timer = requestAnimationFrame(zeit);
     while (laeuft) {
       const a = quelle.aufgabe();
-      aktuell = stelleFrage(bereich, a, { eingabe, verteiler, optik, kurz: true });
+      aktuell = stelleFrage(bereich, a, { eingabe, verteiler, optik, kurz: true, sofort });
       const r = await aktuell.promise;
       if (!r) break;
       quelle.gemerkt?.(a, r.richtig, r.ms);
@@ -472,7 +474,7 @@ export function duell(buehne, { quelle, verteiler, optik, beiEnde, spieler = [],
 //  - Sterne: 0 Fehler = 3, bis 2 Fehler = 2, sonst 1
 //  fortsetzen: Zustand aus lauf.zustand() (für „Weiterspielen?“)
 // ============================================================
-export function uebung(buehne, { quelle, aufgaben, verteiler, optik, beiEnde, fortsetzen = null }) {
+export function uebung(buehne, { quelle, aufgaben, verteiler, optik, beiEnde, fortsetzen = null, sofort = true }) {
   let laeuft = true, aktuell = null;
   const z = fortsetzen ?? { liste: aufgaben, index: 0, fehler: [], wiederholt: false, richtig: 0 };
   buehne.innerHTML = `<div class="spiel">
@@ -490,7 +492,7 @@ export function uebung(buehne, { quelle, aufgaben, verteiler, optik, beiEnde, fo
       rechts.textContent = z.wiederholt ? '🔁 Wiederholung' : `✔ ${z.richtig}`;
       balken.style.transform = `scaleX(${z.index / z.liste.length})`;
       const hilfeFn = (x) => `${x.hilfe ?? ''}${x.bild ? `<div class="hilfe-bild">${x.bild}</div>` : ''}`;
-      aktuell = stelleFrage(bereich, a, { eingabe: 'zahl', verteiler, optik, versuche: 2, zeigeHilfe: hilfeFn });
+      aktuell = stelleFrage(bereich, a, { eingabe: 'zahl', verteiler, optik, versuche: 2, zeigeHilfe: hilfeFn, sofort });
       const r = await aktuell.promise;
       if (!r) return;
       quelle.gemerkt?.(a, r.richtig, r.ms);

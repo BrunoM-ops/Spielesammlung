@@ -62,3 +62,41 @@
   .optik-wahl button { padding: 0 6px; font-size: 12px; }
   .zahlen-pfad { grid-template-columns: repeat(5, 1fr); }
 }
+
+/* ============================================================
+   EDEL in Mathe: kariertes Collegeblock-Papier
+   (passt zum linierten Papier der Deutsch-App: gleiche Farben,
+   gleiche rote Randlinie – nur Karo statt Linien)
+   ============================================================ */
+body.optik-edel {
+  --text: #2a2f3a;
+  --leise: #6b7180;
+  --karte: rgba(255, 255, 255, .88);
+  --flaeche: rgba(44, 74, 122, .06);
+  --akzent: #2c4a7a;
+  --gut: #2f7d55;
+  --schlecht: #b0483f;
+  --knopf: #fff;
+  --rand: 1px solid rgba(44, 74, 122, .28);
+  --schatten: 0 2px 8px rgba(42, 47, 58, .12);
+  --rund: 10px;
+  background-color: #fbfaf5;
+  background-image:
+    linear-gradient(90deg, transparent 55px, rgba(200, 60, 60, .35) 55px, rgba(200, 60, 60, .35) 57px, transparent 57px),
+    linear-gradient(rgba(70, 110, 170, .18) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(70, 110, 170, .18) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px, 24px 24px;
+  background-attachment: fixed;
+}
+.optik-edel .leiste { background: rgba(251, 250, 245, .9); border-bottom: 1px solid rgba(44, 74, 122, .18); }
+.optik-edel .leiste .titel { color: var(--akzent); }
+.optik-edel .knopf.haupt, .optik-edel .zahlenfeld .ok { background: var(--akzent); color: #fff; }
+.optik-edel .optik-wahl button[aria-pressed="true"], .optik-edel .chip[aria-pressed="true"] { background: var(--akzent); color: #fff; }
+.optik-edel .ebene .karte, .optik-edel .duell-mitte { background: #fbfaf5; }
+.optik-edel .aufgabe.richtig, .optik-edel .wahl button.richtig { background: var(--gut); color: #fff; }
+.optik-edel .reihen-zahl { background: transparent; color: var(--akzent); border: 2px solid var(--akzent); font-weight: 600; }
+.optik-edel .punktefeld .punkt-a { fill: #b0483f; }
+.optik-edel .punktefeld .punkt-b { fill: #2c4a7a; }
+.optik-edel .tafel-zelle.neu { background: rgba(255, 255, 255, .7); }
+.optik-edel .regen { background: rgba(255, 255, 255, .5); }
+.eingabe-wahl { align-items: center; }

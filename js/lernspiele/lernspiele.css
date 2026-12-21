@@ -173,13 +173,16 @@ button:focus-visible, button.fokus { outline: 4px solid var(--akzent); outline-o
 
 /* Duell (zwei Spieler an einem iPad) */
 .duell { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr auto 1fr; }
-.duell-haelfte { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 14px 18px; }
+.duell-haelfte { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; padding: 8px 16px; min-height: 0; }
 .duell-haelfte.oben { transform: rotate(180deg); }
-.duell-haelfte .aufgabe { font-size: clamp(34px, 7vw, 64px); padding: 10px; }
-.duell-haelfte .wahl button { min-height: 70px; }
+.duell-haelfte .aufgabe { font-size: clamp(26px, 5vw, 46px); padding: 6px 10px; max-width: 640px; }
+.duell-haelfte .wahl-platz { max-width: 760px; }
+.duell-haelfte .wahl { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.duell-haelfte .wahl button { min-height: 58px; font-size: clamp(22px, 4vw, 32px); }
 .duell-haelfte.gesperrt .wahl { opacity: .35; pointer-events: none; }
-.duell-haelfte .wer { font-size: 20px; font-weight: 800; display: flex; gap: 10px; align-items: center; }
-.duell-mitte { display: flex; justify-content: center; align-items: center; gap: 20px; padding: 6px; font-size: 26px; font-weight: 900; border-top: var(--rand); border-bottom: var(--rand); background: var(--karte); }
+.duell-haelfte .wer { font-size: 16px; font-weight: 800; display: flex; gap: 8px; align-items: center; }
+.duell-haelfte .wer .avatar { width: 30px; height: 30px; font-size: 18px; }
+.duell-mitte { display: flex; justify-content: center; align-items: center; gap: 20px; padding: 4px; font-size: 22px; font-weight: 900; border-top: var(--rand); border-bottom: var(--rand); background: var(--karte); }
 .duell-mitte .stand { font-family: var(--zahlen); }
 .duell-haelfte.punkt .aufgabe { background: var(--gut); color: #fff; }
 
