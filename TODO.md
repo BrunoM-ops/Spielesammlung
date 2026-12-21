@@ -14,6 +14,12 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 - [x] Laufende Partie wird beim Verlassen gemerkt, beim nächsten Öffnen kommt „Weiterspielen?“ (Mühle, Schach, Jump & Run; Mensch ärgere dich nicht hatte das schon).
 - [ ] Idee: In der Spielesammlung bei Spielen mit offener Partie ein kleines ▶-Zeichen auf der Kachel zeigen.
 
+## Deutsch (Rechtschreibung)
+
+- [ ] Auf dem iPad testen: Ist die deutsche Stimme zum Vorlesen da (Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen)?
+- [ ] Wortlisten mit dem Grundwortschatz der Schule abgleichen und erweitern (`modules/deutsch/themen.js`).
+- [ ] Ideen für später: Diktat nur mit Vorlesen (ohne Wort zu sehen), das/dass, Wörter mit V/v, Silbentrennung, eigene Wortlisten von Eltern.
+
 ## Ausbrecher (Breakout)
 
 - [ ] Auf dem iPad testen: Ist das Tempo in „Leicht“ gut für Kinder? Sind die Extras zu häufig oder zu selten?

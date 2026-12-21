@@ -1,0 +1,410 @@
+// ============================================================
+//  ENGLISCH – die einzelnen Übungen
+//
+//  Jede Übung hat:
+//    name, en, bild, info   Anzeige im Menü
+//    erzeuge(woerter, hilfen)  baut eine Runde: { aufgaben: [...] }
+//                           (nur einfache Daten → lässt sich als
+//                            Zwischenstand speichern)
+//    zeige(ctx, aufgabe)    zeichnet eine Aufgabe auf ctx.buehne
+//    sterne(runde)          optional: eigene Sterne-Regel (0–3)
+//
+//  ctx (vom Rahmen in spiel.js):
+//    buehne      Element, in das gezeichnet wird
+//    wort(en)    Wort-Objekt zu einem englischen Wort
+//    runde       Zustand der Runde (darf verändert werden)
+//    treffer(ok, en)  eine Antwort werten (für Statistik und Sterne)
+//    weiter()    nächste Aufgabe (oder Ende)
+//    sprich(text, {langsam}), ton(art)
+// ============================================================
+
+import { satzZu, FORMEN, FORM_FARBEN, ZAHLWOERTER } from './woerter.js';
+
+// ---------- kleine Helfer ----------
+export const mische = (a) => {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
+  }
+  return b;
+};
+const zufall = (a) => a[Math.floor(Math.random() * a.length)];
+export const html = (t) => String(t).replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[z]));
+
+/** Bild zu einem Wort: Emoji, Farbklecks oder große Zahl. */
+export function bildHtml(w, klasse = '') {
+  if (w.farbe) return `<span class="bild klecks ${klasse}" style="--klecks:${w.farbe}" aria-hidden="true"></span>`;
+  if (w.zahl != null) return `<span class="bild zahl ${klasse}" aria-hidden="true">${w.zahl}</span>`;
+  return `<span class="bild emoji ${klasse}" aria-hidden="true">${w.bild}</span>`;
+}
+
+const LAUT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 h4 l5 -4 v14 l-5 -4 h-4 z"/><path d="M16 8.5 a5 5 0 0 1 0 7"/><path d="M18.5 6 a8.5 8.5 0 0 1 0 12"/></svg>';
+export const lautKnopf = (gross = false) => `<button type="button" class="knopf laut ${gross ? 'riesig' : ''}" data-laut title="Anhören">${LAUT}</button>`;
+
+/** n andere Wörter als Ablenkung (ohne gleiches Bild). */
+function ablenker(woerter, w, n) {
+  const andere = woerter.filter((x) => x.en !== w.en && (x.bild ?? x.farbe ?? x.zahl) !== (w.bild ?? w.farbe ?? w.zahl));
+  return mische(andere).slice(0, n).map((x) => x.en);
+}
+
+/** Antwort-Knöpfe: Falsche werden ausgegraut, die Richtige leuchtet. */
+function auswahl(ctx, aufgabe, knoepfe, { beiRichtig } = {}) {
+  let erster = true;
+  knoepfe.forEach((k) => k.addEventListener('click', () => {
+    if (ctx.runde.gesperrt) return;
+    if (k.dataset.en === aufgabe.w) {
+      ctx.runde.gesperrt = true;
+      k.classList.add('richtig');
+      ctx.treffer(erster, aufgabe.w);
+      beiRichtig?.();
+      setTimeout(() => ctx.weiter(), 1300);
+    } else {
+      erster = false;
+      k.classList.add('falsch');
+      k.disabled = true;
+      ctx.ton('falsch');
+    }
+  }));
+}
+
+// ============================================================
+export const UEBUNGEN = {
+  // ---------- 1. Karten: anschauen, anhören, umdrehen ----------
+  karten: {
+    name: 'Wörter entdecken', en: 'Look and listen', bild: '🃏',
+    info: 'Bild antippen: Wort hören. Umdrehen: Deutsch.',
+    erzeuge: (woerter) => ({ aufgaben: woerter.map((w) => ({ w: w.en })), ohneWertung: true }),
+    zeige(ctx, a) {
+      const w = ctx.wort(a.w);
+      const r = ctx.runde;
+      ctx.buehne.innerHTML = `
+        <p class="anweisung">Look and listen! <small>Schau, hör zu und sprich nach.</small></p>
+        <button type="button" class="karteikarte" id="karte" title="Umdrehen">
+          <span class="vorne">${bildHtml(w, 'gross')}<b class="wort-gross">${html(w.en)}</b></span>
+          <span class="hinten"><b class="wort-gross">${html(w.de)}</b><span class="satz">${html(satzZu(w))}</span></span>
+        </button>
+        <div class="reihe">
+          <button type="button" class="knopf" id="vor" ${r.nr === 0 ? 'disabled' : ''}>‹ Zurück</button>
+          ${lautKnopf()}
+          <button type="button" class="knopf haupt" id="nach">${r.nr === r.aufgaben.length - 1 ? 'Fertig ✓' : 'Weiter ›'}</button>
+        </div>`;
+      const karte = ctx.buehne.querySelector('#karte');
+      karte.addEventListener('click', () => {
+        karte.classList.toggle('umgedreht');
+        if (!karte.classList.contains('umgedreht')) ctx.sprich(w.en);
+      });
+      ctx.buehne.querySelector('[data-laut]').addEventListener('click', () => ctx.sprich(satzZu(w)));
+      ctx.buehne.querySelector('#vor').addEventListener('click', () => { r.nr -= 2; ctx.weiter(); });
+      ctx.buehne.querySelector('#nach').addEventListener('click', () => ctx.weiter());
+      ctx.sprich(w.en);
+    },
+    sterne: () => 1, // fürs Anschauen gibt es einen Stern
+  },
+
+  // ---------- 2. Hören: Wort hören, passendes Bild antippen ----------
+  hoeren: {
+    name: 'Hör genau!', en: 'Listen and touch', bild: '👂',
+    info: 'Du hörst ein Wort. Tippe das passende Bild an.',
+    erzeuge: (woerter, alle) => ({
+      aufgaben: woerter.slice(0, 8).map((w) => ({ w: w.en, wahl: mische([w.en, ...ablenker(alle, w, 3)]) })),
+    }),
+    zeige(ctx, a) {
+      const w = ctx.wort(a.w);
+      ctx.buehne.innerHTML = `
+        <p class="anweisung">Listen and touch! <small>Hör zu und tippe das Bild an.</small></p>
+        <div class="reihe">${lautKnopf(true)}${ctx.ohneStimme ? `<b class="wort-gross">${html(w.en)}</b>` : ''}</div>
+        <div class="raster vier">${a.wahl.map((en) => `
+          <button type="button" class="wahl bildwahl" data-en="${html(en)}" aria-label="Bild">${bildHtml(ctx.wort(en))}</button>`).join('')}
+        </div>`;
+      ctx.buehne.querySelector('[data-laut]').addEventListener('click', () => ctx.sprich(w.en, { langsam: ctx.runde.langsam = !ctx.runde.langsam }));
+      auswahl(ctx, a, [...ctx.buehne.querySelectorAll('[data-en]')], {
+        beiRichtig: () => {
+          ctx.buehne.querySelector('.richtig').insertAdjacentHTML('beforeend', `<b class="unterschrift">${html(w.en)}</b>`);
+          ctx.sprich(satzZu(w));
+        },
+      });
+      ctx.runde.langsam = false;
+      ctx.sprich(w.en);
+    },
+  },
+
+  // ---------- 3. Benennen: Bild sehen, richtiges Wort wählen ----------
+  benennen: {
+    name: 'Was ist das?', en: "What's this?", bild: '🖼️',
+    info: 'Du siehst ein Bild. Welches Wort passt?',
+    erzeuge: (woerter, alle) => ({
+      aufgaben: woerter.slice(0, 8).map((w) => ({ w: w.en, wahl: mische([w.en, ...ablenker(alle, w, 3)]) })),
+    }),
+    zeige(ctx, a) {
+      const w = ctx.wort(a.w);
+      ctx.buehne.innerHTML = `
+        <p class="anweisung">What's this? <small>Was ist das? Lies und tippe an.</small></p>
+        <div class="einzelbild">${bildHtml(w, 'riesig')}</div>
+        <div class="raster zwei">${a.wahl.map((en) => `
+          <button type="button" class="wahl wortwahl" data-en="${html(en)}">${html(en)}</button>`).join('')}
+        </div>`;
+      auswahl(ctx, a, [...ctx.buehne.querySelectorAll('[data-en]')], {
+        beiRichtig: () => {
+          ctx.buehne.querySelector('.anweisung').innerHTML = `${html(satzZu(w))} <small>${html(w.de)}</small>`;
+          ctx.sprich(satzZu(w));
+        },
+      });
+    },
+  },
+
+  // ---------- 4. Schreiben: Buchstaben in der richtigen Reihenfolge ----------
+  schreiben: {
+    name: 'Buchstaben legen', en: 'Spell it', bild: '🔤',
+    info: 'Lege das Wort aus Buchstaben-Steinen.',
+    erzeuge: (woerter) => ({
+      aufgaben: woerter.filter((w) => w.en.replace(/[^a-z]/gi, '').length <= 10).slice(0, 6).map((w) => ({ w: w.en })),
+    }),
+    zeige(ctx, a) {
+      const w = ctx.wort(a.w);
+      const zeichen = [...w.en];
+      // Leerzeichen und Bindestriche sind schon da
+      const offen = zeichen.map((z, i) => (/[a-z]/i.test(z) ? i : -1)).filter((i) => i >= 0);
+      const steine = mische(offen.map((i) => zeichen[i]));
+      let pos = 0;
+      let fehlerfrei = true;
+      ctx.buehne.innerHTML = `
+        <p class="anweisung">Spell it! <small>Lege das Wort: ${html(w.de)}</small></p>
+        <div class="reihe">${bildHtml(w, 'gross')}${lautKnopf()}</div>
+        <div class="luecken">${zeichen.map((z, i) => (offen.includes(i) ? '<span class="luecke"></span>' : `<span class="luecke fest">${z === ' ' ? '&nbsp;' : html(z)}</span>`)).join('')}</div>
+        <div class="steine">${steine.map((z) => `<button type="button" class="wahl stein" data-z="${html(z)}">${html(z)}</button>`).join('')}</div>
+        <div class="reihe"><button type="button" class="knopf leise" id="tipp">💡 Tipp</button></div>`;
+      const luecken = [...ctx.buehne.querySelectorAll('.luecke')];
+      const tippe = (k) => {
+        if (pos >= offen.length || k.disabled) return;
+        if (k.dataset.z === zeichen[offen[pos]]) {
+          luecken[offen[pos]].textContent = k.dataset.z;
+          luecken[offen[pos]].classList.add('voll');
+          k.disabled = true;
+          k.classList.add('weg');
+          pos++;
+          ctx.ton('tipp');
+          if (pos === offen.length) {
+            ctx.buehne.querySelector('.luecken').classList.add('geschafft');
+            ctx.treffer(fehlerfrei, w.en);
+            ctx.sprich(w.en);
+            setTimeout(() => ctx.weiter(), 1500);
+          } else {
+            // Fokus bleibt bei den Steinen (für Tastatur/Gamepad)
+            ctx.buehne.querySelector('.stein:not(:disabled)')?.focus({ preventScroll: true });
+          }
+        } else {
+          fehlerfrei = false;
+          k.classList.remove('wackeln'); void k.offsetWidth; k.classList.add('wackeln');
+          ctx.ton('falsch');
+        }
+      };
+      ctx.buehne.querySelectorAll('.stein').forEach((k) => k.addEventListener('click', () => tippe(k)));
+      ctx.buehne.querySelector('[data-laut]').addEventListener('click', () => ctx.sprich(w.en, { langsam: true }));
+      ctx.buehne.querySelector('#tipp').addEventListener('click', () => {
+        if (pos >= offen.length) return;
+        fehlerfrei = false;
+        const k = [...ctx.buehne.querySelectorAll('.stein:not(:disabled)')].find((s) => s.dataset.z === zeichen[offen[pos]]);
+        k?.classList.add('tipp-leuchten');
+        setTimeout(() => k?.classList.remove('tipp-leuchten'), 1200);
+      });
+      ctx.sprich(w.en);
+    },
+  },
+
+  // ---------- 5. Memory: Bild und Wort finden ----------
+  memory: {
+    name: 'Memory', en: 'Find the pairs', bild: '🧩',
+    info: 'Finde immer Bild und Wort, die zusammengehören.',
+    erzeuge: (woerter) => {
+      const paare = woerter.slice(0, 6).map((w) => w.en);
+      const karten = mische(paare.flatMap((en) => [{ en, art: 'bild' }, { en, art: 'wort' }]));
+      return { aufgaben: [{ karten, gefunden: [], versuche: 0 }] };
+    },
+    zeige(ctx, a) {
+      ctx.buehne.innerHTML = `
+        <p class="anweisung">Find the pairs! <small>Finde Bild und Wort.</small></p>
+        <div class="memory">${a.karten.map((k, i) => `
+          <button type="button" class="wahl memo ${a.gefunden.includes(k.en) ? 'offen paar' : ''}" data-i="${i}">
+            <span class="memo-vorne">${k.art === 'bild' ? bildHtml(ctx.wort(k.en)) : `<b>${html(k.en)}</b>`}</span>
+            <span class="memo-hinten">?</span>
+          </button>`).join('')}
+        </div>
+        <p class="leise" id="versuche">Versuche: ${a.versuche}</p>`;
+      const knoepfe = [...ctx.buehne.querySelectorAll('.memo')];
+      let offen = [];
+      knoepfe.forEach((k) => k.addEventListener('click', () => {
+        const karte = a.karten[k.dataset.i];
+        if (offen.length === 2 || k.classList.contains('offen')) return;
+        k.classList.add('offen');
+        offen.push(k);
+        ctx.sprich(karte.en);
+        if (offen.length < 2) return;
+        a.versuche++;
+        ctx.buehne.querySelector('#versuche').textContent = `Versuche: ${a.versuche}`;
+        const [x, y] = offen.map((o) => a.karten[o.dataset.i]);
+        if (x.en === y.en) {
+          a.gefunden.push(x.en);
+          offen.forEach((o) => o.classList.add('paar'));
+          offen = [];
+          ctx.ton('richtig');
+          if (a.gefunden.length * 2 === a.karten.length) {
+            ctx.runde.fehler = Math.max(0, a.versuche - a.gefunden.length);
+            setTimeout(() => ctx.weiter(), 1000);
+          }
+        } else {
+          setTimeout(() => { offen.forEach((o) => o.classList.remove('offen')); offen = []; }, 1100);
+        }
+      }));
+    },
+    // 6 Paare: bis 3 Fehlversuche = 3 Sterne, bis 7 = 2 Sterne
+    sterne: (r) => (r.fehler <= 3 ? 3 : r.fehler <= 7 ? 2 : 1),
+  },
+
+  // ---------- 6. Blitz-Runde: Stimmt das? So schnell wie möglich ----------
+  blitz: {
+    name: 'Blitz-Runde', en: 'Quick quiz', bild: '⚡',
+    info: '60 Sekunden: Passt das Wort zum Bild? Ja oder Nein!',
+    erzeuge: () => ({ aufgaben: [{ zeit: 60, punkte: 0, serie: 0, frage: null }], blitz: true }),
+    zeige(ctx, a) {
+      const alle = ctx.themaWoerter;
+      ctx.buehne.innerHTML = `
+        <div class="blitz-kopf"><span class="uhr" id="uhr">⏱ ${a.zeit}</span><span class="punkte" id="punkte">⚡ ${a.punkte}</span></div>
+        <div class="balken"><i id="zeitbalken" style="width:${(a.zeit / 60) * 100}%"></i></div>
+        <div class="blitz-karte" id="frage"></div>
+        <div class="reihe gross-reihe">
+          <button type="button" class="wahl ja-nein nein" data-a="nein" title="Falsch (←)">✗</button>
+          <button type="button" class="wahl ja-nein ja" data-a="ja" title="Richtig (→)">✓</button>
+        </div>
+        <p class="leise">Taste ← = falsch, → = richtig</p>`;
+      const neueFrage = () => {
+        const w = zufall(alle);
+        const stimmt = Math.random() < 0.5;
+        const gezeigt = stimmt ? w.en : (ablenker(alle, w, 1)[0] ?? w.en);
+        a.frage = { w: w.en, gezeigt };
+        zeigeFrage();
+      };
+      const zeigeFrage = () => {
+        const w = ctx.wort(a.frage.w);
+        ctx.buehne.querySelector('#frage').innerHTML = `${bildHtml(w, 'gross')}<b class="wort-gross">${html(a.frage.gezeigt)}</b>`;
+      };
+      const antwort = (ja) => {
+        if (a.zeit <= 0) return;
+        const ok = (a.frage.w === a.frage.gezeigt) === ja;
+        const karte = ctx.buehne.querySelector('#frage');
+        karte.classList.remove('gut', 'schlecht'); void karte.offsetWidth;
+        karte.classList.add(ok ? 'gut' : 'schlecht');
+        if (ok) { a.serie++; a.punkte += a.serie >= 5 ? 2 : 1; ctx.ton('richtig'); } else { a.serie = 0; ctx.ton('falsch'); }
+        ctx.treffer(ok, a.frage.w, { nurStatistik: true });
+        ctx.buehne.querySelector('#punkte').textContent = `⚡ ${a.punkte}${a.serie >= 5 ? ' 🔥' : ''}`;
+        neueFrage();
+      };
+      ctx.buehne.querySelectorAll('[data-a]').forEach((k) => k.addEventListener('click', () => antwort(k.dataset.a === 'ja')));
+      ctx.taste('links', () => antwort(false));
+      ctx.taste('rechts', () => antwort(true));
+      if (a.frage) zeigeFrage(); else neueFrage();
+      ctx.uhr(() => {
+        a.zeit--;
+        ctx.buehne.querySelector('#uhr').textContent = `⏱ ${a.zeit}`;
+        ctx.buehne.querySelector('#zeitbalken').style.width = `${(a.zeit / 60) * 100}%`;
+        if (a.zeit <= 0) { ctx.runde.punkte = a.punkte; ctx.weiter(); return false; }
+        return true;
+      });
+    },
+    sterne: (r) => (r.punkte >= 20 ? 3 : r.punkte >= 12 ? 2 : r.punkte >= 1 ? 1 : 0),
+  },
+
+  // ---------- 7. Farben & Formen: beschreiben und verstehen ----------
+  formen: {
+    name: 'Farben & Formen', en: 'Describe it', bild: '🔷',
+    info: '„Touch the blue star.“ – Farben, Formen und Zahlen verstehen und beschreiben.',
+    erzeuge: () => ({
+      aufgaben: Array.from({ length: 8 }, (_, i) => formAufgabe(['tippe', 'beschreibe', 'zaehle'][i % 3])),
+    }),
+    zeige(ctx, a) {
+      const ziel = `${a.farbe} ${a.art === 'zaehle' ? FORMEN.find((f) => f.en === a.form).mehr : a.form}`;
+      if (a.art === 'tippe') {
+        ctx.buehne.innerHTML = `
+          <p class="anweisung">Touch the ${html(ziel)}! <small>Tippe die richtige Form an.</small></p>
+          <div class="reihe">${lautKnopf()}</div>
+          <div class="raster formen">${a.felder.map((f, i) => `<button type="button" class="wahl formwahl" data-en="${i === a.loesung ? 'ziel' : 'nein' + i}" aria-label="Form">${formSvg(f.form, f.farbe)}</button>`).join('')}</div>`;
+        const satz = `Touch the ${ziel}.`;
+        ctx.buehne.querySelector('[data-laut]').addEventListener('click', () => ctx.sprich(satz));
+        auswahl(ctx, { w: 'ziel' }, [...ctx.buehne.querySelectorAll('[data-en]')], { beiRichtig: () => ctx.sprich(`Yes! The ${ziel}.`) });
+        ctx.sprich(satz);
+      } else if (a.art === 'beschreibe') {
+        ctx.buehne.innerHTML = `
+          <p class="anweisung">What is it? <small>Welcher Satz beschreibt das Bild?</small></p>
+          <div class="einzelbild">${formSvg(a.form, a.farbe, 'riesig')}</div>
+          <div class="raster eins">${a.saetze.map((s) => `<button type="button" class="wahl wortwahl" data-en="${html(s)}">${html(s)}</button>`).join('')}</div>`;
+        auswahl(ctx, { w: a.saetze[a.loesung] }, [...ctx.buehne.querySelectorAll('[data-en]')], { beiRichtig: () => ctx.sprich(a.saetze[a.loesung]) });
+      } else {
+        const frage = `How many ${ziel}?`;
+        ctx.buehne.innerHTML = `
+          <p class="anweisung">${html(frage)} <small>Wie viele? Zähle genau.</small></p>
+          <div class="reihe">${lautKnopf()}</div>
+          <div class="szene">${a.felder.map((f) => formSvg(f.form, f.farbe)).join('')}</div>
+          <div class="raster vier zahlen">${a.wahl.map((z) => `<button type="button" class="wahl wortwahl" data-en="${z}">${ZAHLWOERTER[z]}</button>`).join('')}</div>`;
+        ctx.buehne.querySelector('[data-laut]').addEventListener('click', () => ctx.sprich(frage));
+        auswahl(ctx, { w: String(a.anzahl) }, [...ctx.buehne.querySelectorAll('[data-en]')], {
+          beiRichtig: () => ctx.sprich(`${ZAHLWOERTER[a.anzahl]} ${a.anzahl === 1 ? `${a.farbe} ${a.form}` : ziel}.`),
+        });
+        ctx.sprich(frage);
+      }
+    },
+  },
+};
+
+// ---------- Farben & Formen: Aufgaben und Bilder ----------
+const FORM_FARBE = { red: '#e53935', blue: '#1e66d0', yellow: '#fbc02d', green: '#2e9d48', orange: '#fb8c00', purple: '#8e44ad', pink: '#f06292' };
+const FORM_PFAD = {
+  circle: '<circle cx="50" cy="50" r="38"/>',
+  square: '<rect x="14" y="14" width="72" height="72" rx="6"/>',
+  triangle: '<path d="M50 10 L90 86 H10 Z"/>',
+  star: '<path d="M50 8 L61 38 L93 38 L67 57 L77 89 L50 70 L23 89 L33 57 L7 38 L39 38 Z"/>',
+  heart: '<path d="M50 88 C20 66 6 50 6 32 C6 18 17 9 29 9 C38 9 46 14 50 22 C54 14 62 9 71 9 C83 9 94 18 94 32 C94 50 80 66 50 88 Z"/>',
+};
+
+export function formSvg(form, farbe, klasse = '') {
+  return `<svg class="form ${klasse}" viewBox="0 0 100 100" aria-hidden="true"><g fill="${FORM_FARBE[farbe]}">${FORM_PFAD[form]}</g></svg>`;
+}
+
+function formAufgabe(art) {
+  const farbe = zufall(FORM_FARBEN);
+  const form = zufall(FORMEN).en;
+  if (art === 'tippe') {
+    // Ablenker teilen Farbe ODER Form – man muss beides verstehen
+    const felder = [{ form, farbe }];
+    let schutz = 0;
+    while (felder.length < 6 && schutz++ < 200) {
+      const f = Math.random() < 0.5
+        ? { form, farbe: zufall(FORM_FARBEN) }
+        : Math.random() < 0.6 ? { form: zufall(FORMEN).en, farbe } : { form: zufall(FORMEN).en, farbe: zufall(FORM_FARBEN) };
+      if (!felder.some((x) => x.form === f.form && x.farbe === f.farbe)) felder.push(f);
+    }
+    const gemischt = mische(felder);
+    return { art, form, farbe, felder: gemischt, loesung: gemischt.findIndex((f) => f.form === form && f.farbe === farbe) };
+  }
+  if (art === 'beschreibe') {
+    const satz = (fa, fo) => `It's ${/^[aeiou]/.test(fa) ? 'an' : 'a'} ${fa} ${fo}.`;
+    const andereFarbe = zufall(FORM_FARBEN.filter((f) => f !== farbe));
+    const andereForm = zufall(FORMEN.filter((f) => f.en !== form)).en;
+    const saetze = mische([satz(farbe, form), satz(andereFarbe, form), satz(farbe, andereForm)]);
+    return { art, form, farbe, saetze, loesung: saetze.indexOf(satz(farbe, form)) };
+  }
+  // zaehle: 1–6 gesuchte Formen zwischen anderen
+  const anzahl = 1 + Math.floor(Math.random() * 6);
+  const felder = Array.from({ length: anzahl }, () => ({ form, farbe }));
+  const extra = 3 + Math.floor(Math.random() * 4);
+  for (let i = 0; i < extra; i++) {
+    let f;
+    do { f = { form: zufall(FORMEN).en, farbe: zufall(FORM_FARBEN) }; } while (f.form === form && f.farbe === farbe);
+    felder.push(f);
+  }
+  const wahl = new Set([anzahl]);
+  while (wahl.size < 4) {
+    const z = anzahl + zufall([-2, -1, 1, 2, 3]);
+    if (z >= 1 && z <= 9) wahl.add(z);
+  }
+  return { art, form, farbe, anzahl, felder: mische(felder), wahl: [...wahl].sort((x, y) => x - y) };
+}
