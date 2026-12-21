@@ -224,6 +224,67 @@ svg.form.riesig { width: 150px; height: 150px; }
 .ende .bild.emoji { font-size: 32px; vertical-align: middle; }
 .gross-sterne { font-size: 64px; color: #f5a800; letter-spacing: 6px; }
 
+
+/* ---------- Gliederung: Bereiche, Stufen ---------- */
+.thema { position: relative; }
+.bereiche { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.mini-bilder { font-family: var(--emoji); font-size: 17px; letter-spacing: 1px; opacity: .85; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: clip; }
+.klasse { position: absolute; top: 6px; right: 8px; font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 99px; background: var(--akzent); color: #fff; }
+.stufe { align-self: stretch; max-width: 980px; width: 100%; margin: 6px auto 0; font-size: 20px; display: flex; align-items: baseline; gap: 10px; }
+.stufe span { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; padding: 3px 8px; border-radius: 8px; background: var(--text); color: var(--karte); }
+.stufe small { font-size: 14px; color: var(--leise); font-weight: 500; }
+.bild.text { font-size: 44px; min-width: 76px; padding: 4px 8px; border: 3px solid currentColor; border-radius: 12px; }
+.bild.gross.text { font-size: 64px; }
+.bild.riesig.text { font-size: 84px; }
+.wortleiste span.text { font-size: 15px; }
+
+/* ---------- Stufe 2: Sätze ---------- */
+.satzzeile { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; min-height: 54px; max-width: 860px; }
+.satzluecke { min-width: 64px; height: 50px; padding: 0 6px; display: grid; place-items: center; border-bottom: 4px solid var(--text); font-size: 26px; font-weight: 800; }
+.satzluecke.voll { animation: huepfen .3s; }
+.satzzeile.geschafft .satzluecke { color: var(--gut); border-bottom-color: var(--gut); }
+.stein.wortstein { width: auto; min-width: 70px; padding: 0 14px; font-size: 24px; }
+.satz-gross { margin: 0; font-size: 28px; font-weight: 800; text-align: center; max-width: 860px; }
+.satz-gross small { display: block; font-size: 17px; font-weight: 500; color: var(--leise); }
+.lueckenwort { display: inline-block; min-width: 90px; color: var(--akzent); }
+.lueckenwort.gefuellt { color: var(--gut); text-decoration: underline; animation: huepfen .4s; }
+.raster.drei { grid-template-columns: repeat(3, 1fr); max-width: 760px; }
+.raster.drei .bildwahl .bild.emoji { font-size: 84px; }
+.gespraech { display: flex; align-items: center; gap: 14px; max-width: 760px; }
+.sprechblase { position: relative; padding: 14px 20px; border: var(--rand); border-radius: var(--rund); background: var(--karte); box-shadow: var(--schatten); font-size: 26px; }
+.sprechblase small { display: block; font-size: 15px; color: var(--leise); }
+.sprechblase::before { content: ""; position: absolute; left: -12px; top: 50%; width: 20px; height: 20px; background: inherit; border-left: var(--rand); border-bottom: var(--rand); transform: translateY(-50%) rotate(45deg); }
+.wahl.antwort { font-size: 22px; min-height: 60px; }
+
+/* Weg-Spiel: Stadtplan mit einer Hauptstraße und drei Kreuzungen */
+.stadtplan {
+  display: grid; grid-template-columns: 1fr 84px 1fr; grid-auto-rows: 74px;
+  width: 100%; max-width: 560px; border: var(--rand); border-radius: var(--rund); overflow: hidden;
+  background: #cfe8b8; box-shadow: var(--schatten);
+}
+.stadtplan > div { position: relative; display: flex; align-items: center; justify-content: center; }
+.stadtplan .strasse { background: linear-gradient(90deg, transparent 22px, #8a8f98 22px, #8a8f98 62px, transparent 62px); }
+.stadtplan .strasse.oben { background: linear-gradient(90deg, transparent 22px, #8a8f98 22px, #8a8f98 62px, transparent 62px) bottom / 100% 40% no-repeat; }
+.stadtplan .kreuz-h { background-image: linear-gradient(180deg, transparent 17px, #8a8f98 17px, #8a8f98 57px, transparent 57px); }
+.stadtplan .kreuzung { background: #8a8f98; }
+.stadtplan .seite-l { justify-content: flex-start; }
+.stadtplan .seite-r { justify-content: flex-end; }
+.stadtplan .ampel { font-family: var(--emoji); font-size: 26px; position: absolute; right: -6px; top: -6px; }
+.stadtplan .start { flex-direction: column; gap: 0; }
+.stadtplan .start .bild.emoji { font-size: 34px; }
+.stadtplan .pfeil { font-size: 18px; line-height: 1; color: #fff; }
+.wahl.ort { min-height: 0; height: 66px; min-width: 76px; padding: 2px 8px; margin: 0 4px; gap: 0; }
+.wahl.ort .bild.emoji { font-size: 34px; }
+.wahl.ort small { font-size: 12px; font-weight: 700; }
+.wahl.ort:disabled { opacity: 1; cursor: default; }
+.wahl.ort.gesucht { background: var(--haupt); animation: huepfen 1s infinite; }
+.stadtplan.klein { grid-auto-rows: 58px; max-width: 520px; }
+.stadtplan.klein .kreuz-h { background-image: linear-gradient(180deg, transparent 13px, #8a8f98 13px, #8a8f98 45px, transparent 45px); }
+.stadtplan.klein .wahl.ort { height: 52px; }
+.stadtplan.klein .wahl.ort .bild.emoji { font-size: 26px; }
+.stadtplan.klein .start .bild.emoji { font-size: 26px; }
+@media (max-width: 700px) { .raster.drei { grid-template-columns: repeat(2, 1fr); } }
+
 /* ============================================================
    COMIC: bunt, dicke Ränder, Himmel mit Punkten
    ============================================================ */
@@ -237,33 +298,44 @@ body.optik-comic {
 .optik-comic .thema:nth-child(4n) { background: #e3dcff; }
 
 /* ============================================================
-   EDEL: dunkles Nachtblau, cremefarbene Karten, Gold
+   EDEL: Vokabelheft – cremefarbenes Papier, blaue Linien,
+   rote Mittellinie (links Englisch, rechts Deutsch), Tinte
    ============================================================ */
 body.optik-edel {
-  --text: #1d2433;
-  --leise: #6f7482;
-  --karte: #fbf8f1;
-  --knopf: #fbf8f1;
-  --akzent: #b8913a;
-  --haupt: #e7cf8e;
-  --gut: #3c8a5f;
-  --schlecht: #b0413e;
-  --rand: 1px solid rgba(184, 145, 58, .55);
-  --schatten: 0 6px 18px rgba(0, 0, 0, .28);
-  --rund: 14px;
+  --text: #1f2d4d;
+  --leise: #66708a;
+  --karte: #fffdf6;
+  --knopf: #fffdf6;
+  --akzent: #c0392b;
+  --haupt: #f4e3a1;
+  --gut: #2f7d55;
+  --schlecht: #b03a32;
+  --rand: 1px solid rgba(31, 45, 77, .28);
+  --schatten: 0 2px 0 rgba(31, 45, 77, .12), 0 6px 14px rgba(31, 45, 77, .12);
+  --rund: 6px;
   --schrift: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  background: radial-gradient(ellipse at 50% 0%, #2c3a5a 0%, #172036 55%, #0d1322 100%) fixed;
+  background-color: #fbf6e8;
+  background-image:
+    linear-gradient(90deg, transparent calc(50% - 1px), rgba(192, 57, 43, .35) calc(50% - 1px), rgba(192, 57, 43, .35) calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(90deg, transparent 54px, rgba(192, 57, 43, .45) 54px, rgba(192, 57, 43, .45) 56px, transparent 56px),
+    repeating-linear-gradient(180deg, transparent 0, transparent 31px, rgba(70, 110, 190, .22) 31px, rgba(70, 110, 190, .22) 32px);
+  background-attachment: fixed;
 }
-.optik-edel .titel, .optik-edel .begruessung, .optik-edel .anweisung, .optik-edel .fortschritt, .optik-edel .blitz-kopf, .optik-edel .wortleiste { color: #f3ead2; }
-.optik-edel .titel small, .optik-edel .begruessung small, .optik-edel .anweisung small, .optik-edel .buehne > .leise { color: #b9b2a0; }
-.optik-edel .fortschritt i { border-color: #f3ead2; }
-.optik-edel .sterne, .optik-edel .gross-sterne { color: #e2bd5c; }
-.optik-edel .luecke { border-bottom-color: #f3ead2; color: #f3ead2; }
-.optik-edel .luecke.fest { color: #f3ead2; }
-.optik-edel .wahl, .optik-edel .thema, .optik-edel .uebung { font-weight: 600; }
-.optik-edel .knopf:active, .optik-edel .wahl:active, .optik-edel .thema:active, .optik-edel .uebung:active { transform: scale(.97); }
-.optik-edel .memo:not(.offen) { background: linear-gradient(135deg, #2c3a5a, #1d2740); color: #e2bd5c; }
-.optik-edel .optik-wahl button[aria-pressed="true"] { background: #1d2433; color: #f3ead2; }
+.optik-edel .leiste { background: rgba(251, 246, 232, .92); border-bottom: 2px solid rgba(31, 45, 77, .15); }
+.optik-edel .titel { font-weight: 600; letter-spacing: .5px; }
+.optik-edel .titel small { font-style: italic; }
+.optik-edel .wahl, .optik-edel .thema, .optik-edel .uebung, .optik-edel .knopf { font-weight: 600; }
+.optik-edel .knopf:active, .optik-edel .wahl:active, .optik-edel .thema:active, .optik-edel .uebung:active { transform: scale(.98); }
+.optik-edel .thema, .optik-edel .uebung { border-top: 3px solid rgba(70, 110, 190, .55); }
+.optik-edel .anweisung { font-style: italic; color: #1a3a7a; }
+.optik-edel .anweisung small { font-style: normal; }
+.optik-edel .sterne, .optik-edel .gross-sterne, .optik-edel .sterne-klein { color: #c79a1e; }
+.optik-edel .stufe span { background: #1a3a7a; }
+.optik-edel .karteikarte .hinten { background: #fff6d6; }
+.optik-edel .memo:not(.offen) { background: repeating-linear-gradient(180deg, #fffdf6 0 15px, rgba(70, 110, 190, .25) 15px 16px); color: #1a3a7a; }
+.optik-edel .optik-wahl button[aria-pressed="true"] { background: #1a3a7a; color: #fffdf6; }
+.optik-edel .wahl.richtig, .optik-edel .memo.paar { background: #2f7d55; }
+.optik-edel .stadtplan { background: #e8efd9; }
 
 /* ============================================================
    DOS: blauer Bildschirm, graue Leiste, Schreibmaschinen-Schrift
@@ -304,7 +376,7 @@ body.optik-dos {
 .optik-dos .anweisung small { color: #aaaaaa; text-transform: none; }
 .optik-dos .memo:not(.offen) { background: #5555ff; }
 /* Bilder wie auf einem alten Bildschirm: wenige Farben, grünlich */
-.optik-dos .bild.emoji, .optik-dos .wortleiste { filter: grayscale(1) contrast(1.6) brightness(1.1) sepia(1) hue-rotate(50deg) saturate(3); }
+.optik-dos .bild.emoji, .optik-dos .wortleiste, .optik-dos .mini-bilder { filter: grayscale(1) contrast(1.6) brightness(1.1) sepia(1) hue-rotate(50deg) saturate(3); }
 .optik-dos .bild.klecks { border-radius: 0; box-shadow: 4px 4px 0 #000; }
 .optik-dos .avatar { border-radius: 0; }
 .optik-dos .fortschritt i { border-radius: 0; border-color: #fff; }
@@ -313,3 +385,8 @@ body.optik-dos {
 .optik-dos .fortschritt .jetzt { animation: dos-blinken 1s steps(1) infinite; }
 @keyframes dos-blinken { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.optik-dos .stadtplan { background: #000; border: 2px solid #fff; }
+.optik-dos .klasse { background: #ffff55; color: #000; border-radius: 0; }
+.optik-dos .sprechblase::before { display: none; }
+.optik-dos .stufe span { background: #aaaaaa; color: #000; border-radius: 0; }
