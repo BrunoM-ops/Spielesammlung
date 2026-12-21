@@ -84,17 +84,18 @@ export function erstelleLernstand(playerId, name = '') {
       return neu && alt > 0 ? 'neu' : neu ? 'erster' : false;
     },
 
-    /** Wie viele Malaufgaben (1·1 bis 10·10) sitzen schon? */
-    zaehleSitzt() {
+    /** Wie viele Malaufgaben (1·1 bis 10·10 bzw. 20·20) sitzen schon? */
+    zaehleSitzt(groesse = 10) {
       let n = 0;
-      for (let a = 1; a <= 10; a++) for (let b = 1; b <= 10; b++) if ((ich.aufgaben[`${a}x${b}`]?.box ?? 0) >= SITZT) n++;
+      for (let a = 1; a <= groesse; a++) for (let b = 1; b <= groesse; b++) if ((ich.aufgaben[`${a}x${b}`]?.box ?? 0) >= SITZT) n++;
       return n;
     },
 
     /** Die schwächsten Malaufgaben (für „Schwierige Aufgaben üben“). */
-    schwaechste(anzahl = 10) {
+    schwaechste(anzahl = 10, groesse = 10) {
       const alle = [];
-      for (let a = 1; a <= 10; a++) for (let b = 1; b <= 10; b++) {
+      for (let a = 1; a <= groesse; a++) for (let b = 1; b <= groesse; b++) {
+        if (groesse > 10 && a <= 10 && b <= 10) continue; // große Tafel: nur das große 1×1
         const i = ich.aufgaben[`${a}x${b}`];
         if (!i) continue;
         alle.push({ a, b, wert: i.box * 10 + (i.ok / i.n) * 5 - Math.min(5, i.ms / 1000) });

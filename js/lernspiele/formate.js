@@ -85,7 +85,7 @@ function stelleFrage(bereich, a, { eingabe, verteiler, optik, versuche = 1, zeig
     const modus = eingabe === 'wahl' || !/^\d+$/.test(String(a.antwort)) ? 'wahl' : 'zahl';
     const optionen = modus === 'wahl' ? mischen(a.optionen ?? [a.antwort]) : [];
 
-    bereich.innerHTML = `<div class="aufgabe">${frageHtml(a)}</div>
+    bereich.innerHTML = `<div class="aufgabe${String(a.frage).length > 14 ? ' lang' : ''}">${frageHtml(a)}</div>
       <p class="hilfe-text"></p>
       ${modus === 'zahl' ? zahlenfeldHtml() : wahlHtml(optionen)}`;
     const feld = bereich.querySelector('.aufgabe');
