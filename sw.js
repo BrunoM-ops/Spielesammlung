@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v17';
+const VERSION = 'v18';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -77,6 +77,14 @@ const DATEIEN = [
   'modules/englisch/uebungen.js',
   'modules/englisch/woerter.js',
   'modules/englisch/klang.js',
+  'modules/englisch/inhalte/ich.js',
+  'modules/englisch/inhalte/zuhause.js',
+  'modules/englisch/inhalte/schule.js',
+  'modules/englisch/inhalte/essen.js',
+  'modules/englisch/inhalte/tiere.js',
+  'modules/englisch/inhalte/hobbys.js',
+  'modules/englisch/inhalte/unterwegs.js',
+  'modules/englisch/inhalte/feste.js',
   'modules/blockfall/index.html',
   'modules/blockfall/blockfall.css',
   'modules/blockfall/spiel.js',

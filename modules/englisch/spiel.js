@@ -20,8 +20,8 @@ import { ladeSpielstand, speichereSpielstand, ladeZwischenstand, speichereZwisch
 import { richteHausknopfEin } from '../../js/hausknopf.js';
 import { erstelleSteuerung } from '../../js/input.js';
 import { profil } from '../../js/profile.js';
-import { THEMEN } from './woerter.js';
-import { UEBUNGEN, mische, html, formSvg } from './uebungen.js';
+import { BEREICHE, THEMEN } from './woerter.js';
+import { UEBUNGEN, mische, html } from './uebungen.js';
 import { sprich, schweige, spiele, kannSprechen } from './klang.js';
 
 const GAME = 'englisch';
@@ -29,11 +29,16 @@ const $ = (id) => document.getElementById(id);
 const start = leseStartParameter();
 const spieler = profil(start.player);
 
-// Sonder-Thema „Beschreiben“ (Farben & Formen) – nutzt keine Wortliste
-const BESCHREIBEN = { id: 'describe', en: 'Describe it', de: 'Beschreiben', bild: 'formen', klasse: 3, woerter: [], uebungen: ['formen'] };
-const THEMEN_ALLE = [...THEMEN, BESCHREIBEN];
-const UEBUNGEN_WORT = ['karten', 'hoeren', 'benennen', 'schreiben', 'memory', 'blitz'];
-const uebungenVon = (t) => t.uebungen ?? UEBUNGEN_WORT;
+// Stufe 1 = Wörter, Stufe 2 = Sätze (Vertiefung). „Farben & Formen“ hat nur eine Übung.
+const STUFE_1 = ['karten', 'hoeren', 'benennen', 'schreiben', 'memory', 'blitz'];
+const stufe1 = (t) => t.nurUebungen ?? STUFE_1;
+const stufe2 = (t) => (t.nurUebungen ? [] : [
+  ...(t.saetze?.length ? ['puzzle', 'luecke', 'satzbild'] : []),
+  ...(t.dialog?.length ? ['dialog'] : []),
+  ...(t.weg ? ['weg'] : []),
+]);
+const uebungenVon = (t) => [...stufe1(t), ...stufe2(t)];
+const bereichVon = (t) => BEREICHE.find((b) => b.id === t.bereich);
 
 // Wort-Nachschlagen über alle Themen
 const WOERTERBUCH = new Map();
@@ -60,7 +65,7 @@ document.querySelectorAll('[data-optik]').forEach((b) => b.addEventListener('cli
 setzeOptik(optik);
 
 // ---------- Zustand ----------
-let seite = 'themen'; // 'themen' | 'uebungen' | 'runde' | 'ende'
+let seite = 'bereiche'; // 'bereiche' | 'themen' | 'uebungen' | 'runde' | 'ende' | 'frage'
 let thema = null;
 let uebung = null;
 let runde = null;
@@ -83,7 +88,8 @@ const zurSammlung = richteHausknopfEin($('haus'), {
 $('zurueck').addEventListener('click', zurueck);
 function zurueck() {
   if (seite === 'runde' || seite === 'ende') { raeumeAuf(); runde = null; loescheZwischenstand(GAME); zeigeUebungen(thema); }
-  else if (seite === 'uebungen') zeigeThemen();
+  else if (seite === 'uebungen') zeigeThemen(bereichVon(thema));
+  else if (seite === 'themen') zeigeBereiche();
   else zurSammlung();
 }
 
@@ -123,13 +129,15 @@ function bewegeFokus(richtung) {
 
 // ---------- Anzeige-Helfer ----------
 const sterneText = (n, max = 3) => `${'★'.repeat(n)}<span class="leer">${'★'.repeat(Math.max(0, max - n))}</span>`;
-const themaBild = (t) => (t.bild === 'formen' ? `<span class="bild">${formSvg('star', 'blue')}</span>` : `<span class="bild emoji">${t.bild}</span>`);
+const themaBild = (t) => `<span class="bild emoji">${t.bild}</span>`;
 const themaSterne = (t) => uebungenVon(t).reduce((s, u) => s + (meins.sterne[`${t.id}:${u}`] ?? 0), 0);
+const themaMax = (t) => uebungenVon(t).length * 3;
 const gesamtSterne = () => Object.values(meins.sterne).reduce((s, n) => s + n, 0);
+const klasseHinweis = (t) => (t.klasse > 3 ? `<span class="klasse">ab Kl. ${t.klasse}</span>` : '');
 
 function setzeKopf(titel) {
   $('titel').innerHTML = titel;
-  $('zurueck').hidden = seite === 'themen';
+  $('zurueck').hidden = seite === 'bereiche';
   $('stern-zahl').textContent = gesamtSterne();
 }
 
@@ -139,49 +147,76 @@ function fokusErster() {
   k?.focus({ preventScroll: true });
 }
 
-// ---------- Seite 1: Themen ----------
-function zeigeThemen() {
+// ---------- Seite 1: Bereiche ----------
+function zeigeBereiche() {
   raeumeAuf();
-  seite = 'themen';
-  setzeKopf('English <small>Klasse 3</small>');
+  seite = 'bereiche';
+  setzeKopf('English <small>ab Klasse 3</small>');
   $('inhalt').innerHTML = `
     <p class="begruessung"><span class="avatar" style="--farbe:${spieler.farbe}">${spieler.symbol}</span>
       Hello ${html(spieler.gast ? 'friend' : spieler.name)}! <small>Was möchtest du heute üben?</small></p>
-    <div class="themen">${THEMEN_ALLE.map((t, i) => {
-      const max = uebungenVon(t).length * 3;
-      return `<button type="button" class="thema" data-thema="${t.id}" ${i === 0 ? 'data-start' : ''}>
-        ${themaBild(t)}
-        <b>${html(t.en)}</b><small>${html(t.de)}</small>
-        <span class="sterne-klein">★ ${themaSterne(t)}/${max}</span>
+    <div class="themen bereiche">${BEREICHE.map((b, i) => {
+      const haben = b.themen.reduce((s, t) => s + themaSterne(t), 0);
+      const max = b.themen.reduce((s, t) => s + themaMax(t), 0);
+      return `<button type="button" class="thema bereich" data-bereich="${b.id}" ${i === 0 ? 'data-start' : ''}>
+        <span class="bild emoji">${b.bild}</span>
+        <b>${html(b.en)}</b><small>${html(b.de)}</small>
+        <span class="mini-bilder" aria-hidden="true">${b.themen.map((t) => t.bild).join('')}</span>
+        <span class="sterne-klein">★ ${haben}/${max}</span>
       </button>`;
     }).join('')}</div>`;
+  $('inhalt').querySelectorAll('[data-bereich]').forEach((k) => k.addEventListener('click', () => zeigeThemen(BEREICHE.find((b) => b.id === k.dataset.bereich))));
+  fokusErster();
+}
+
+// ---------- Seite 2: Themen eines Bereichs ----------
+function zeigeThemen(b) {
+  raeumeAuf();
+  seite = 'themen';
+  setzeKopf(`${html(b.en)} <small>${html(b.de)}</small>`);
+  $('inhalt').innerHTML = `
+    <div class="themen">${b.themen.map((t, i) => `
+      <button type="button" class="thema" data-thema="${t.id}" ${i === 0 ? 'data-start' : ''}>
+        ${klasseHinweis(t)}
+        ${themaBild(t)}
+        <b>${html(t.en)}</b><small>${html(t.de)}</small>
+        <span class="sterne-klein">★ ${themaSterne(t)}/${themaMax(t)}</span>
+      </button>`).join('')}
+    </div>`;
   $('inhalt').querySelectorAll('[data-thema]').forEach((k) => k.addEventListener('click', () => {
-    const t = THEMEN_ALLE.find((x) => x.id === k.dataset.thema);
-    if (t.uebungen?.length === 1) starteRunde(t, t.uebungen[0]);
+    const t = THEMEN.find((x) => x.id === k.dataset.thema);
+    if (t.nurUebungen?.length === 1) starteRunde(t, t.nurUebungen[0]);
     else zeigeUebungen(t);
   }));
   fokusErster();
 }
 
-// ---------- Seite 2: Übungen eines Themas ----------
+// ---------- Seite 3: Übungen eines Themas (Stufe 1 und 2) ----------
+function uebungsKnopf(t, id, erster) {
+  const u = UEBUNGEN[id];
+  const s = meins.sterne[`${t.id}:${id}`] ?? 0;
+  const rekord = id === 'blitz' && meins.blitz[t.id] ? `<span class="rekord">Rekord: ${meins.blitz[t.id]}</span>` : '';
+  return `<button type="button" class="uebung" data-uebung="${id}" ${erster ? 'data-start' : ''}>
+    <span class="bild emoji">${u.bild}</span>
+    <span class="text"><b>${html(u.name)}</b><small class="en">${html(u.en)}</small><small>${html(u.info)}</small></span>
+    <span class="sterne">${sterneText(s)}${rekord}</span>
+  </button>`;
+}
+
 function zeigeUebungen(t) {
   raeumeAuf();
   thema = t;
-  if (t.uebungen?.length === 1) { zeigeThemen(); return; }
+  if (t.nurUebungen?.length === 1) { zeigeThemen(bereichVon(t)); return; }
   seite = 'uebungen';
   setzeKopf(`${html(t.en)} <small>${html(t.de)}</small>`);
+  const s2 = stufe2(t);
   $('inhalt').innerHTML = `
-    <div class="wortleiste" aria-label="Wörter im Thema">${t.woerter.map((w) => `<span title="${html(w.en)}">${w.farbe ? `<i class="punkt" style="background:${w.farbe}"></i>` : w.zahl ?? w.bild}</span>`).join('')}</div>
-    <div class="uebungen">${uebungenVon(t).map((id, i) => {
-      const u = UEBUNGEN[id];
-      const s = meins.sterne[`${t.id}:${id}`] ?? 0;
-      const rekord = id === 'blitz' && meins.blitz[t.id] ? `<span class="rekord">Rekord: ${meins.blitz[t.id]}</span>` : '';
-      return `<button type="button" class="uebung" data-uebung="${id}" ${i === 0 ? 'data-start' : ''}>
-        <span class="bild emoji">${u.bild}</span>
-        <span class="text"><b>${html(u.name)}</b><small class="en">${html(u.en)}</small><small>${html(u.info)}</small></span>
-        <span class="sterne">${sterneText(s)}${rekord}</span>
-      </button>`;
-    }).join('')}</div>`;
+    <div class="wortleiste" aria-label="Wörter im Thema">${t.woerter.map((w) => `<span title="${html(w.en)}">${w.farbe ? `<i class="punkt" style="background:${w.farbe}"></i>` : html(w.text ?? w.zahl ?? w.bild)}</span>`).join('')}</div>
+    <h2 class="stufe"><span>Stufe 1</span> Wörter <small>Words</small></h2>
+    <div class="uebungen">${stufe1(t).map((id, i) => uebungsKnopf(t, id, i === 0)).join('')}</div>
+    ${s2.length ? `
+      <h2 class="stufe"><span>Stufe 2</span> Sätze <small>Sentences – wenn du die Wörter kennst</small></h2>
+      <div class="uebungen">${s2.map((id) => uebungsKnopf(t, id, false)).join('')}</div>` : ''}`;
   $('inhalt').querySelectorAll('[data-uebung]').forEach((k) => k.addEventListener('click', () => starteRunde(t, k.dataset.uebung)));
   fokusErster();
 }
@@ -202,7 +237,7 @@ function starteRunde(t, id) {
   uebung = id;
   const u = UEBUNGEN[id];
   const woerter = id === 'karten' ? t.woerter : waehleWoerter(t);
-  runde = { ...u.erzeuge(woerter, t.woerter), nr: 0, richtig: 0, fehler: 0 };
+  runde = { ...u.erzeuge(woerter, t.woerter, t), nr: 0, richtig: 0, fehler: 0 };
   zeigeRunde();
 }
 
@@ -302,16 +337,16 @@ function rundeEnde() {
       </div>
     </section>`;
   $('nochmal').addEventListener('click', () => starteRunde(thema, uebung));
-  $('andere').addEventListener('click', () => { runde = null; thema.uebungen?.length === 1 ? zeigeThemen() : zeigeUebungen(thema); });
+  $('andere').addEventListener('click', () => { runde = null; thema.nurUebungen ? zeigeThemen(bereichVon(thema)) : zeigeUebungen(thema); });
   fokusErster();
   runde = null;
 }
 
 // ---------- Weiterspielen? ----------
 function zeigeWeiterFrage(z) {
-  const t = THEMEN_ALLE.find((x) => x.id === z.daten.thema);
+  const t = THEMEN.find((x) => x.id === z.daten.thema);
   const u = UEBUNGEN[z.daten.uebung];
-  if (!t || !u || !z.daten.runde) { loescheZwischenstand(GAME); zeigeThemen(); return; }
+  if (!t || !u || !z.daten.runde) { loescheZwischenstand(GAME); zeigeBereiche(); return; }
   seite = 'frage';
   setzeKopf('English');
   $('inhalt').innerHTML = `
@@ -324,7 +359,7 @@ function zeigeWeiterFrage(z) {
         <button type="button" class="knopf haupt" id="fortsetzen" data-start>▶ Weiter</button>
       </div>
     </section>`;
-  $('neu').addEventListener('click', () => { loescheZwischenstand(GAME); zeigeThemen(); });
+  $('neu').addEventListener('click', () => { loescheZwischenstand(GAME); zeigeBereiche(); });
   $('fortsetzen').addEventListener('click', () => {
     thema = t; uebung = z.daten.uebung; runde = z.daten.runde;
     loescheZwischenstand(GAME);
@@ -335,7 +370,7 @@ function zeigeWeiterFrage(z) {
 
 const offen = ladeZwischenstand(GAME);
 if (offen && (offen.player ?? 'gast') === start.player) zeigeWeiterFrage(offen);
-else zeigeThemen();
+else zeigeBereiche();
 
 // Zum Testen in der Konsole
 window.englisch = { stand, THEMEN };
