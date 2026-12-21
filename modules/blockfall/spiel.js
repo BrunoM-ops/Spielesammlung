@@ -560,7 +560,7 @@ function zeigeEinstellungen() {
           </div>
         </div>
         <div class="reihe unten">
-          <button type="button" class="knopf gross leise" data-aktion="sammlung">Zur Spielesammlung</button>
+          <button type="button" class="knopf gross neben" data-aktion="sammlung">Zur Spielesammlung</button>
           <button type="button" class="knopf gross haupt" data-aktion="start" data-start>▶ Los geht's</button>
         </div>
       </div>`;
@@ -575,7 +575,7 @@ function zeigePause() {
         <p class="werte-zeile">${R.MODI[s.modus].name} · Level ${s.level} · ${zahl(s.punkte)} Punkte · ${s.reihen} Reihen</p>
         ${STEUER_HILFE}
         <div class="reihe unten">
-          <button type="button" class="knopf gross leise" data-aktion="einstellungen">Neues Spiel</button>
+          <button type="button" class="knopf gross neben" data-aktion="einstellungen">Neues Spiel</button>
           <button type="button" class="knopf gross haupt" data-aktion="weiter" data-start>▶ Weiterspielen</button>
         </div>
       </div>`;
@@ -591,7 +591,7 @@ function zeigeWeiterFrage(z) {
         <p class="werte-zeile">${R.MODI[d.modus]?.name ?? ''} · Level ${d.level} · ${zahl(d.punkte)} Punkte · ${d.reihen} Reihen</p>
         <p class="leise">Das Spiel wurde ${wannGespeichert(z.gespeichert)} gemerkt.</p>
         <div class="reihe unten">
-          <button type="button" class="knopf gross leise" data-aktion="verwerfen">Neues Spiel</button>
+          <button type="button" class="knopf gross neben" data-aktion="verwerfen">Neues Spiel</button>
           <button type="button" class="knopf gross haupt" data-aktion="fortsetzen" data-start>▶ Weiterspielen</button>
         </div>
       </div>`;
@@ -616,7 +616,7 @@ function zeigeEnde(sterne, rekord) {
           <dt>4 auf einmal</dt><dd>${s.vierer}×</dd>
         </dl>
         <div class="reihe unten">
-          <button type="button" class="knopf gross leise" data-aktion="einstellungen">Einstellungen</button>
+          <button type="button" class="knopf gross neben" data-aktion="einstellungen">Einstellungen</button>
           <button type="button" class="knopf gross haupt" data-aktion="start" data-start>▶ Nochmal</button>
         </div>
       </div>`;
