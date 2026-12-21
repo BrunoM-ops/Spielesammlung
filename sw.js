@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v18';
+const VERSION = 'v19';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -103,6 +103,9 @@ const DATEIEN = [
   'modules/deutsch/aufgaben.js',
   'modules/deutsch/tastatur.js',
   'modules/deutsch/klang.js',
+  'modules/deutsch/texte.js',
+  'modules/deutsch/werkstatt.js',
+  'modules/deutsch/stadtplan.js',
   'modules/ausbrecher/index.html',
   'modules/ausbrecher/ausbrecher.css',
   'modules/ausbrecher/spiel.js',

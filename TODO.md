@@ -19,6 +19,7 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 
 - [ ] Auf dem iPad testen: Ist die deutsche Stimme zum Vorlesen da (Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen)?
 - [ ] Wortlisten mit dem Grundwortschatz der Schule abgleichen und erweitern (`modules/deutsch/themen.js`).
+- [ ] Texte schreiben: weitere Schreibanlässe (Bildergeschichte mit Bildern, Fantasiegeschichte, Tagebuch), Lehrkraft/Eltern können eigene Texte im Schreibheft ansehen.
 - [ ] Ideen für später: Diktat nur mit Vorlesen (ohne Wort zu sehen), das/dass, Wörter mit V/v, Silbentrennung, eigene Wortlisten von Eltern.
 
 ## Ausbrecher (Breakout)
