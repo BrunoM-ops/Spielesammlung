@@ -5,6 +5,9 @@
 //  große Tasten mit ä, ö, ü und ß. Eine echte Tastatur geht auch.
 // ============================================================
 
+// Zusatzreihe zum Schreiben ganzer Texte
+const TEXT_REIHE = ['„', '“', ',', ' ', '.', '!', '?', ':'];
+
 const REIHEN = [
   ['q', 'w', 'e', 'r', 't', 'z', 'u', 'i', 'o', 'p', 'ü'],
   ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ö', 'ä'],
@@ -15,16 +18,17 @@ const REIHEN = [
  * erstelleTastatur(element, { taste(z), loeschen(), fertig() })
  * Gibt { setzeGross(bool), beenden() } zurück.
  */
-export function erstelleTastatur(el, { taste, loeschen, fertig }) {
+export function erstelleTastatur(el, { taste, loeschen, fertig, text = false }) {
   let gross = false;
+  const reihen = text ? [...REIHEN, TEXT_REIHE] : REIHEN;
 
   el.classList.add('tastatur');
-  el.innerHTML = REIHEN.map((reihe) => `<div class="t-reihe">${reihe.map((z) => {
-    const art = z === '⇧' ? 'umschalt' : z === '⌫' ? 'loeschen' : 'buchstabe';
-    const label = z === '⇧' ? 'Großbuchstabe' : z === '⌫' ? 'Löschen' : z;
-    return `<button type="button" class="t-taste ${art}" data-z="${z}" aria-label="${label}">${z}</button>`;
+  el.innerHTML = reihen.map((reihe) => `<div class="t-reihe">${reihe.map((z) => {
+    const art = z === '⇧' ? 'umschalt' : z === '⌫' ? 'loeschen' : z === ' ' ? 'leer' : /[a-zäöüß]/.test(z) ? 'buchstabe' : 'satzzeichen';
+    const label = z === '⇧' ? 'Großbuchstabe' : z === '⌫' ? 'Löschen' : z === ' ' ? 'Leertaste' : z;
+    return `<button type="button" class="t-taste ${art}" data-z="${z}" aria-label="${label}">${z === ' ' ? 'Leertaste' : z}</button>`;
   }).join('')}</div>`).join('')
-    + '<div class="t-reihe"><button type="button" class="t-taste fertig" data-z="ok">Fertig ✓</button></div>';
+    + (text ? '' : '<div class="t-reihe"><button type="button" class="t-taste fertig" data-z="ok">Fertig ✓</button></div>');
 
   function zeichneGross() {
     el.classList.toggle('gross', gross);
@@ -39,7 +43,7 @@ export function erstelleTastatur(el, { taste, loeschen, fertig }) {
     if (z === '⇧') { gross = !gross; zeichneGross(); return; }
     if (z === '⌫') { loeschen(); return; }
     if (z === 'ok') { fertig(); return; }
-    taste(gross && z !== 'ß' ? z.toUpperCase() : z);
+    taste(gross && /[a-zäöü]/.test(z) ? z.toUpperCase() : z);
     if (gross) { gross = false; zeichneGross(); } // wie beim iPad: nur ein Großbuchstabe
   }
 
@@ -58,7 +62,7 @@ export function erstelleTastatur(el, { taste, loeschen, fertig }) {
   function tasteRunter(e) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Backspace') { e.preventDefault(); loeschen(); return; }
-    if (e.key.length === 1 && /[a-zäöüß]/i.test(e.key)) { e.preventDefault(); taste(e.key); }
+    if (e.key.length === 1 && (/[a-zäöüß]/i.test(e.key) || (text && /[ .,!?:;„“"'()\-]/.test(e.key)))) { e.preventDefault(); taste(e.key); }
   }
 
   // Gamepad/Pfeiltasten: der Spielteil löst .click() aus (detail = 0)

@@ -25,6 +25,7 @@ import { THEMEN } from './themen.js';
 import { THEMA, aufgabenVon, aufgabeZu, moeglichkeiten, mitFuellung, falscheSchreibung, waehleAufgaben, erklaerung, satzWoerter, mische, zufall, istGross } from './aufgaben.js';
 import { erstelleTastatur } from './tastatur.js';
 import { spiele, klangAn, vorlesen, kannVorlesen } from './klang.js';
+import { richteWerkstattEin } from './werkstatt.js';
 
 const GAME_ID = 'deutsch';
 const start = leseStartParameter();
@@ -53,6 +54,7 @@ stand.fortschritt.spieler ??= {};
 const einst = {
   klasse: Math.min(4, start.difficulty),
   klang: true,
+  bereich: 'recht',   // 'recht' = Rechtschreibung, 'texte' = Texte schreiben
   ...(stand.fortschritt.einstellungen ?? {}),
   // Die Optik folgt wie bei den Spielen der Ansicht der Spielesammlung
   optik: { kacheln: 'comic', liste: 'edel', dos: 'dos' }[start.ansicht] ?? 'comic',
@@ -128,10 +130,12 @@ function wechsleAnsicht(name) {
   window.speechSynthesis?.cancel();
 }
 
-function zeigeThemen() {
+function zeigeThemen(bereich = einst.bereich) {
   wechsleAnsicht('themen');
   runde = null;
-  leiste({ titel: 'Richtig schreiben' });
+  if (bereich !== einst.bereich) { einst.bereich = bereich; speichern(); }
+  const texte = bereich === 'texte';
+  leiste({ titel: texte ? 'Texte schreiben' : 'Richtig schreiben' });
   const karte = (t, extra = '') => {
     const st = sterneVon(t.id);
     const passend = t.klasse <= einst.klasse;
@@ -147,18 +151,25 @@ function zeigeThemen() {
     <section class="themen-seite">
       <div class="hallo">
         <span class="avatar" style="--farbe:${html(spieler.farbe)}">${html(spieler.symbol)}</span>
-        <p>Hallo <b>${html(spieler.name)}</b>! Welche Rechtschreib-Falle willst du knacken?</p>
+        <p>Hallo <b>${html(spieler.name)}</b>! ${texte ? 'Worüber schreiben wir heute?' : 'Welche Rechtschreib-Falle willst du knacken?'}</p>
         <div class="klassen" role="group" aria-label="Klassenstufe">
           ${[1, 2, 3, 4].map((k) => `<button type="button" class="chip" data-klasse="${k}" aria-pressed="${k === einst.klasse}">Klasse ${k}</button>`).join('')}
         </div>
       </div>
+      <div class="bereiche" role="tablist" aria-label="Bereich">
+        <button type="button" class="bereich-tab" role="tab" data-bereich="recht" aria-selected="${!texte}"><span>Aa</span> Rechtschreibung</button>
+        <button type="button" class="bereich-tab" role="tab" data-bereich="texte" aria-selected="${texte}"><span>✍️</span> Texte schreiben</button>
+      </div>
       <div class="themen-gitter">
+        ${texte ? werkstatt.themenKarten() : `
         ${karte(MIX, `${themenDerKlasse().length} Themen`)}
         ${anzahlFehler ? karte(FEHLER, `${anzahlFehler} Wörter`) : ''}
-        ${THEMEN.map((t) => karte(t)).join('')}
+        ${THEMEN.map((t) => karte(t)).join('')}`}
       </div>
     </section>`;
   $('buehne').querySelectorAll('[data-thema]').forEach((b) => b.addEventListener('click', () => zeigeThema(b.dataset.thema)));
+  werkstatt.verbindeThemen($('buehne'));
+  $('buehne').querySelectorAll('[data-bereich]').forEach((b) => b.addEventListener('click', () => zeigeThemen(b.dataset.bereich)));
   $('buehne').querySelectorAll('[data-klasse]').forEach((b) => b.addEventListener('click', () => {
     einst.klasse = Number(b.dataset.klasse);
     speichern();
@@ -680,7 +691,7 @@ function beendeRunde() {
     </section>`;
   $('nochmal').addEventListener('click', () => starteRunde(r.thema, r.uebung));
   $('andere').addEventListener('click', () => zeigeThema(r.thema));
-  $('themen').addEventListener('click', zeigeThemen);
+  $('themen').addEventListener('click', () => zeigeThemen());
   runde = null;
   $('nochmal').focus();
 }
@@ -754,7 +765,7 @@ function bewegeFokus(richtung) {
 
 const steuerung = erstelleSteuerung({
   // Buchstaben, Löschen und Tab nicht als Spieltasten belegen – die braucht das Schreiben
-  tastenBelegung: { KeyW: null, KeyA: null, KeyS: null, KeyD: null, KeyX: null, KeyJ: null, KeyF: null, KeyC: null, KeyQ: null, Backspace: null, Tab: null },
+  tastenBelegung: { KeyW: null, KeyA: null, KeyS: null, KeyD: null, KeyX: null, KeyJ: null, KeyF: null, KeyC: null, KeyQ: null, Backspace: null, Tab: null, Space: null },
 });
 
 for (const r of ['links', 'rechts', 'hoch', 'runter']) {
@@ -783,6 +794,15 @@ steuerung.bei('zurueck', () => {
 // ============================================================
 //  START
 // ============================================================
+
+const werkstatt = richteWerkstattEin({
+  $, html, warte, spiele, vorlesen, kannVorlesen, meins, speichern, leiste, wechsleAnsicht, fokusErstes,
+  nachAufraeumen: (fn) => aufraeumen.push(fn),
+  setzeTippModus: (fn) => { tippModus = fn; aufraeumen.push(() => { tippModus = null; }); },
+  zeigeStart: zeigeThemen,
+  klasse: () => einst.klasse,
+  sterneDazu: (n) => { stand.sterne += n; },
+});
 
 const zurSammlung = richteHausknopfEin($('haus'), { speichern: speichereRunde });
 $('zurueck').addEventListener('click', () => zurueckAktion?.());
