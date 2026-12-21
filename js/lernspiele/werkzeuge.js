@@ -55,7 +55,11 @@ export function erstelleVerteiler() {
     const alle = knoepfe();
     if (!alle.length) return;
     const jetzt = document.activeElement;
-    if (!alle.includes(jetzt)) { alle.find((b) => b.matches('[data-start]'))?.focus() ?? alle[0].focus(); return; }
+    if (!alle.includes(jetzt)) {
+      // Startknopf, sonst der erste Knopf im Spiel – nicht der Haus-Knopf
+      (alle.find((b) => b.matches('[data-start]')) ?? alle.find((b) => b.closest('.buehne')) ?? alle[0]).focus();
+      return;
+    }
     const r = jetzt.getBoundingClientRect();
     const mx = r.left + r.width / 2, my = r.top + r.height / 2;
     const [dx, dy] = { links: [-1, 0], rechts: [1, 0], hoch: [0, -1], runter: [0, 1] }[richtung];
