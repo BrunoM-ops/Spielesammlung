@@ -1,0 +1,231 @@
+/* ============================================================
+   SNAKE – Anzeige, Knöpfe und Menüs
+   (das Spielfeld selbst wird auf die Leinwand gezeichnet)
+   Drei Optiken über die Klasse am <body>: optik-comic, optik-edel, optik-dos
+   ============================================================ */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #ffe1f0; }
+
+body {
+  /* Comic (Standard) – andere Optiken unten */
+  --schrift: "Avenir Next Rounded", "Avenir Next", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --text: #2b1d4a;
+  --leise: #6d5f8c;
+  --flaeche: #ffffff;
+  --rand: 3px solid #2b1d4a;
+  --schatten: 3px 3px 0 #2b1d4a;
+  --radius: 14px;
+  --knopf: #ffffff;
+  --knopf-text: #2b1d4a;
+  --haupt: #ffd23f;
+  --haupt-text: #2b1d4a;
+  --akzent: #ff6fa5;
+  --gewaehlt: #4cc3ff;
+  --gewaehlt-text: #2b1d4a;
+  font-family: var(--schrift);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+body.optik-edel {
+  --schrift: Georgia, "Times New Roman", serif;
+  --text: #f1e6c8;
+  --leise: rgba(241,230,200,.65);
+  --flaeche: rgba(14,30,20,.94);
+  --rand: 1px solid #c8a75a;
+  --schatten: 0 10px 30px rgba(0,0,0,.5);
+  --radius: 8px;
+  --knopf: #1b3526;
+  --knopf-text: #f1e6c8;
+  --haupt: #d4af37;
+  --haupt-text: #16130b;
+  --akzent: #d4af37;
+  --gewaehlt: #4f8a45;
+  --gewaehlt-text: #fffbe8;
+  background: #0b1a11;
+}
+
+body.optik-dos {
+  --schrift: "Courier New", Courier, monospace;
+  --text: #1f2a14;
+  --leise: #3d4f28;
+  --flaeche: #b4c98c;
+  --rand: 3px solid #1f2a14;
+  --schatten: 4px 4px 0 rgba(0,0,0,.45);
+  --radius: 4px;
+  --knopf: #c8daa2;
+  --knopf-text: #1f2a14;
+  --haupt: #1f2a14;
+  --haupt-text: #c8daa2;
+  --akzent: #1f2a14;
+  --gewaehlt: #1f2a14;
+  --gewaehlt-text: #c8daa2;
+  background: #151c2e;
+  text-transform: uppercase;
+}
+
+button { font: inherit; color: inherit; cursor: pointer; text-transform: inherit; }
+button:focus { outline: none; }
+button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
+
+#leinwand { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+/* ---------- Anzeige oben (z-index über den Menüs!) ---------- */
+.hud {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 4;
+  display: flex; align-items: center; gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 10px) 0 calc(env(safe-area-inset-left) + 10px);
+  pointer-events: none;
+  font-weight: 800;
+}
+.luecke { flex: 1; }
+.knopf, .feld {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 42px; padding: 0 12px;
+  border: var(--rand); border-radius: var(--radius);
+  background: var(--flaeche); color: var(--text);
+  box-shadow: var(--schatten);
+  font-size: 16px; white-space: nowrap;
+}
+.knopf { pointer-events: auto; }
+.knopf.rund { width: 44px; padding: 0; justify-content: center; }
+.knopf svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+.haus svg { stroke-width: 2.4; }
+.leise { color: var(--leise); font-weight: 700; font-size: 13px; }
+.feld b { font-variant-numeric: tabular-nums; }
+
+/* kleine, ruhige Optik-Wahl */
+.optik-wahl {
+  pointer-events: auto; display: inline-flex; height: 34px; padding: 2px; gap: 2px;
+  border: var(--rand); border-radius: var(--radius); background: var(--flaeche); box-shadow: var(--schatten);
+}
+.optik-wahl button {
+  border: 0; background: none; padding: 0 8px; border-radius: calc(var(--radius) - 4px);
+  font-weight: 800; font-size: 12px; color: var(--leise);
+}
+.optik-wahl button[aria-pressed="true"] { background: var(--haupt); color: var(--haupt-text); }
+
+#ton-knopf .aus { display: none; }
+#ton-knopf[aria-pressed="false"] .an { display: none; }
+#ton-knopf[aria-pressed="false"] .aus { display: block; }
+#vollbild[aria-pressed="true"] { background: var(--haupt); color: var(--haupt-text); }
+
+@media (max-width: 760px) {
+  .hud .leise { display: none; }
+  #hud-titel { display: none; }
+}
+
+/* ---------- Hinweis mitten im Feld ---------- */
+.hinweis {
+  position: fixed; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  max-width: min(520px, 86vw); padding: 12px 20px; text-align: center;
+  border: var(--rand); border-radius: var(--radius); background: var(--flaeche); color: var(--text);
+  box-shadow: var(--schatten); font-weight: 800; font-size: 18px; line-height: 1.35;
+  pointer-events: none;
+}
+.hinweis small { display: block; font-size: 14px; font-weight: 700; color: var(--leise); }
+.hinweis[hidden] { display: none; }
+
+/* ---------- Pfeil-Knöpfe ---------- */
+.pfeile {
+  position: fixed; z-index: 2;
+  right: calc(env(safe-area-inset-right) + 14px); bottom: calc(env(safe-area-inset-bottom) + 14px);
+  display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 64px); gap: 6px;
+  grid-template-areas: ". hoch ." "links . rechts" ". runter .";
+}
+.pfeile[hidden] { display: none; }
+@media (orientation: portrait) {
+  .pfeile { right: auto; left: 50%; transform: translateX(-50%); }
+}
+.pf {
+  border: var(--rand); border-radius: var(--radius); background: var(--flaeche); color: var(--text);
+  box-shadow: var(--schatten); padding: 0; display: grid; place-items: center; touch-action: none;
+}
+.pf svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.pf.hoch { grid-area: hoch; } .pf.links { grid-area: links; } .pf.rechts { grid-area: rechts; } .pf.runter { grid-area: runter; }
+.pf.aktiv, .pf:active { background: var(--haupt); color: var(--haupt-text); transform: translate(2px, 2px); }
+body.optik-edel .pf { background: rgba(14,30,20,.7); }
+
+/* ---------- Ebene für Menüs ---------- */
+.ebene {
+  position: fixed; inset: 0; z-index: 3;
+  display: grid; place-items: center;
+  padding: calc(env(safe-area-inset-top) + 62px) 16px calc(env(safe-area-inset-bottom) + 12px);
+  background: rgba(43, 29, 74, .25);
+  overflow: auto;
+}
+body.optik-edel .ebene { background: rgba(0, 0, 0, .45); }
+body.optik-dos .ebene { background: rgba(10, 14, 25, .55); }
+.ebene[hidden] { display: none; }
+.karte {
+  width: min(620px, 100%);
+  padding: 18px 22px;
+  border: var(--rand); border-radius: calc(var(--radius) + 6px);
+  background: var(--flaeche); color: var(--text);
+  box-shadow: var(--schatten);
+  text-align: center;
+}
+.karte h1 { margin: 0; font-size: clamp(32px, 5.5vw, 48px); line-height: 1.05; }
+.karte h2 { margin: 0 0 8px; font-size: 28px; }
+.karte p { margin: 6px 0; font-size: 16px; line-height: 1.4; color: var(--leise); }
+.untertitel { margin: 2px 0 10px !important; font-size: 15px !important; }
+body.optik-comic .karte h1, body.optik-comic .karte h2 {
+  font-weight: 900; color: #ff6fa5; -webkit-text-stroke: 1.5px #2b1d4a; text-shadow: 3px 3px 0 #2b1d4a; letter-spacing: 1px;
+}
+body.optik-edel .karte h1 { font-weight: 400; letter-spacing: 6px; text-transform: uppercase; color: var(--akzent); }
+body.optik-edel .karte h2 { font-weight: 400; letter-spacing: 3px; color: var(--akzent); }
+body.optik-dos .karte h1 { letter-spacing: 6px; }
+
+.wahl { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; margin: 8px 0; text-align: left; }
+.wahl-titel { font-size: 14px; font-weight: 800; color: var(--leise); }
+.segment { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.segment button {
+  padding: 7px 6px; border: var(--rand); border-radius: var(--radius); background: var(--knopf); color: var(--knopf-text);
+  font-weight: 800; font-size: 15px; line-height: 1.15;
+}
+.segment button small { display: block; font-size: 11px; font-weight: 700; opacity: .75; }
+.segment button[aria-pressed="true"] { background: var(--gewaehlt); color: var(--gewaehlt-text); }
+.erklaerung { min-height: 1.4em; font-size: 14px !important; margin: 2px 0 0 !important; }
+
+.reihe { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+.ebene button.gross {
+  min-height: 46px; padding: 6px 18px; font-size: 17px; font-weight: 800;
+  border: var(--rand); border-radius: var(--radius); background: var(--knopf); color: var(--knopf-text);
+  box-shadow: var(--schatten);
+}
+.ebene button.gross.haupt { background: var(--haupt); color: var(--haupt-text); min-width: 220px; font-size: 20px; }
+.ebene button.gross.klein { min-height: 38px; padding: 4px 14px; font-size: 15px; }
+body.optik-edel .ebene button.gross { box-shadow: none; }
+.ebene button.gross:active { transform: translate(2px, 2px); }
+.ebene button small { display: block; font-size: 12px; font-weight: 700; opacity: .75; }
+
+.anleitung { text-align: left; margin: 6px auto; max-width: 480px; padding-left: 20px; font-size: 15px; line-height: 1.45; }
+.anleitung li { margin: 3px 0; }
+.bilder { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.bilder canvas { width: 44px; height: 44px; }
+.bilder .trenner { width: 1px; background: var(--leise); opacity: .4; margin: 0 6px; }
+
+.ergebnis-sterne { font-size: 42px; letter-spacing: 6px; color: #ffb703; margin: 4px 0; }
+body.optik-comic .ergebnis-sterne { -webkit-text-stroke: 1.5px #2b1d4a; }
+body.optik-edel .ergebnis-sterne { color: var(--akzent); }
+body.optik-dos .ergebnis-sterne { color: var(--text); }
+.ergebnis-sterne .leer { opacity: .22; }
+.zahlen { display: flex; gap: 22px; justify-content: center; font-size: 16px; margin: 6px 0; }
+.zahlen b { display: block; font-size: 26px; color: var(--text); }
+.zahlen span { color: var(--leise); }
+.rekorde { list-style: none; padding: 0; margin: 8px auto; max-width: 380px; text-align: left; font-size: 15px; }
+.rekorde li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 6px; border-bottom: 1px solid color-mix(in srgb, var(--text) 18%, transparent); }
+.rekorde li.neu { color: var(--akzent); font-weight: 800; }
+body.optik-dos .rekorde li.neu { text-decoration: underline; }
+
+@media (max-height: 680px) {
+  .karte { padding: 12px 16px; }
+  .karte p { font-size: 14px; }
+  .wahl { margin: 5px 0; }
+}

@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v16';
+const VERSION = 'v17';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -102,6 +102,12 @@ const DATEIEN = [
   'modules/ausbrecher/level.js',
   'modules/ausbrecher/optiken.js',
   'modules/ausbrecher/klang.js',
+  'modules/snake/index.html',
+  'modules/snake/snake.css',
+  'modules/snake/spiel.js',
+  'modules/snake/regeln.js',
+  'modules/snake/optiken.js',
+  'modules/snake/klang.js',
 ];
 
 self.addEventListener('install', (e) => {

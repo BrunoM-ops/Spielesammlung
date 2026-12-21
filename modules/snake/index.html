@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Snake</title>
+  <link rel="stylesheet" href="snake.css">
+</head>
+<body class="optik-comic">
+  <canvas id="leinwand" aria-label="Spielfeld"></canvas>
+
+  <!-- Anzeige oben (liegt immer über den Menüs, damit man auch dort die Optik wechseln kann) -->
+  <header class="hud" id="hud">
+    <button type="button" class="knopf rund haus" id="haus"></button>
+    <button type="button" class="knopf rund" id="pause-knopf" aria-label="Pause" title="Pause">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 v14 M16 5 v14"/></svg>
+    </button>
+    <div class="feld" id="hud-titel">Snake</div>
+    <div class="feld" id="hud-punkte-feld"><span class="leise">Punkte</span> <b id="hud-punkte">0</b></div>
+    <div class="feld" id="hud-laenge-feld"><span class="leise">Länge</span> <b id="hud-laenge">4</b></div>
+    <div class="luecke"></div>
+    <div class="optik-wahl" role="group" aria-label="Optik">
+      <button type="button" data-optik="comic">Comic</button>
+      <button type="button" data-optik="edel">Edel</button>
+      <button type="button" data-optik="dos">DOS</button>
+    </div>
+    <button type="button" class="knopf rund" id="ton-knopf" title="Ton aus" aria-pressed="true">
+      <svg class="an" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 h4 l5 -4 v14 l-5 -4 H4 z M16 9 q2 3 0 6 M18.5 6.5 q4.5 5.5 0 11"/></svg>
+      <svg class="aus" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 h4 l5 -4 v14 l-5 -4 H4 z M16 9 l5 6 M21 9 l-5 6"/></svg>
+    </button>
+    <button type="button" class="knopf rund" id="vollbild" title="Vollbild" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 V4 h5 M15 4 h5 v5 M20 15 v5 h-5 M9 20 H4 v-5"/></svg>
+    </button>
+  </header>
+
+  <!-- Hinweis mitten im Feld (z. B. „Wisch zum Losfahren“) -->
+  <div class="hinweis" id="hinweis" hidden></div>
+
+  <!-- Pfeil-Knöpfe (zusätzlich kann man auf dem Spielfeld wischen) -->
+  <div class="pfeile" id="pfeile" hidden>
+    <button type="button" class="pf hoch" data-aktion="hoch" aria-label="Hoch">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15 l7 -7 l7 7"/></svg></button>
+    <button type="button" class="pf links" data-aktion="links" aria-label="Links">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 l-7 7 l7 7"/></svg></button>
+    <button type="button" class="pf rechts" data-aktion="rechts" aria-label="Rechts">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 l7 7 l-7 7"/></svg></button>
+    <button type="button" class="pf runter" data-aktion="runter" aria-label="Runter">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9 l7 7 l7 -7"/></svg></button>
+  </div>
+
+  <!-- Menüs, Pause, Ergebnis -->
+  <div class="ebene" id="ebene" hidden></div>
+
+  <script type="module" src="spiel.js"></script>
+</body>
+</html>
