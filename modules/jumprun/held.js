@@ -5,9 +5,10 @@
 //    ruestung  true/false  – Helm, Panzer, Schild und Schwert
 //    bogen     0 / 1 / 2   – kein Bogen / Bogen / Dreifachpfeil
 //    waffe     'schwert' | 'bogen'  – was die Extra-Taste gerade benutzt
-//  Ein Treffer kostet nur das Teil, das gerade aktiv ist; danach wird
-//  automatisch auf das andere gewechselt. Ohne Ausrüstung kostet ein
-//  Treffer ein Herz (bzw. im Hardcore-Modus das Level).
+//  Ein Treffer kostet zuerst ein Herz – die Ausrüstung bleibt. Erst wenn
+//  alle Herzen weg sind, kostet ein Treffer das Teil, das gerade aktiv ist
+//  (danach automatischer Wechsel aufs andere). Ohne Herzen und ohne
+//  Ausrüstung ist das Level verloren.
 // ============================================================
 
 import { T, bewege, stichtDistel, feld, istFest } from './welt.js';
@@ -576,6 +577,6 @@ export function zeichnePfeil(ctx, pf) {
 
 export const HELD_TIPPS = {
   1: { titel: 'Rüstung', text: 'Helm, Panzer, Schild und Schwert. <b>Extra-Taste</b> = Schwert: 3 schnelle Schläge, dann 1,5 Sekunden Pause (die Punkte über Theos Kopf zeigen es). <b>Hoch</b> halten = Schild über den Kopf, <b>Runter</b> halten = Schild nach vorn, dabei kannst du langsam kriechen. Zerschlägt Ziegel von unten – manchmal ist etwas darunter versteckt.' },
-  2: { titel: 'Bogen', text: 'Pfeile fliegen geradeaus. Mit dem <b>Wechseln-Knopf</b> oben in der Mitte wählst du zwischen Schwert und Bogen. Wirst du getroffen, verlierst du nur das, was du gerade benutzt, und wechselst automatisch aufs andere.' },
+  2: { titel: 'Bogen', text: 'Pfeile fliegen geradeaus. Mit dem <b>Wechseln-Knopf</b> oben in der Mitte wählst du zwischen Schwert und Bogen. Solange du Herzen hast, kostet ein Treffer nur ein Herz. Sind alle Herzen weg, verlierst du das, was du gerade benutzt, und wechselst automatisch aufs andere.' },
   3: { titel: 'Dreifachpfeil', text: 'Jetzt fliegen drei Pfeile: geradeaus, schräg nach oben und schräg nach unten. So triffst du auch Gegner eine Etage höher oder tiefer.' },
 };

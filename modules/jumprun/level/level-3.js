@@ -17,8 +17,8 @@ export default {
   musik: 'wald',
   karte: [
     '',
-    '',
-    '                                     ooooo                            c                            c                        ooo                 c                                                                                         c                                 c                                     c                       c',
+    '                                       H',
+    '                                     ooooo                            c                            c                        ooo                 c                                                                                         c                      H          c                                     c                       c',
     '                                     XXXXX                                                                                                                                                       ooo                                                           oooo',
     '                                                                                                                             XX                                             ooo                                                                                    e',
     '                                                                                                                             XX                                                                                   e                                               -----                                                                        ooo',

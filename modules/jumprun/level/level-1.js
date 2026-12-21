@@ -7,6 +7,7 @@
 //    ?  Münz-Kiste     !  Ausrüstungs-Kiste (nächste Stufe)
 //    -  Holzbrett (von unten durchspringbar)   ^  Distel (sticht)
 //    o  Münze          P  Start           Z  Ziel-Fahne
+//    H  Herzchen (+1 Herz, höchstens 8 – sparsam verteilen!)
 //    [  ]  Anfang/Ende der Endgegner-Arena     M  Endgegner
 //  Gegner:  k Krabbelkäfer  r Hüpffrosch  i Brummbiene
 //           e Eichel-Eddi   y Stachel-Igel R Ritterkäfer
@@ -25,9 +26,9 @@ export default {
     '                                                                                                                                                                                                                                                                                                                                                           [                             ]',
     '',
     '',
-    '',
-    '                                                                                                                      i                     i              i                                      i                                    e                       i                                               i                             i',
-    '                                                                                                                                                   ooo                                                                               ------                                                                                                      ooo',
+    '                                                                                                                                                   H',
+    '                                                                                  H                                   i                     i              i                                      i                                    e                       i                                               i                             i',
+    '                                                                                                                                                   ooo                                                                               ------                                                                          H                           ooo',
     '                                                                                 o o o                                                            -----                                                                  e     ooo                    e                                                                             =?%=?=',
     '          ?=!=?                  =?=          o            ooo           ooo    -----         ?==?                           oo    =?==                                       =%?==  ooo                ?               ----              ooooo      -----                             =?=              =!=        e                               X           ---                ---',
     '                      ooo                    o    ooo                                                          ooo                                               oo                   X                            ooo                !                                oo                                         -----        oo                 XX',

@@ -95,6 +95,7 @@ const GERAEUSCHE = {
   kraechz: () => { ton({ freq: 420, bis: 260, dauer: 0.18, typ: 'sawtooth', laut: 0.05 }); ton({ freq: 380, bis: 240, dauer: 0.16, typ: 'sawtooth', laut: 0.05, start: 0.2 }); },
   feder: () => ton({ freq: 180, bis: 900, dauer: 0.3, typ: 'sine', laut: 0.2 }),
   puste: () => { ton({ freq: 3000, dauer: 0.5, rauschen: true, laut: 0.12 }); ton({ freq: 600, bis: 1200, dauer: 0.4, typ: 'sine', laut: 0.08 }); },
+  herz: () => [659, 880, 1175].forEach((f, i) => ton({ freq: f, dauer: 0.12, laut: 0.08, start: i * 0.08, typ: 'sine' })),
   info: () => { ton({ freq: 880, dauer: 0.08, laut: 0.06 }); ton({ freq: 660, dauer: 0.12, laut: 0.06, start: 0.08 }); },
 };
 
