@@ -18,7 +18,7 @@
 //    sprich(text, {langsam}), ton(art)
 // ============================================================
 
-import { satzZu, FORMEN, FORM_FARBEN, ZAHLWOERTER } from './woerter.js';
+import { satzZu, FORMEN, FORM_FARBEN, ZAHLWOERTER, ORDNUNGSZAHLEN } from './woerter.js';
 
 // ---------- kleine Helfer ----------
 export const mische = (a) => {
@@ -35,6 +35,7 @@ export const html = (t) => String(t).replace(/[&<>"']/g, (z) => ({ '&': '&amp;',
 /** Bild zu einem Wort: Emoji, Farbklecks oder große Zahl. */
 export function bildHtml(w, klasse = '') {
   if (w.farbe) return `<span class="bild klecks ${klasse}" style="--klecks:${w.farbe}" aria-hidden="true"></span>`;
+  if (w.text != null) return `<span class="bild zahl text ${klasse}" aria-hidden="true">${html(w.text)}</span>`;
   if (w.zahl != null) return `<span class="bild zahl ${klasse}" aria-hidden="true">${w.zahl}</span>`;
   return `<span class="bild emoji ${klasse}" aria-hidden="true">${w.bild}</span>`;
 }
@@ -44,7 +45,8 @@ export const lautKnopf = (gross = false) => `<button type="button" class="knopf 
 
 /** n andere Wörter als Ablenkung (ohne gleiches Bild). */
 function ablenker(woerter, w, n) {
-  const andere = woerter.filter((x) => x.en !== w.en && (x.bild ?? x.farbe ?? x.zahl) !== (w.bild ?? w.farbe ?? w.zahl));
+  const bild = (x) => x.bild ?? x.farbe ?? x.zahl ?? x.text;
+  const andere = woerter.filter((x) => x.en !== w.en && bild(x) !== bild(w));
   return mische(andere).slice(0, n).map((x) => x.en);
 }
 
@@ -73,28 +75,31 @@ export const UEBUNGEN = {
   // ---------- 1. Karten: anschauen, anhören, umdrehen ----------
   karten: {
     name: 'Wörter entdecken', en: 'Look and listen', bild: '🃏',
-    info: 'Bild antippen: Wort hören. Umdrehen: Deutsch.',
+    info: 'Wörter anschauen und anhören. Umdrehen zeigt Deutsch.',
     erzeuge: (woerter) => ({ aufgaben: woerter.map((w) => ({ w: w.en })), ohneWertung: true }),
     zeige(ctx, a) {
       const w = ctx.wort(a.w);
       const r = ctx.runde;
       ctx.buehne.innerHTML = `
-        <p class="anweisung">Look and listen! <small>Schau, hör zu und sprich nach.</small></p>
-        <button type="button" class="karteikarte" id="karte" title="Umdrehen">
-          <span class="vorne">${bildHtml(w, 'gross')}<b class="wort-gross">${html(w.en)}</b></span>
-          <span class="hinten"><b class="wort-gross">${html(w.de)}</b><span class="satz">${html(satzZu(w))}</span></span>
+        <p class="anweisung">Look and listen! <small>Tippe auf die Karte: Du hörst das Wort. Sag es laut nach – nur für dich, das iPad hört nicht zu.</small></p>
+        <button type="button" class="karteikarte" id="karte" title="Anhören">
+          <span class="vorne">${bildHtml(w, 'gross')}<b class="wort-gross">${html(w.en)}</b><span class="satz">${html(satzZu(w))}</span></span>
+          <span class="hinten"><b class="wort-gross">${html(w.de)}</b><span class="satz">${html(w.en)}</span></span>
         </button>
         <div class="reihe">
-          <button type="button" class="knopf" id="vor" ${r.nr === 0 ? 'disabled' : ''}>‹ Zurück</button>
-          ${lautKnopf()}
+          <button type="button" class="knopf" id="vor" ${r.nr === 0 ? 'disabled' : ''}>‹</button>
+          <button type="button" class="knopf" id="langsam" title="Langsam anhören">🐢 Langsam</button>
+          <button type="button" class="knopf" id="drehen" title="Deutsch zeigen">↻ Deutsch</button>
           <button type="button" class="knopf haupt" id="nach">${r.nr === r.aufgaben.length - 1 ? 'Fertig ✓' : 'Weiter ›'}</button>
-        </div>`;
+        </div>
+        <p class="leise">Karte ${r.nr + 1} von ${r.aufgaben.length}</p>`;
       const karte = ctx.buehne.querySelector('#karte');
       karte.addEventListener('click', () => {
-        karte.classList.toggle('umgedreht');
-        if (!karte.classList.contains('umgedreht')) ctx.sprich(w.en);
+        if (karte.classList.contains('umgedreht')) karte.classList.remove('umgedreht');
+        ctx.sprich(`${w.en}. ${satzZu(w)}`);
       });
-      ctx.buehne.querySelector('[data-laut]').addEventListener('click', () => ctx.sprich(satzZu(w)));
+      ctx.buehne.querySelector('#drehen').addEventListener('click', () => karte.classList.toggle('umgedreht'));
+      ctx.buehne.querySelector('#langsam').addEventListener('click', () => ctx.sprich(w.en, { langsam: true }));
       ctx.buehne.querySelector('#vor').addEventListener('click', () => { r.nr -= 2; ctx.weiter(); });
       ctx.buehne.querySelector('#nach').addEventListener('click', () => ctx.weiter());
       ctx.sprich(w.en);
@@ -353,6 +358,190 @@ export const UEBUNGEN = {
       }
     },
   },
+
+  // ============================================================
+  //  STUFE 2: SÄTZE (Vertiefung)
+  // ============================================================
+
+  // ---------- Satz-Puzzle: Wörter in die richtige Reihenfolge ----------
+  puzzle: {
+    name: 'Satz-Puzzle', en: 'Build the sentence', bild: '🧱', stufe: 2,
+    info: 'Lege den englischen Satz aus Wort-Steinen.',
+    erzeuge: (_w, _a, t) => ({ aufgaben: mische(t.saetze).slice(0, 6).map(({ en, de, bild }) => ({ en, de, bild })) }),
+    zeige(ctx, a) {
+      const woerter = a.en.split(' ');
+      const steine = mische(woerter.map((w, i) => ({ w, i })));
+      let pos = 0;
+      let fehlerfrei = true;
+      ctx.buehne.innerHTML = `
+        <p class="anweisung">Build the sentence! <small>${html(a.de)}</small></p>
+        <div class="reihe"><span class="bild emoji gross">${a.bild}</span>${lautKnopf()}</div>
+        <div class="satzzeile" id="zeile">${woerter.map(() => '<span class="satzluecke"></span>').join('')}</div>
+        <div class="steine">${steine.map((s) => `<button type="button" class="wahl stein wortstein" data-w="${html(s.w)}">${html(s.w)}</button>`).join('')}</div>
+        <div class="reihe"><button type="button" class="knopf leise" id="tipp">💡 Tipp</button></div>`;
+      const luecken = [...ctx.buehne.querySelectorAll('.satzluecke')];
+      const tippe = (k) => {
+        if (pos >= woerter.length || k.disabled) return;
+        if (k.dataset.w === woerter[pos]) {
+          luecken[pos].textContent = k.dataset.w;
+          luecken[pos].classList.add('voll');
+          k.disabled = true;
+          k.classList.add('weg');
+          pos++;
+          ctx.ton('tipp');
+          if (pos === woerter.length) {
+            ctx.buehne.querySelector('#zeile').classList.add('geschafft');
+            ctx.treffer(fehlerfrei, null);
+            ctx.sprich(a.en);
+            setTimeout(() => ctx.weiter(), 2200);
+          } else ctx.buehne.querySelector('.stein:not(:disabled)')?.focus({ preventScroll: true });
+        } else {
+          fehlerfrei = false;
+          k.classList.remove('wackeln'); void k.offsetWidth; k.classList.add('wackeln');
+          ctx.ton('falsch');
+        }
+      };
+      ctx.buehne.querySelectorAll('.stein').forEach((k) => k.addEventListener('click', () => tippe(k)));
+      ctx.buehne.querySelector('[data-laut]').addEventListener('click', () => ctx.sprich(a.en, { langsam: true }));
+      ctx.buehne.querySelector('#tipp').addEventListener('click', () => {
+        if (pos >= woerter.length) return;
+        fehlerfrei = false;
+        const k = [...ctx.buehne.querySelectorAll('.stein:not(:disabled)')].find((x) => x.dataset.w === woerter[pos]);
+        k?.classList.add('tipp-leuchten');
+        setTimeout(() => k?.classList.remove('tipp-leuchten'), 1200);
+      });
+      ctx.sprich(a.en);
+    },
+  },
+
+  // ---------- Lückensatz: das fehlende Wort einsetzen ----------
+  luecke: {
+    name: 'Lückensatz', en: 'Fill the gap', bild: '✍️', stufe: 2,
+    info: 'Welches Wort fehlt im Satz?',
+    erzeuge: (_w, alle, t) => {
+      const kandidaten = [...new Set([...t.saetze.map((s) => s.luecke), ...alle.map((w) => w.en).filter((e) => !e.includes(' '))])];
+      return {
+        aufgaben: mische(t.saetze).slice(0, 6).map(({ en, de, bild, luecke }) => {
+          const gross = /^[A-Z]/.test(luecke);
+          const passend = (x) => (gross ? x[0].toUpperCase() + x.slice(1) : x.toLowerCase() === x ? x : x);
+          const falsch = mische(kandidaten.filter((k) => k.toLowerCase() !== luecke.toLowerCase())).slice(0, 2).map(passend);
+          return { en, de, bild, luecke, wahl: mische([luecke, ...falsch]) };
+        }),
+      };
+    },
+    zeige(ctx, a) {
+      const teile = a.en.split(' ').map((t) => (t.replace(/[.,!?]/g, '') === a.luecke ? t.replace(a.luecke, '<span class="lueckenwort">_____</span>') : html(t)));
+      ctx.buehne.innerHTML = `
+        <p class="anweisung">Fill the gap! <small>${html(a.de)}</small></p>
+        <div class="einzelbild"><span class="bild emoji riesig">${a.bild}</span></div>
+        <p class="satz-gross">${teile.join(' ')}</p>
+        <div class="raster drei">${a.wahl.map((w) => `<button type="button" class="wahl wortwahl" data-en="${html(w)}">${html(w)}</button>`).join('')}</div>`;
+      auswahl(ctx, { w: a.luecke }, [...ctx.buehne.querySelectorAll('[data-en]')], {
+        beiRichtig: () => {
+          const l = ctx.buehne.querySelector('.lueckenwort');
+          l.textContent = a.luecke;
+          l.classList.add('gefuellt');
+          ctx.sprich(a.en);
+        },
+      });
+    },
+  },
+
+  // ---------- Satz hören: passendes Bild finden ----------
+  satzbild: {
+    name: 'Hör den Satz', en: 'Listen to the sentence', bild: '🎧', stufe: 2,
+    info: 'Du hörst einen Satz. Welches Bild passt dazu?',
+    erzeuge: (_w, _a, t) => ({
+      aufgaben: mische(t.saetze).slice(0, 6).map(({ en, de, bild }) => {
+        const andere = mische([...new Set(t.saetze.map((s) => s.bild).filter((b) => b !== bild))]).slice(0, 2);
+        return { en, de, bild, wahl: mische([bild, ...andere]) };
+      }),
+    }),
+    zeige(ctx, a) {
+      ctx.buehne.innerHTML = `
+        <p class="anweisung">Listen and touch! <small>Hör den Satz und tippe das passende Bild an.</small></p>
+        <div class="reihe">${lautKnopf(true)}<button type="button" class="knopf leise" id="text">📝 Satz zeigen</button></div>
+        <p class="satz-gross" id="satz" ${ctx.ohneStimme ? '' : 'hidden'}>${html(a.en)}</p>
+        <div class="raster drei">${a.wahl.map((b) => `<button type="button" class="wahl bildwahl" data-en="${html(b)}" aria-label="Bild"><span class="bild emoji">${b}</span></button>`).join('')}</div>`;
+      ctx.buehne.querySelector('[data-laut]').addEventListener('click', () => ctx.sprich(a.en, { langsam: ctx.runde.langsam = !ctx.runde.langsam }));
+      ctx.buehne.querySelector('#text').addEventListener('click', () => { ctx.buehne.querySelector('#satz').hidden = false; });
+      auswahl(ctx, { w: a.bild }, [...ctx.buehne.querySelectorAll('[data-en]')], {
+        beiRichtig: () => {
+          const satz = ctx.buehne.querySelector('#satz');
+          satz.hidden = false;
+          satz.innerHTML = `${html(a.en)}<small>${html(a.de)}</small>`;
+          ctx.sprich(a.en);
+        },
+      });
+      ctx.runde.langsam = false;
+      ctx.sprich(a.en);
+    },
+  },
+
+  // ---------- Dialog: die passende Antwort wählen ----------
+  dialog: {
+    name: 'Gespräche', en: 'Talk to me', bild: '💬', stufe: 2,
+    info: 'Jemand fragt dich etwas. Welche Antwort passt?',
+    erzeuge: (_w, _a, t) => ({
+      aufgaben: mische(t.dialog).slice(0, 6).map((d) => ({ ...d, wahl: mische([d.antwort, ...d.falsch]) })),
+    }),
+    zeige(ctx, a) {
+      const person = ['🧑', '👩', '👨', '👧', '👦', '👵'][Math.floor(Math.random() * 6)];
+      ctx.buehne.innerHTML = `
+        <p class="anweisung">Talk to me! <small>Was antwortest du?</small></p>
+        <div class="gespraech">
+          <span class="bild emoji gross">${person}</span>
+          <div class="sprechblase"><b>${html(a.frage)}</b><small>${html(a.frageDe)}</small></div>
+          ${lautKnopf()}
+        </div>
+        <div class="raster eins">${a.wahl.map((w) => `<button type="button" class="wahl wortwahl antwort" data-en="${html(w)}">${html(w)}</button>`).join('')}</div>`;
+      ctx.buehne.querySelector('[data-laut]').addEventListener('click', () => ctx.sprich(a.frage));
+      auswahl(ctx, { w: a.antwort }, [...ctx.buehne.querySelectorAll('[data-en]')], { beiRichtig: () => ctx.sprich(a.antwort) });
+      ctx.sprich(a.frage);
+    },
+  },
+
+  // ---------- Weg-Spiel: Wegbeschreibung verstehen ----------
+  weg: {
+    name: 'Weg finden', en: 'Find the way', bild: '🧭', stufe: 2,
+    info: 'Folge der Wegbeschreibung auf dem Stadtplan.',
+    erzeuge: () => ({ aufgaben: Array.from({ length: 6 }, (_, i) => wegAufgabe(i % 3 === 2 ? 'beschreibe' : 'finde')) }),
+    zeige(ctx, a) {
+      const ort = (k) => a.orte[k];
+      const zelle = (k) => {
+        const o = ort(k);
+        return `<button type="button" class="wahl ort ${a.art === 'beschreibe' && k === a.ziel ? 'gesucht' : ''}" data-en="${k}" ${a.art === 'beschreibe' ? 'disabled' : ''} title="${html(o.en)}">
+          <span class="bild emoji">${o.bild}</span><small>${a.art === 'finde' ? '' : html(o.en)}</small></button>`;
+      };
+      const plan = `
+        <div class="stadtplan ${a.art === 'beschreibe' ? 'klein' : ''}">
+          <div></div><div class="strasse oben">${zelle('oben')}</div><div></div>
+          ${[3, 2, 1].map((n) => `
+            <div class="seite-l kreuz-h">${zelle(`${n}l`)}</div>
+            <div class="strasse kreuzung kreuz-h">${n === 2 ? '<span class="ampel">🚦</span>' : ''}</div>
+            <div class="seite-r kreuz-h">${zelle(`${n}r`)}</div>`).join('')}
+          <div></div><div class="strasse start"><span class="bild emoji">🧒</span><span class="pfeil">⬆</span></div><div></div>
+        </div>`;
+      if (a.art === 'finde') {
+        ctx.buehne.innerHTML = `
+          <p class="anweisung">Find the way! <small>Folge der Beschreibung. Wo kommst du an?</small></p>
+          <div class="reihe"><p class="satz-gross weg-text">${html(a.text)}</p>${lautKnopf()}</div>
+          ${plan}`;
+        ctx.buehne.querySelector('[data-laut]').addEventListener('click', () => ctx.sprich(a.text, { langsam: true }));
+        auswahl(ctx, { w: a.ziel }, [...ctx.buehne.querySelectorAll('.ort')], {
+          beiRichtig: () => ctx.sprich(`Yes! That's the ${ort(a.ziel).en}.`),
+        });
+        ctx.sprich(a.text);
+      } else {
+        ctx.buehne.innerHTML = `
+          <p class="anweisung">How do I get to the ${html(ort(a.ziel).en)}? <small>Welche Beschreibung führt zum leuchtenden Ort?</small></p>
+          ${plan}
+          <div class="raster eins">${a.wahl.map((t, i) => `<button type="button" class="wahl wortwahl antwort" data-en="${i}">${html(t)}</button>`).join('')}</div>`;
+        auswahl(ctx, { w: String(a.loesung) }, [...ctx.buehne.querySelectorAll('.antwort')], { beiRichtig: () => ctx.sprich(a.wahl[a.loesung]) });
+        ctx.sprich(`How do I get to the ${ort(a.ziel).en}?`);
+      }
+    },
+  },
 };
 
 // ---------- Farben & Formen: Aufgaben und Bilder ----------
@@ -407,4 +596,38 @@ function formAufgabe(art) {
     if (z >= 1 && z <= 9) wahl.add(z);
   }
   return { art, form, farbe, anzahl, felder: mische(felder), wahl: [...wahl].sort((x, y) => x - y) };
+}
+
+// ---------- Weg-Spiel: Stadtplan und Beschreibungen ----------
+const ORTE = [
+  { en: 'hospital', bild: '🏥' }, { en: 'church', bild: '⛪' }, { en: 'supermarket', bild: '🏪' }, { en: 'station', bild: '🚉' },
+  { en: 'park', bild: '🏞️' }, { en: 'post office', bild: '🏣' }, { en: 'bank', bild: '🏦' }, { en: 'hotel', bild: '🏨' },
+  { en: 'castle', bild: '🏰' }, { en: 'cinema', bild: '🎦' }, { en: 'playground', bild: '🛝' }, { en: 'museum', bild: '🏛️' },
+  { en: 'school', bild: '🏫' }, { en: 'zoo', bild: '🦁' },
+];
+const PLAETZE = ['oben', '1l', '1r', '2l', '2r', '3l', '3r'];
+
+/** Wegbeschreibung zu einem Platz: oben = Straßenende, „2l“ = zweite Kreuzung links. */
+function wegText(platz, orte) {
+  const name = orte[platz].en;
+  if (platz === 'oben') return `Go straight on to the end of the road. The ${name} is there.`;
+  const n = Number(platz[0]);
+  const seite = platz[1] === 'l' ? 'left' : 'right';
+  const wo = n === 2 && Math.random() < 0.5 ? 'at the traffic lights' : `at the ${ORDNUNGSZAHLEN[n - 1]} crossing`;
+  return `Go straight on. Turn ${seite} ${wo}. The ${name} is at the end of the road.`;
+}
+
+function wegAufgabe(art) {
+  const gewaehlt = mische(ORTE).slice(0, PLAETZE.length);
+  const orte = Object.fromEntries(PLAETZE.map((p, i) => [p, gewaehlt[i]]));
+  const ziel = zufall(PLAETZE);
+  if (art === 'finde') {
+    // Bei „finde“ wird der Name verraten, gesucht ist der Ort auf dem Plan
+    const text = wegText(ziel, orte).replace(/ The .* is (there|at the end of the road)\.$/, '');
+    return { art, orte, ziel, text: `${text} What can you see?` };
+  }
+  const andere = mische(PLAETZE.filter((p) => p !== ziel)).slice(0, 2);
+  const ohneName = (p) => wegText(p, orte).replace(/ The .* is (there|at the end of the road)\.$/, '');
+  const wahl = mische([ziel, ...andere]);
+  return { art, orte, ziel, wahl: wahl.map(ohneName), loesung: wahl.indexOf(ziel) };
 }
