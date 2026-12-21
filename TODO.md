@@ -32,7 +32,8 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 - [ ] Auf dem iPad testen: Ist „Gemütlich“ langsam genug für Kinder? Klappt das Wischen gut, oder lieber die Pfeil-Knöpfe?
 - [ ] Ideen für später: mehr Labyrinthe, Zwei-Spieler-Modus (zwei Schlangen auf einem iPad).
 
-## Ideen für später
+## Brainjogging
 
-- [ ] **Brainjogging-App:** eigenes Modul fürs Gedächtnis- und Konzentrationstraining (z. B. Memory, Zahlen merken, Reaktion, Muster). Die Spielformen aus `js/lernspiele/` könnten dafür wiederverwendet werden.
-
+- [x] Modul mit 24 Spielen, Tagestraining, Kopf-Check und Fortschritt.
+- [ ] Auf dem iPad testen: Passen die Startstufen für die Kinder? Welche Spiele machen Spaß, welche können weg?
+- [ ] Ideen für später: Memory zu zweit, mehr Rätsel und Wörter (`modules/brainjogging/daten.js`).
