@@ -28,6 +28,7 @@ body {
   --zahlen: ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
   display: grid;
   grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 100vh;
   min-height: 100dvh;
   overflow: hidden;
@@ -47,7 +48,7 @@ button:focus-visible, button.fokus { outline: 4px solid var(--akzent); outline-o
 
 /* ---------- Leiste oben ---------- */
 .leiste { display: flex; align-items: center; gap: 10px; padding: 10px 14px; position: relative; z-index: 20; }
-.leiste .titel { flex: 1; margin: 0; text-align: center; font-size: 22px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.leiste .titel { flex: 1; min-width: 0; margin: 0; text-align: center; font-size: 22px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .werkzeuge { display: flex; align-items: center; gap: 8px; }
 .knopf {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -116,6 +117,7 @@ button:focus-visible, button.fokus { outline: 4px solid var(--akzent); outline-o
   font-family: var(--zahlen); font-size: clamp(44px, 9vw, 86px); font-weight: 800; line-height: 1.1;
   padding: 18px 10px; border: var(--rand); border-radius: var(--rund); background: var(--karte); box-shadow: var(--schatten);
 }
+.aufgabe.lang { font-size: clamp(30px, 5.5vw, 56px); }
 .aufgabe .luecke { display: inline-block; min-width: 1.6em; padding: 0 .15em; border-bottom: 6px solid var(--akzent); color: var(--akzent); }
 .aufgabe.richtig { background: var(--gut); color: #fff; }
 .aufgabe.richtig .luecke { color: #fff; border-color: #fff; }

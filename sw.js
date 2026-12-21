@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v23';
+const VERSION = 'v24';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -98,6 +98,8 @@ const DATEIEN = [
   'modules/mathe/mathe.js',
   'modules/mathe/aufgaben.js',
   'modules/mathe/lernstand.js',
+  'modules/mathe/logik.js',
+  'modules/mathe/logik-ui.js',
   'modules/deutsch/index.html',
   'modules/deutsch/deutsch.css',
   'modules/deutsch/spiel.js',
