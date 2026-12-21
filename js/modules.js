@@ -23,7 +23,9 @@ export const MODULE = [
   { id: 'blockfall',   name: 'Blockfall',      beschreibung: 'Steine stapeln',      kategorie: 'spiel',  icon: 'blockfall',   farbe: '#e0662f', modi: ['solo'],            bereit: true },
   { id: 'ausbrecher',  name: 'Ausbrecher',     beschreibung: 'Ball und Balken, 8 Level', kategorie: 'spiel',  icon: 'ausbrecher',  farbe: '#2f8fd8', modi: ['solo'],            bereit: true },
   { id: 'snake',       name: 'Snake',          beschreibung: 'Schlange lenken, Futter sammeln', kategorie: 'spiel',  icon: 'snake',       farbe: '#4a9e3a', modi: ['solo'],            bereit: true },
-  { id: 'darts',       name: 'Darts',          beschreibung: 'Triff die Mitte',     kategorie: 'spiel',  icon: 'darts',       farbe: '#d6455d', modi: ['solo', 'zuzweit'], bereit: false },
+  { id: 'darts',       name: 'Darts',          beschreibung: 'Punktejagd, Auszählen, Rund um die Uhr', kategorie: 'spiel',  icon: 'darts',       farbe: '#d6455d', modi: ['solo', 'zuzweit'], bereit: true },
+  { id: 'billard',     name: 'Billard',        beschreibung: 'Abräumen, Kugeljagd, 8-Ball', kategorie: 'spiel',  icon: 'billard',     farbe: '#1d8a63', modi: ['solo', 'zuzweit'], bereit: true },
+  { id: 'kicker',      name: 'Kicker',         beschreibung: 'Tischfußball zu zweit oder allein', kategorie: 'spiel',  icon: 'kicker',      farbe: '#3b6fc4', modi: ['solo', 'zuzweit'], bereit: true },
 
   // ---- Lernen ----
   { id: 'mathe',          name: 'Mathe',          beschreibung: '1×1 und Tempo-Spiele', kategorie: 'lernen', icon: 'mathe',   farbe: '#1f9e9a', modi: ['solo'], bereit: true },

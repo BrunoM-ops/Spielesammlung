@@ -1,0 +1,17 @@
+/* DARTS – die beiden Tafeln neben (oder unter) der Scheibe */
+.tafel {
+  position: fixed; z-index: 1; padding: 12px 14px; pointer-events: none; overflow: hidden;
+  border: var(--rand); border-radius: var(--radius); background: var(--flaeche); color: var(--text); box-shadow: var(--schatten);
+  font-weight: 700; font-size: 15px;
+}
+.tafel h3 { margin: 0 0 6px; font-size: 14px; color: var(--leise); }
+.pfeil-zeile { display: flex; justify-content: space-between; gap: 6px; padding: 3px 0; font-size: 19px; }
+.pfeil-zeile.offen { opacity: .35; }
+.summe { display: flex; justify-content: space-between; margin-top: 4px; padding-top: 5px; border-top: 2px solid currentColor; font-size: 21px; font-weight: 800; }
+.tipp-zeile { margin: 8px 0 0; font-size: 14px; line-height: 1.35; color: var(--leise); }
+.tipp-zeile b { color: var(--text); font-size: 17px; }
+.tafel table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tafel th, .tafel td { padding: 2px 4px; text-align: center; font-size: 16px; }
+.tafel th { font-size: 13px; color: var(--leise); overflow: hidden; text-overflow: ellipsis; max-width: 80px; white-space: nowrap; }
+.tafel td + td, .tafel th + th { border-left: 1px solid color-mix(in srgb, var(--text) 25%, transparent); }
+body.optik-comic #verlauf-tafel { background: #2f4a43; color: #fff; --leise: #b9d3ca; }

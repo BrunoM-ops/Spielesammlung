@@ -17,6 +17,8 @@
 //
 //  Ein Modul darf einzelne Gamepad-Knöpfe oder Tasten anders belegen:
 //    erstelleSteuerung({ padBelegung: { 1: 'extra' }, tastenBelegung: { KeyX: 'extra' } })
+//  Spielen zwei Kinder gleichzeitig mit zwei Gamepads, bekommt jedes seine
+//  eigene Steuerung: erstelleSteuerung({ padNr: 0 }) und erstelleSteuerung({ padNr: 1 })
 // ============================================================
 
 export const AKTIONEN = ['hoch', 'runter', 'links', 'rechts', 'ok', 'zurueck', 'extra', 'wechseln'];
@@ -37,7 +39,7 @@ const TASTEN = {
 const PAD_KNOEPFE = { 0: 'ok', 1: 'zurueck', 2: 'extra', 3: 'wechseln', 4: 'wechseln', 5: 'wechseln', 9: 'zurueck', 12: 'hoch', 13: 'runter', 14: 'links', 15: 'rechts' };
 const STICK_SCHWELLE = 0.5;
 
-export function erstelleSteuerung({ ziel = window, padBelegung = {}, tastenBelegung = {} } = {}) {
+export function erstelleSteuerung({ ziel = window, padBelegung = {}, tastenBelegung = {}, padNr = null } = {}) {
   const tasten = { ...TASTEN, ...tastenBelegung };
   const padKnoepfe = { ...PAD_KNOEPFE, ...padBelegung };
   const gehalten = new Set();
@@ -76,8 +78,8 @@ export function erstelleSteuerung({ ziel = window, padBelegung = {}, tastenBeleg
   // Gamepads müssen regelmäßig abgefragt werden
   function padAbfragen() {
     const jetzt = new Set();
-    for (const pad of navigator.getGamepads?.() ?? []) {
-      if (!pad) continue;
+    const pads = [...(navigator.getGamepads?.() ?? [])].filter(Boolean);
+    for (const pad of padNr === null ? pads : pads.slice(padNr, padNr + 1)) {
       for (const [nr, aktion] of Object.entries(padKnoepfe)) {
         if (!aktion) continue;
         if (pad.buttons[nr]?.pressed) jetzt.add(aktion);

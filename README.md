@@ -33,6 +33,10 @@ Offlinefähige Spiel- und Lernsammlung für das iPad. Reines HTML, CSS und JavaS
 | `js/lernspiele/` | **Spielformen für alle Lernmodule** (Blitzrunde, Aufgaben-Regen, Stimmt's?, Duell, Übung), Zahlenfeld, Geräusche und die drei Optiken Comic/Edel/DOS. Ein Fach liefert nur eine „Aufgaben-Quelle“ (Format oben in `formate.js`) |
 | `modules/ausbrecher/` | Ausbrecher (Breakout): 8 Level, 12 Extras (gute und fiese), drei Optiken (Edel, DOS, Space-Comic), Hardcore-Modus nach Level 8. Level sind Text-Karten in `level.js` |
 | `modules/snake/` | Snake: Spielfeld ohne Rand, mit Rand oder Labyrinth; drei Tempos; Bonus nach jedem 5. Futter; drei Optiken (Comic-Luftschlange mit Party-Sachen, Edel-Dschungel mit Früchten, DOS als altes Handy mit Pixel-Display); Wischen oder Pfeil-Knöpfe |
+| `modules/darts/` | Darts: Punktejagd, Auszählen (101/301/501 mit Rechen-Tipp) und Rund um die Uhr; allein, gegen den Computer oder zu zweit. Zielen mit dem Finger, die Hand wackelt je nach Stufe |
+| `modules/billard/` | Billard mit eigener Kugel-Physik: Abräumen (allein), Kugeljagd und 8-Ball (Computer oder zu zweit). Zielhilfe und Computer in 3 Stufen |
+| `modules/kicker/` | Kicker (Tischfußball): gegen den Computer oder zu zweit gleichzeitig an einem iPad (hochkant sitzt man sich gegenüber). Schuss von allein oder per Tippen |
+| `js/minispiele/` | **Gemeinsamer Rahmen für kleine Spiele** (Darts, Billard, Kicker): Startmenü, Mitspieler, Pause, Weiterspielen, Ergebnis, Speichern, Klang und die drei Optiken. Ein neues Minispiel liefert nur Regeln und Bilder (Format oben in `rahmen.js`) |
 | `sw.js`, `manifest.webmanifest` | Offline-Modus und Home-Bildschirm-App |
 | `modules/_vorlage/` | Vorlage für ein neues Modul |
 

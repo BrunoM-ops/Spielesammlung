@@ -1,0 +1,226 @@
+/* ============================================================
+   MINISPIELE – gemeinsame Anzeige, Knöpfe und Menüs
+   (Darts, Billard, Kicker). Das Spielfeld selbst zeichnet jedes
+   Modul auf die Leinwand.
+   Drei Optiken über die Klasse am <body>: optik-comic, optik-edel, optik-dos
+   ============================================================ */
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #cfeaff; }
+
+body {
+  /* Comic (Standard) – andere Optiken unten */
+  --schrift: "Avenir Next Rounded", "Avenir Next", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --text: #2b1d4a;
+  --leise: #6d5f8c;
+  --flaeche: #ffffff;
+  --rand: 3px solid #2b1d4a;
+  --schatten: 3px 3px 0 #2b1d4a;
+  --radius: 14px;
+  --knopf: #ffffff;
+  --knopf-text: #2b1d4a;
+  --haupt: #ffd23f;
+  --haupt-text: #2b1d4a;
+  --akzent: #ff6fa5;
+  --gewaehlt: #4cc3ff;
+  --gewaehlt-text: #2b1d4a;
+  font-family: var(--schrift);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+body.optik-edel {
+  --schrift: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --text: #f3e3c6;
+  --leise: rgba(243, 227, 198, .68);
+  --flaeche: rgba(48, 29, 16, .95);
+  --rand: 1px solid rgba(226, 184, 110, .5);
+  --schatten: 0 6px 20px rgba(0, 0, 0, .4);
+  --radius: 10px;
+  --knopf: rgba(255, 236, 205, .1);
+  --knopf-text: #f3e3c6;
+  --haupt: #d9a94e;
+  --haupt-text: #241507;
+  --akzent: #e8bd6c;
+  --gewaehlt: #8a5a2b;
+  --gewaehlt-text: #fff3dc;
+  background: #1a0f07;
+}
+
+body.optik-dos {
+  --schrift: "Courier New", Courier, ui-monospace, Menlo, monospace;
+  --text: #ffffff;
+  --leise: #aaaaaa;
+  --flaeche: #0000aa;
+  --rand: 3px double #ffffff;
+  --schatten: 5px 5px 0 #000;
+  --radius: 0px;
+  --knopf: #aaaaaa;
+  --knopf-text: #000000;
+  --haupt: #55ffff;
+  --haupt-text: #000000;
+  --akzent: #ffff55;
+  --gewaehlt: #ffff55;
+  --gewaehlt-text: #000000;
+  background: #000;
+}
+
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus { outline: none; }
+button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
+
+#leinwand { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+body.optik-dos #leinwand { image-rendering: pixelated; }
+
+/* ---------- Anzeige oben (liegt über den Menüs) ---------- */
+.hud {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 4;
+  display: flex; align-items: center; gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 10px) 0 calc(env(safe-area-inset-left) + 10px);
+  pointer-events: none;
+  font-weight: 800;
+}
+.luecke { flex: 1; }
+.knopf {
+  pointer-events: auto; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 42px; padding: 0;
+  border: var(--rand); border-radius: var(--radius);
+  background: var(--flaeche); color: var(--text); box-shadow: var(--schatten);
+}
+.knopf svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.hud-titel, .schild {
+  display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px;
+  border: var(--rand); border-radius: var(--radius); background: var(--flaeche); box-shadow: var(--schatten);
+  font-size: 16px; white-space: nowrap;
+}
+.schilder { display: flex; gap: 8px; min-width: 0; }
+.schild { transition: opacity .2s; min-width: 0; }
+.schild .name { overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+.schild b { font-size: 21px; font-variant-numeric: tabular-nums; }
+.schild small { color: var(--leise); font-size: 12px; font-weight: 700; }
+.schild.dran { background: var(--haupt); color: var(--haupt-text); }
+.schild.dran small { color: inherit; opacity: .75; }
+.schild.wartet { opacity: .72; }
+.schild canvas { width: 22px; height: 22px; margin: 0 -2px; }
+.avatar {
+  flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--farbe, #999); font-size: 17px; line-height: 1;
+}
+body.optik-dos .avatar { border-radius: 0; background: #555; }
+
+.optik-wahl {
+  pointer-events: auto; flex: none; display: inline-flex; height: 34px; padding: 2px; gap: 2px;
+  border: var(--rand); border-radius: var(--radius); background: var(--flaeche); box-shadow: var(--schatten);
+}
+.optik-wahl button {
+  border: 0; background: none; padding: 0 8px; border-radius: max(0px, calc(var(--radius) - 4px));
+  font-weight: 800; font-size: 12px; color: var(--leise);
+}
+.optik-wahl button[aria-pressed="true"] { background: var(--haupt); color: var(--haupt-text); }
+
+#ton-knopf .aus { display: none; }
+#ton-knopf[aria-pressed="false"] .an { display: none; }
+#ton-knopf[aria-pressed="false"] .aus { display: block; }
+#vollbild[aria-pressed="true"] { background: var(--haupt); color: var(--haupt-text); }
+
+@media (max-width: 900px) {
+  .schild .name { max-width: 64px; }
+  .schild { padding: 0 8px; gap: 6px; }
+}
+@media (max-width: 720px) {
+  .hud { gap: 5px; }
+  .schild .name, .schild small { display: none; }
+  body.im-spiel .optik-wahl, body.im-spiel #vollbild { display: none; }
+}
+
+/* ---------- Kurze Meldung („Lea ist dran“, „TOR!“) ---------- */
+.meldung {
+  position: fixed; z-index: 2; left: 50%; top: 42%; transform: translate(-50%, -50%);
+  max-width: 86vw; padding: 12px 24px; text-align: center; pointer-events: none;
+  border: var(--rand); border-radius: calc(var(--radius) + 4px); background: var(--flaeche); color: var(--text);
+  box-shadow: var(--schatten); font-weight: 800; font-size: 26px; line-height: 1.25;
+  animation: auftauchen .18s ease-out;
+}
+.meldung small { display: block; font-size: 15px; font-weight: 700; color: var(--leise); }
+@keyframes auftauchen { from { opacity: 0; transform: translate(-50%, -40%) scale(.9); } }
+
+/* ---------- Menüs, Pause, Ergebnis ---------- */
+.ebene {
+  position: fixed; inset: 0; z-index: 3;
+  display: grid; place-items: center;
+  padding: calc(env(safe-area-inset-top) + 62px) 16px calc(env(safe-area-inset-bottom) + 12px);
+  background: rgba(43, 29, 74, .28);
+  overflow: auto; touch-action: pan-y;
+}
+body.optik-edel .ebene, body.optik-dos .ebene { background: rgba(0, 0, 0, .5); }
+.karte {
+  width: min(640px, 100%); padding: 16px 22px; text-align: center;
+  border: var(--rand); border-radius: calc(var(--radius) * 1.4);
+  background: var(--flaeche); color: var(--text); box-shadow: var(--schatten);
+}
+.karte h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); line-height: 1.05; }
+.karte h2 { margin: 0 0 6px; font-size: 27px; }
+.karte p { margin: 6px 0; font-size: 15px; line-height: 1.4; color: var(--leise); }
+.karte .untertitel { margin: 2px 0 8px; }
+body.optik-comic .karte h1, body.optik-comic .karte h2 {
+  font-weight: 900; color: var(--akzent); letter-spacing: 1px;
+  -webkit-text-stroke: 5px #2b1d4a; paint-order: stroke fill;
+}
+body.optik-edel .karte h1 { font-weight: 500; letter-spacing: 4px; color: var(--akzent); }
+body.optik-edel .karte h2 { font-weight: 600; letter-spacing: 1px; color: var(--akzent); }
+body.optik-dos .karte h1, body.optik-dos .karte h2 { text-transform: uppercase; letter-spacing: 3px; color: var(--akzent); }
+
+.wahl { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 8px; margin: 7px 0; text-align: left; }
+.wahl-titel { font-size: 14px; font-weight: 800; color: var(--leise); }
+.segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.segment button {
+  min-height: 40px; padding: 5px 6px; border: var(--rand); border-radius: var(--radius); background: var(--knopf); color: var(--knopf-text);
+  font-weight: 800; font-size: 15px; line-height: 1.15;
+}
+.segment button small { display: block; font-size: 11px; font-weight: 700; opacity: .78; }
+.segment button[aria-pressed="true"] { background: var(--gewaehlt); color: var(--gewaehlt-text); }
+.segment.leute { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
+.segment.leute button { display: flex; align-items: center; justify-content: center; gap: 6px; overflow: hidden; }
+.karte .erklaerung { margin: 0 0 2px 100px; min-height: 1.4em; text-align: left; font-size: 14px; }
+
+.reihe { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 11px; }
+.ebene button.gross {
+  min-height: 44px; padding: 6px 18px; font-size: 17px; font-weight: 800;
+  border: var(--rand); border-radius: var(--radius); background: var(--knopf); color: var(--knopf-text); box-shadow: var(--schatten);
+}
+.ebene button.gross.haupt { background: var(--haupt); color: var(--haupt-text); min-width: 210px; font-size: 20px; }
+.ebene button.gross.klein { min-height: 40px; padding: 4px 14px; font-size: 15px; }
+body.optik-edel .ebene button.gross { box-shadow: none; }
+.ebene button:active { transform: translate(2px, 2px); }
+.ebene button.gross small { display: block; font-size: 12px; font-weight: 700; opacity: .78; }
+
+.anleitung { text-align: left; margin: 6px auto; max-width: 520px; padding-left: 20px; font-size: 15px; line-height: 1.42; }
+.anleitung li { margin: 4px 0; }
+.ergebnis-sterne { font-size: 40px; line-height: 1.1; letter-spacing: 6px; color: #ffb703; }
+body.optik-dos .ergebnis-sterne { color: var(--akzent); }
+.ergebnis-sterne .leer { opacity: .22; }
+.zahlen { display: flex; gap: 24px; justify-content: center; font-size: 15px; margin: 8px 0; }
+.zahlen b { display: block; font-size: 25px; color: var(--text); }
+.zahlen span { color: var(--leise); }
+.tabelle { width: 100%; max-width: 460px; margin: 6px auto; border-collapse: collapse; font-size: 15px; }
+.tabelle td, .tabelle th { padding: 4px 8px; text-align: right; border-bottom: 1px solid color-mix(in srgb, var(--text) 20%, transparent); }
+.tabelle td:first-child, .tabelle th:first-child { text-align: left; }
+.tabelle th { color: var(--leise); font-size: 13px; }
+
+@media (max-height: 680px) {
+  .karte { padding: 10px 16px; }
+  .wahl { margin: 4px 0; }
+  .reihe { margin-top: 7px; }
+}
+@media (max-width: 560px) {
+  .wahl { grid-template-columns: 1fr; gap: 3px; }
+  .karte .erklaerung { margin-left: 0; }
+  .karte { padding: 12px; }
+}

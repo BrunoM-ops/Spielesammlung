@@ -1,0 +1,25 @@
+/* BILLARD – Kraft-Regler (rechts neben dem Tisch, im Hochformat darunter) */
+.kraft {
+  position: fixed; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  right: calc(env(safe-area-inset-right) + 12px); top: 74px; bottom: calc(env(safe-area-inset-bottom) + 16px); width: 58px;
+  transition: opacity .2s;
+}
+.kraft.aus { opacity: .35; pointer-events: none; }
+.kraft .knopf { width: 54px; height: 48px; touch-action: none; }
+.schiene {
+  position: relative; flex: 1; width: 54px; overflow: hidden; touch-action: none; cursor: grab;
+  border: var(--rand); border-radius: var(--radius); background: var(--flaeche); box-shadow: var(--schatten);
+}
+.fuellung { position: absolute; left: 0; top: 0; width: 100%; height: 0; background: linear-gradient(to bottom, #5ed17c, #ffd23f 55%, #ff5a4d) 0 0 / 100% var(--lang, 400px); }
+.griff { position: absolute; left: 4px; right: 4px; top: 0; height: 22px; border-radius: max(0px, calc(var(--radius) - 5px)); background: var(--haupt); border: 2px solid var(--haupt-text); }
+.kraft-text { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 13px; font-weight: 800; color: var(--leise); }
+@media (orientation: portrait) {
+  .kraft { flex-direction: row; left: 14px; right: 14px; top: auto; width: auto; height: 58px; }
+  .schiene { width: auto; height: 54px; }
+  .fuellung { width: 0; height: 100%; background: linear-gradient(to right, #5ed17c, #ffd23f 55%, #ff5a4d) 0 0 / var(--lang, 400px) 100%; }
+  .griff { top: 4px; bottom: 4px; right: auto; left: 0; width: 24px; height: auto; }
+  .kraft-text { left: auto; right: 14px; bottom: 15px; }
+}
+.kugeln { display: inline-flex; gap: 2px; }
+.kugeln i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .55); }
+@media (max-width: 1000px) { .kugeln { display: none; } }

@@ -37,3 +37,8 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 - [x] Modul mit 24 Spielen, Tagestraining, Kopf-Check und Fortschritt.
 - [ ] Auf dem iPad testen: Passen die Startstufen für die Kinder? Welche Spiele machen Spaß, welche können weg?
 - [ ] Ideen für später: Memory zu zweit, mehr Rätsel und Wörter (`modules/brainjogging/daten.js`).
+
+## Darts, Billard, Kicker
+
+- [ ] Auf dem iPad testen: Wackelt die Hand beim Darts in „Leicht“ wenig genug? Ist der Kraft-Regler beim Billard gut zu treffen? Ist der Kicker-Computer in „Leicht“ schlagbar?
+- [ ] Ideen für später: Billard mit angesagtem Loch, Kicker-Turnier, Darts mit selbst ausrechnen statt Anzeige.

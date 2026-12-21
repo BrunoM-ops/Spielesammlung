@@ -52,6 +52,19 @@ const ICONS = {
     <circle cx="22" cy="26" r="9"/>
     <circle cx="22" cy="26" r="3" fill="currentColor"/>
     <path d="M23 25 l16 -16 M35 7 l4 2 l2 4"/>`,
+  billard: `
+    <circle cx="18" cy="29" r="12" fill="currentColor" stroke="none"/>
+    <circle cx="18" cy="29" r="5.6" fill="#1d8a63" stroke="none"/>
+    <text x="18" y="32.4" text-anchor="middle" font-size="9.5" font-weight="900" fill="currentColor" stroke="none" font-family="system-ui, sans-serif">8</text>
+    <path d="M29 20 L42 6"/>
+    <circle cx="37" cy="37" r="4.5"/>`,
+  kicker: `
+    <path d="M6 13 h36"/>
+    <circle cx="24" cy="8.5" r="3.8" fill="currentColor" stroke="none"/>
+    <path d="M19 13 h10 v11 h-10 z" fill="currentColor"/>
+    <path d="M21.5 25 v9 M26.5 25 v9 h3"/>
+    <circle cx="37" cy="36" r="4.5"/>
+    <path d="M6 42 h36"/>`,
   mathe: `
     <path d="M15 9 v12 M9 15 h12"/>
     <path d="M27 15 h12"/>
