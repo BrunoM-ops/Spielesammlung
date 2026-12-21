@@ -19,6 +19,8 @@ export const SCHLAEGER_Y = H - 52;
 export const SCHLAEGER_H = 16;
 
 const BREITE = { normal: 132, breit: 204, schmal: 82 };
+// Hardcore: man startet schmal, „Breit“ bringt nur die normale Breite, „Schmal“ macht noch kleiner
+const BREITE_HARDCORE = { normal: 82, breit: 132, schmal: 58 };
 const BALL_R = { normal: 9, mini: 5 };
 const MAX_BAELLE = 12;
 
@@ -55,7 +57,9 @@ const GEGENTEIL = { breit: 'schmal', schmal: 'breit', langsam: 'schnell', schnel
 export const STUFEN = {
   1: { name: 'Leicht', tempo: 360, leben: 5, ungluecksFaktor: 0.4, chance: 0.18 },
   2: { name: 'Normal', tempo: 430, leben: 3, ungluecksFaktor: 1,   chance: 0.15 },
-  3: { name: 'Schwer', tempo: 520, leben: 3, ungluecksFaktor: 1.3, chance: 0.13 },
+  3: { name: 'Schwer', tempo: 520, leben: 1, ungluecksFaktor: 1.3, chance: 0.13 },
+  // erst nach allen 8 Leveln: schmaler Balken, schnellerer Ball
+  4: { name: 'Hardcore', tempo: 580, leben: 1, ungluecksFaktor: 1.3, chance: 0.15, hardcore: true },
 };
 
 const zufall = (a, b) => a + Math.random() * (b - a);
@@ -82,10 +86,12 @@ export function erstelleWelt(levelIdx, stufe, gemerkteSteine = null) {
   const raster = new Array(SPALTEN * 20).fill(null);
   steine.forEach((s) => { if (!s.weg) raster[s.r * SPALTEN + s.c] = s; });
 
+  const cfg = STUFEN[stufe] ?? STUFEN[2];
+  const breiten = cfg.hardcore ? BREITE_HARDCORE : BREITE;
   const welt = {
-    levelIdx, stufe, cfg: STUFEN[stufe] ?? STUFEN[2],
+    levelIdx, stufe, cfg, breiten,
     steine, raster,
-    schlaeger: { x: W / 2, b: BREITE.normal, ziel: W / 2, kippen: 0 },
+    schlaeger: { x: W / 2, b: breiten.normal, ziel: W / 2, kippen: 0 },
     baelle: [],
     extras: [],         // fallende Kapseln
     schuesse: [],       // Laserschüsse
@@ -162,7 +168,8 @@ export function schritt(welt, dt, eingabe, melde) {
 
   // ---- Schläger bewegen ----
   const sch = welt.schlaeger;
-  const zielB = welt.effekte.breit ? BREITE.breit : welt.effekte.schmal ? BREITE.schmal : BREITE.normal;
+  const B = welt.breiten;
+  const zielB = welt.effekte.breit ? B.breit : welt.effekte.schmal ? B.schmal : B.normal;
   sch.b += (zielB - sch.b) * Math.min(1, dt * 10);
   const umkehr = !!welt.effekte.umkehr;
   const vorher = sch.x;
