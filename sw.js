@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v11';
+const VERSION = 'v12';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -29,6 +29,11 @@ const DATEIEN = [
   'icons/icon-180.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  // ---- Gemeinsame Lernspiele (für Mathe, Deutsch, Englisch …) ----
+  'js/lernspiele/lernspiele.css',
+  'js/lernspiele/werkzeuge.js',
+  'js/lernspiele/formate.js',
+  'js/lernspiele/klang.js',
   // ---- Module: hier die Dateien jedes fertigen Moduls eintragen ----
   'modules/muehle/index.html',
   'modules/muehle/muehle.css',
@@ -66,6 +71,11 @@ const DATEIEN = [
   'modules/jumprun/schrift/fredoka-500.woff2',
   'modules/jumprun/schrift/fredoka-600.woff2',
   'modules/jumprun/schrift/fredoka-700.woff2',
+  'modules/mathe/index.html',
+  'modules/mathe/mathe.css',
+  'modules/mathe/mathe.js',
+  'modules/mathe/aufgaben.js',
+  'modules/mathe/lernstand.js',
   'modules/deutsch/index.html',
   'modules/deutsch/deutsch.css',
   'modules/deutsch/spiel.js',
