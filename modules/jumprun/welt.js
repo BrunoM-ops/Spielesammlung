@@ -46,7 +46,7 @@ export function ladeLevel(def) {
     def, karte, breite, hoehe,
     pxBreite: breite * T, pxHoehe: hoehe * T,
     start: { x: 2 * T, y: (hoehe - 3) * T },
-    gegner: [], muenzen: [], deko: [], federn: [], kisten: new Map(),
+    gegner: [], muenzen: [], herzen: [], deko: [], federn: [], kisten: new Map(),
     ziel: null, arena: null, boss: null, muenzenGesamt: 0,
     stoss: new Map(),             // Kisten, die gerade angestoßen wurden
   };
@@ -56,6 +56,7 @@ export function ladeLevel(def) {
       const c = karte[y][x];
       const leer = () => { karte[y][x] = ' '; };
       if (c === 'P') { w.start = { x: x * T + T / 2, y: (y + 1) * T }; leer(); }
+      else if (c === 'H') { w.herzen.push({ x: x * T + T / 2, y: y * T + T / 2, weg: false }); leer(); }
       else if (c === 'o') { w.muenzen.push({ x: x * T + T / 2, y: y * T + T / 2, weg: false }); leer(); }
       else if (c === 'Z') { w.ziel = { x: x * T + T / 2, y: (y + 1) * T }; leer(); }
       else if (c === '[') { arenaVon = x; leer(); }

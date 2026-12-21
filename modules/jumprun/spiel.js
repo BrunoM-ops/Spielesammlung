@@ -95,7 +95,8 @@ const MODI = {
 };
 mein.modus ??= mein.leicht ? 'leicht' : 'normal';
 delete mein.leicht;
-const maxHerzen = () => MODI[mein.modus]?.herzen ?? 3;
+const maxHerzen = () => MODI[mein.modus]?.herzen ?? 3;   // so viele Herzen beim Start
+const HERZ_GRENZE = 8;                                    // mit Herzchen aus dem Level höchstens so viele
 const hardcoreFrei = (nr) => !!mein.level[nr]?.geschafft;
 const irgendeinLevelGeschafft = () => Object.values(mein.level).some((l) => l.geschafft);
 let herzen = 3;
@@ -230,6 +231,7 @@ function merkeZwischenstand() {
     held: spiel.held, gegner, gegenstaende, boss,
     karte: w.karte.map((z) => z.join('')),
     muenzenWeg: w.muenzen.map((m) => m.weg),
+    herzenWeg: w.herzen.map((h) => h.weg),
     kisten: [...w.kisten],
   }, spieler.id);
 }
@@ -238,6 +240,7 @@ function setzeFort(d) {
   const w = spiel.welt;
   w.karte = d.karte.map((z) => z.split(''));
   d.muenzenWeg.forEach((weg, i) => { if (w.muenzen[i]) w.muenzen[i].weg = weg; });
+  d.herzenWeg?.forEach((weg, i) => { if (w.herzen[i]) w.herzen[i].weg = weg; });
   w.kisten = new Map(d.kisten);
   Object.assign(spiel.held, d.held, { sprungPuffer: 0, schild: null });
   gegner = d.gegner;
@@ -393,6 +396,20 @@ function gegenstandAus(fx, fy, versteckt = false) {
 function sammeln() {
   const held = spiel.held;
   if (held.tot) return;
+  for (const hz of spiel.welt.herzen) {
+    if (hz.weg) continue;
+    if (Math.abs(hz.x - (held.x + held.w / 2)) < 30 && Math.abs(hz.y - (held.y + held.h / 2)) < 42) {
+      hz.weg = true;
+      if (maxHerzen() && herzen < HERZ_GRENZE) { herzen++; textPartikel(hz.x, hz.y - 10, '+♥'); }
+      else { punkte += 500; textPartikel(hz.x, hz.y - 10, '+500'); }
+      spiel.klang('herz');
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        partikel.push({ art: 'funke', x: hz.x, y: hz.y, vx: Math.cos(a) * 180, vy: Math.sin(a) * 180, leben: 0.4, max: 0.4, farbe: '#ff8fa3' });
+      }
+      hudAktualisieren();
+    }
+  }
   for (const m of spiel.welt.muenzen) {
     if (m.weg) continue;
     if (Math.abs(m.x - (held.x + held.w / 2)) < 30 && Math.abs(m.y - (held.y + held.h / 2)) < 42) {
@@ -633,6 +650,8 @@ function heldGetroffen() {
   const held = spiel.held;
   if (held.tot || held.unverwundbar > 0 || modus !== 'spiel') return;
   getroffen = true;
+  // Erst die Herzen, dann die Ausrüstung: Solange Herzen da sind, bleibt alles.
+  if (herzen > 0) return herzVerlieren();
   const weg = verliereAusruestung(held);
   if (weg) {
     held.unverwundbar = 1.8;
@@ -644,8 +663,7 @@ function heldGetroffen() {
     for (let i = 0; i < 8; i++) {
       partikel.push({ art: 'ziegel', farbe: '#c9d3df', x: held.x + held.w / 2, y: held.y + 20, vx: (Math.random() - 0.5) * 400, vy: -300 - Math.random() * 300, leben: 0.9, max: 0.9, dreh: i });
     }
-  } else if (herzen > 1) herzVerlieren();
-  else heldStirbt();
+  } else heldStirbt();
 }
 
 /** Ein Herz weg, kurz unverwundbar, weiter geht's (nicht im Hardcore-Modus). */
@@ -662,7 +680,7 @@ function herzVerlieren() {
 function heldStirbt(gefallen = false) {
   const held = spiel.held;
   if (held.tot) return;
-  if (gefallen && herzen > 1 && sicher) {
+  if (gefallen && herzen > 0 && sicher) {
     // Ins Loch gefallen: Herz weg und zurück auf den letzten sicheren Boden
     herzen--;
     held.x = sicher.x; held.y = sicher.y; held.vx = 0; held.vy = 0;
@@ -747,6 +765,7 @@ function zeichne() {
   for (const d of welt.deko) if (sichtbar(d.x)) zeichneDeko(ctx, d, zeit, true);
   for (const f of welt.federn) if (sichtbar(f.x)) zeichneFeder(ctx, f, zeit);
   for (const m of welt.muenzen) if (!m.weg && sichtbar(m.x)) muenze(ctx, m.x, m.y, zeit);
+  for (const hz of welt.herzen) if (!hz.weg && sichtbar(hz.x)) herzchen(ctx, hz.x, hz.y, zeit);
   for (const g of gegenstaende) if (!g.steigt) gegenstand(ctx, g.art, g.x, g.y, zeit);
 
   if (boss && (arenaAktiv || boss.tot || sichtbar(boss.x))) zeichneBoss(ctx, boss, zeit);
@@ -852,7 +871,7 @@ function hudAktualisieren(neu = false) {
   hudSetze('hud-muenzen-max', `/${spiel.welt.muenzenGesamt}`);
   hudSetze('hud-punkte', `${punkte} P`);
   const max = maxHerzen();
-  hudSetze('hud-herzen', max ? '♥'.repeat(herzen) + '<span class="leer">' + '♥'.repeat(Math.max(0, max - herzen)) + '</span>' : '');
+  hudSetze('hud-herzen', max ? '♥'.repeat(herzen) + '<span class="leer">' + '♥'.repeat(Math.max(0, HERZ_GRENZE - herzen)) + '</span>' : '');
   document.getElementById('hud-herzen').hidden = !max;
 }
 
@@ -1017,7 +1036,8 @@ function zeigeHilfe(zurueck = 'titel') {
         <li><b>Doppelsprung:</b> In der Luft nochmal springen – so kommst du an hohe Kisten und Ausrüstung.</li>
         <li><b>Länger drücken</b> = höher springen. Auf Gegner springen und dabei den Sprungknopf halten = extra hoch.</li>
         <li><b>Schild:</b> Mit Rüstung <b>hoch</b> halten = Schild über den Kopf, <b>runter</b> halten = Schild nach vorn.</li>
-        <li><b>Treffer:</b> Mit Ausrüstung verlierst du sie. Ohne Ausrüstung beginnt das Level von vorn.</li>
+        <li><b>Treffer:</b> Zuerst ist ein Herz weg – deine Ausrüstung behältst du. Erst ohne Herzen verlierst du die Waffe in der Hand. Ohne Herzen und ohne Ausrüstung beginnt das Level von vorn.</li>
+        <li><b>Herzchen</b> im Level geben ein Herz dazu – bis zu 8.</li>
       </ul>
       <div class="reihe"><button class="gross haupt" data-aktion="${zurueck === 'pause' ? 'pause-zurueck' : 'titel'}" data-standard>Alles klar</button></div>
     </div>`);
@@ -1049,6 +1069,21 @@ function weiter() {
   versteckeEbene();
   modus = 'spiel';
   klang.spieleMusik(arenaAktiv ? 'boss' : spiel.welt.def.musik);
+}
+
+/** Herzchen zum Einsammeln: pocht leicht und schwebt auf und ab. */
+function herzchen(ctx, x, y, zeit) {
+  const s = 1 + Math.sin(zeit * 6) * 0.08;
+  ctx.save(); ctx.translate(x, y + Math.sin(zeit * 2.5) * 4); ctx.scale(s, s);
+  ctx.beginPath();
+  ctx.moveTo(0, 14);
+  ctx.bezierCurveTo(-22, 0, -16, -18, 0, -8);
+  ctx.bezierCurveTo(16, -18, 22, 0, 0, 14);
+  ctx.closePath();
+  ctx.fillStyle = '#ff4d6d'; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = UMRISS; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.ellipse(-7, -6, 4, 2.5, -0.6, 0, 7); ctx.fill();
+  ctx.restore();
 }
 
 /** Pusteblumen-Schirm über Theos Kopf, solange er schwebt. */

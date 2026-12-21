@@ -18,9 +18,9 @@ export default {
   musik: 'wiese',
   karte: [
     '',
-    '',
+    '                                                                                                                                                                                                              H',
     '                                                                                                                                                                                                      o o o ooo',
-    '                          ooo                                                                                                                                                                               XXX',
+    '                          ooo                                                                                                                                                                               XXX                                                       H',
     '                         o   o                                                                                                                  i                                                                              i                                                        i                       ooooo                    i',
     '                                             =?=                                                                                                                e                                          =!=                                                      e                                ooooo',
     '                                                       ooo                                 ooo                o o o o                                          -----                                                                                      o        -----                                                                      ooo',
