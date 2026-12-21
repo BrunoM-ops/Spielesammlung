@@ -1,0 +1,281 @@
+/* ============================================================
+   LERNSPIELE – gemeinsames Aussehen für alle Lernmodule
+   (Mathe, später auch Deutsch, Englisch …)
+
+   Drei Optiken über die Klasse am <body>:
+     body.optik-comic  bunt, dicke Ränder   (Mantel-Ansicht „Kacheln“)
+     body.optik-edel   ruhig, dunkel, Gold  (Mantel-Ansicht „Liste“)
+     body.optik-dos    blau-grau wie alte PCs (Mantel-Ansicht „DOS“)
+   Alles andere nutzt nur die Variablen (--text, --karte …).
+   ============================================================ */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+
+body {
+  --text: #23213a;
+  --leise: #6d6880;
+  --karte: #fff;
+  --flaeche: #f3f0ff;
+  --akzent: #ff7b54;
+  --gut: #2fa84f;
+  --schlecht: #e0453a;
+  --knopf: #fff;
+  --rand: 3px solid #23213a;
+  --schatten: 4px 4px 0 #23213a;
+  --rund: 18px;
+  --schrift: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --zahlen: ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--schrift);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus { outline: none; }
+button:focus-visible, button.fokus { outline: 4px solid var(--akzent); outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+/* ---------- Leiste oben ---------- */
+.leiste { display: flex; align-items: center; gap: 10px; padding: 10px 14px; position: relative; z-index: 20; }
+.leiste .titel { flex: 1; margin: 0; text-align: center; font-size: 22px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.werkzeuge { display: flex; align-items: center; gap: 8px; }
+.knopf {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 46px; padding: 0 14px;
+  border: var(--rand); border-radius: var(--rund);
+  background: var(--knopf); box-shadow: var(--schatten);
+  font-weight: 800; font-size: 16px;
+}
+.knopf svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.knopf:active { transform: translate(2px, 2px); box-shadow: none; }
+.knopf:disabled { opacity: .35; cursor: default; }
+.knopf.haus { padding: 0 11px; }
+.knopf.haupt { background: var(--akzent); color: #fff; }
+.knopf.gross { min-height: 60px; font-size: 21px; padding: 0 26px; }
+.sterne-zahl { font-size: 20px; font-weight: 800; white-space: nowrap; }
+.sterne-zahl::before { content: "★ "; color: #ffb400; }
+
+.optik-wahl { display: flex; gap: 2px; padding: 3px; border: var(--rand); border-radius: var(--rund); background: var(--knopf); }
+.optik-wahl button { min-height: 38px; padding: 0 10px; border: 0; border-radius: calc(var(--rund) - 4px); background: transparent; font-weight: 800; font-size: 14px; }
+.optik-wahl button[aria-pressed="true"] { background: var(--akzent); color: #fff; }
+
+/* ---------- Bühne (Hauptbereich) ---------- */
+.buehne {
+  position: relative; overflow-y: auto; overflow-x: hidden;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 8px 16px 24px;
+  -webkit-overflow-scrolling: touch;
+}
+.buehne.voll { padding: 0; overflow: hidden; }
+.seite-inhalt { width: 100%; max-width: 920px; display: flex; flex-direction: column; gap: 16px; }
+.seite-inhalt h2 { margin: 6px 0 0; font-size: 22px; }
+.leise-text { color: var(--leise); margin: 0; font-size: 16px; }
+
+.karte { background: var(--karte); border: var(--rand); border-radius: var(--rund); box-shadow: var(--schatten); padding: 18px; }
+
+/* Auswahl-Kacheln (Menüs) */
+.kachel-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.kachel {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left;
+  min-height: 108px; padding: 14px 16px;
+  border: var(--rand); border-radius: var(--rund); background: var(--karte); box-shadow: var(--schatten);
+}
+.kachel:active { transform: translate(2px, 2px); box-shadow: none; }
+.kachel .gross-symbol { font-size: 34px; line-height: 1; }
+.kachel b { font-size: 19px; }
+.kachel small { color: var(--leise); font-size: 14px; line-height: 1.25; }
+.kachel .ecke { position: absolute; top: 10px; right: 12px; font-size: 15px; color: #ffb400; letter-spacing: 1px; }
+.kachel .ecke .leer { color: var(--leise); opacity: .35; }
+.kachel.empfohlen { outline: 4px dashed var(--akzent); outline-offset: 3px; }
+
+.chip-leiste { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 42px; padding: 0 14px; border: var(--rand); border-radius: 999px; background: var(--knopf); font-weight: 800; font-size: 15px; }
+.chip[aria-pressed="true"] { background: var(--akzent); color: #fff; }
+
+/* ---------- Spielfläche einer Aufgabe ---------- */
+.spiel { width: 100%; max-width: 760px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.kopfzeile { width: 100%; display: flex; justify-content: space-between; align-items: center; font-size: 20px; font-weight: 800; gap: 12px; }
+.kopfzeile .mitte { flex: 1; text-align: center; color: var(--leise); font-size: 16px; }
+.herzen { letter-spacing: 2px; }
+.zeitbalken { width: 100%; height: 14px; border: var(--rand); border-radius: 999px; background: var(--flaeche); overflow: hidden; }
+.zeitbalken i { display: block; height: 100%; width: 100%; background: var(--akzent); transform-origin: left; }
+.zeitbalken.knapp i { background: var(--schlecht); }
+
+.aufgabe {
+  width: 100%; text-align: center;
+  font-family: var(--zahlen); font-size: clamp(44px, 9vw, 86px); font-weight: 800; line-height: 1.1;
+  padding: 18px 10px; border: var(--rand); border-radius: var(--rund); background: var(--karte); box-shadow: var(--schatten);
+}
+.aufgabe .luecke { display: inline-block; min-width: 1.6em; padding: 0 .15em; border-bottom: 6px solid var(--akzent); color: var(--akzent); }
+.aufgabe.richtig { background: var(--gut); color: #fff; }
+.aufgabe.richtig .luecke { color: #fff; border-color: #fff; }
+.aufgabe.falsch { animation: wackeln .35s; }
+.aufgabe .loesung { display: block; font-size: .42em; color: var(--schlecht); margin-top: 6px; }
+.aufgabe.richtig .loesung { color: #fff; }
+@keyframes wackeln { 20%, 60% { transform: translateX(-12px); } 40%, 80% { transform: translateX(12px); } }
+
+.hilfe-text { width: 100%; text-align: center; font-size: 19px; line-height: 1.4; margin: 0; min-height: 1.4em; }
+.hilfe-text b { color: var(--akzent); }
+
+/* Zahlenfeld */
+.zahlenfeld { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: min(100%, 380px); }
+.zahlenfeld button {
+  min-height: 64px; border: var(--rand); border-radius: var(--rund); background: var(--knopf); box-shadow: var(--schatten);
+  font-family: var(--zahlen); font-size: 30px; font-weight: 800;
+}
+.zahlenfeld button:active, .zahlenfeld button.gedrueckt { transform: translate(2px, 2px); box-shadow: none; }
+.zahlenfeld .ok { background: var(--akzent); color: #fff; font-size: 24px; }
+
+/* Antwort-Knöpfe zum Auswählen */
+.wahl { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
+.wahl button {
+  min-height: 92px; border: var(--rand); border-radius: var(--rund); background: var(--knopf); box-shadow: var(--schatten);
+  font-family: var(--zahlen); font-size: clamp(30px, 6vw, 46px); font-weight: 800;
+}
+.wahl button:active { transform: translate(2px, 2px); box-shadow: none; }
+.wahl button.richtig { background: var(--gut); color: #fff; }
+.wahl button.falsch { background: var(--schlecht); color: #fff; animation: wackeln .35s; }
+.wahl.drei { grid-template-columns: repeat(3, 1fr); }
+
+/* Stimmt's? */
+.stimmt-knoepfe { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; width: 100%; }
+.stimmt-knoepfe button {
+  min-height: 130px; border: var(--rand); border-radius: var(--rund); box-shadow: var(--schatten);
+  font-size: 62px; font-weight: 900; color: #fff;
+}
+.stimmt-knoepfe .ja { background: var(--gut); }
+.stimmt-knoepfe .nein { background: var(--schlecht); }
+.stimmt-knoepfe button:active { transform: translate(2px, 2px); box-shadow: none; }
+.stimmt-knoepfe small { display: block; font-size: 17px; font-weight: 800; }
+.kombo { font-size: 18px; font-weight: 800; color: var(--akzent); min-height: 1.3em; }
+
+/* Aufgaben-Regen */
+.regen { position: relative; width: 100%; max-width: 760px; flex: 1; min-height: 300px; border: var(--rand); border-radius: var(--rund); background: var(--flaeche); overflow: hidden; }
+.tropfen {
+  position: absolute; left: 50%; top: 0; transform: translateX(-50%);
+  padding: 12px 22px; border: var(--rand); border-radius: var(--rund); background: var(--karte); box-shadow: var(--schatten);
+  font-family: var(--zahlen); font-size: clamp(30px, 6vw, 48px); font-weight: 800; white-space: nowrap;
+}
+.tropfen.platzt { animation: platzen .35s forwards; }
+.tropfen.landet { background: var(--schlecht); color: #fff; }
+@keyframes platzen { to { transform: translateX(-50%) scale(1.8); opacity: 0; } }
+.boden { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: var(--schlecht); opacity: .6; }
+
+/* Duell (zwei Spieler an einem iPad) */
+.duell { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr auto 1fr; }
+.duell-haelfte { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 14px 18px; }
+.duell-haelfte.oben { transform: rotate(180deg); }
+.duell-haelfte .aufgabe { font-size: clamp(34px, 7vw, 64px); padding: 10px; }
+.duell-haelfte .wahl button { min-height: 70px; }
+.duell-haelfte.gesperrt .wahl { opacity: .35; pointer-events: none; }
+.duell-haelfte .wer { font-size: 20px; font-weight: 800; display: flex; gap: 10px; align-items: center; }
+.duell-mitte { display: flex; justify-content: center; align-items: center; gap: 20px; padding: 6px; font-size: 26px; font-weight: 900; border-top: var(--rand); border-bottom: var(--rand); background: var(--karte); }
+.duell-mitte .stand { font-family: var(--zahlen); }
+.duell-haelfte.punkt .aufgabe { background: var(--gut); color: #fff; }
+
+/* Ergebnis */
+.ergebnis { width: 100%; max-width: 560px; text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.ergebnis h1 { margin: 0; font-size: 34px; }
+.ergebnis .grosse-zahl { font-family: var(--zahlen); font-size: 84px; font-weight: 900; line-height: 1; color: var(--akzent); }
+.ergebnis .sterne-gross { font-size: 52px; color: #ffb400; letter-spacing: 6px; }
+.ergebnis .sterne-gross .leer { color: var(--leise); opacity: .3; }
+.ergebnis .werte { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; font-size: 18px; }
+.ergebnis .werte b { display: block; font-size: 28px; }
+.ergebnis .knopf-reihe { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+.neu-rekord { font-weight: 900; color: var(--akzent); font-size: 22px; animation: pochen 1s infinite; }
+@keyframes pochen { 50% { transform: scale(1.08); } }
+.fehler-liste { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.fehler-liste span { padding: 4px 10px; border-radius: 10px; background: var(--flaeche); font-weight: 800; }
+
+/* Countdown 3-2-1 */
+.countdown { position: absolute; inset: 0; display: grid; place-items: center; font-size: 140px; font-weight: 900; color: var(--akzent); z-index: 5; pointer-events: none; }
+.countdown span { animation: pochen .5s; }
+
+/* Ebene für Fragen (Weiterspielen?) */
+.ebene { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(0, 0, 0, .45); padding: 20px; }
+.ebene .karte { max-width: 460px; text-align: center; display: flex; flex-direction: column; gap: 12px; }
+.ebene h1 { margin: 0; }
+.knopf-reihe { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+
+.avatar { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--farbe, #9a94a6); font-size: 24px; line-height: 1; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+
+/* ============================================================
+   OPTIK: COMIC – Himmel mit Punkten, dicke schwarze Ränder
+   ============================================================ */
+body.optik-comic { background: #8fd3ff radial-gradient(circle, rgba(255, 255, 255, .35) 2px, transparent 2.5px) 0 0 / 22px 22px; }
+.optik-comic .leiste .titel { color: #fff; -webkit-text-stroke: 1.5px #23213a; paint-order: stroke fill; text-shadow: 3px 3px 0 #23213a; font-size: 26px; }
+.optik-comic .regen { background: linear-gradient(#bfe8ff, #e9f7ff); }
+.optik-comic .tropfen { border-radius: 999px; background: #ffe066; }
+
+/* ============================================================
+   OPTIK: EDEL – Nachtblau, Gold, Serifenschrift
+   ============================================================ */
+body.optik-edel {
+  --text: #f1e9d8;
+  --leise: #a9a08c;
+  --karte: rgba(255, 255, 255, .06);
+  --flaeche: rgba(255, 255, 255, .04);
+  --akzent: #c9a45c;
+  --gut: #3f8f6b;
+  --schlecht: #b0483f;
+  --knopf: rgba(255, 255, 255, .08);
+  --rand: 1px solid rgba(201, 164, 92, .55);
+  --schatten: 0 6px 18px rgba(0, 0, 0, .35);
+  --rund: 14px;
+  --schrift: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --zahlen: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  background: radial-gradient(ellipse at 50% 0%, #26324d 0%, #121827 60%, #0a0d16 100%);
+}
+.optik-edel .knopf, .optik-edel .kachel, .optik-edel .wahl button, .optik-edel .zahlenfeld button { font-weight: 600; }
+.optik-edel .knopf:active, .optik-edel .kachel:active, .optik-edel .wahl button:active, .optik-edel .zahlenfeld button:active { transform: scale(.97); }
+.optik-edel .knopf.haupt, .optik-edel .zahlenfeld .ok { background: linear-gradient(#d9b874, #a8843f); color: #1b1509; }
+.optik-edel .leiste .titel { font-weight: 500; letter-spacing: 2px; color: var(--akzent); text-transform: uppercase; font-size: 19px; }
+.optik-edel .aufgabe { font-weight: 500; letter-spacing: 2px; }
+.optik-edel .aufgabe.richtig, .optik-edel .wahl button.richtig { background: rgba(63, 143, 107, .55); }
+.optik-edel .ergebnis .grosse-zahl { font-weight: 500; }
+.optik-edel .optik-wahl button[aria-pressed="true"], .optik-edel .chip[aria-pressed="true"] { background: var(--akzent); color: #1b1509; }
+.optik-edel .ebene .karte { background: #1a2236; }
+.optik-edel .duell-mitte { background: #1a2236; }
+
+/* ============================================================
+   OPTIK: DOS – blau, grau, Schreibmaschinenschrift, eckig
+   ============================================================ */
+body.optik-dos {
+  --text: #ffffff;
+  --leise: #aaaaaa;
+  --karte: #0000aa;
+  --flaeche: #000080;
+  --akzent: #ffff55;
+  --gut: #00aa00;
+  --schlecht: #aa0000;
+  --knopf: #aaaaaa;
+  --rand: 2px solid #ffffff;
+  --schatten: 6px 6px 0 #000;
+  --rund: 0px;
+  --schrift: "Courier New", Courier, ui-monospace, Menlo, monospace;
+  --zahlen: "Courier New", Courier, ui-monospace, Menlo, monospace;
+  background: #0000aa;
+}
+.optik-dos .knopf, .optik-dos .zahlenfeld button, .optik-dos .wahl button, .optik-dos .chip, .optik-dos .optik-wahl { color: #000; border-color: #000; }
+.optik-dos .knopf.haupt, .optik-dos .zahlenfeld .ok, .optik-dos .optik-wahl button[aria-pressed="true"], .optik-dos .chip[aria-pressed="true"] { background: #00aaaa; color: #000; }
+.optik-dos .kachel { border-style: double; border-width: 4px; }
+.optik-dos .aufgabe { border-style: double; border-width: 5px; }
+.optik-dos .aufgabe .luecke { border-bottom-style: dashed; }
+.optik-dos .leiste { background: #aaaaaa; color: #000; padding-top: 6px; padding-bottom: 6px; }
+.optik-dos .leiste .titel::before { content: "C:\\LERNEN> "; }
+.optik-dos .wahl button.richtig, .optik-dos .wahl button.falsch { color: #fff; }
+.optik-dos .stimmt-knoepfe button { color: #fff; border-color: #fff; }
+.optik-dos .zeitbalken i { background: repeating-linear-gradient(90deg, #ffff55 0 10px, #0000aa 10px 12px); }
+.optik-dos .ebene .karte { background: #aaaaaa; color: #000; --leise: #333; }
+.optik-dos .button-sterne, .optik-dos .kachel .ecke { color: #ffff55; }
+.optik-dos .tropfen { background: #00aaaa; color: #000; border-color: #000; }
