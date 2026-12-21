@@ -7,6 +7,7 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 - [ ] **Menüs kompakter machen:** Die Auswahlmenüs (z. B. Schach-Einstellungen, auch Mühle und andere) sind sehr groß und überladen. Ziel: alles Wichtige passt auf **einen Bildschirm**, ohne mit dem Finger runterzuscrollen.
 - [ ] Schriften, Knöpfe und Abstände in den Menüs insgesamt etwas kleiner und ruhiger.
 - [ ] Danach alle Spiele nacheinander auf dem iPad prüfen (Screenshots machen und vergleichen).
+- [ ] **Optik-Knöpfe kleiner:** Die drei Ansicht-Knöpfe oben rechts (z. B. Edel / DOS / Space im Ausbrecher) in allen Spielen kleiner machen.
 
 ## Funktion
 

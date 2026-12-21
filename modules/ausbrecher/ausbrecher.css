@@ -83,6 +83,7 @@ button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
   padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 10px) 0 calc(env(safe-area-inset-left) + 10px + 46px + 8px);
   pointer-events: none;
   font-weight: 800;
+  z-index: 4; /* über den Menüs, damit Optik, Ton und Vollbild immer gehen */
 }
 .knopf, .feld {
   display: inline-flex; align-items: center; gap: 6px;
@@ -202,7 +203,7 @@ body.optik-dos .ebene button.gross { border: 0; box-shadow: 4px 4px 0 #000; }
 .levelkarte .sterne { display: block; margin-top: 4px; color: var(--akzent); letter-spacing: 2px; font-size: 15px; }
 body.optik-dos .levelkarte .sterne { color: #AA5500; }
 .sterne .leer { opacity: .25; }
-.levelkarte:disabled { opacity: .45; cursor: default; }
+.levelkarte:disabled, .stufen-wahl button:disabled { opacity: .45; cursor: default; }
 .levelkarte .schloss { position: absolute; top: 4px; right: 6px; font-size: 14px; }
 body.optik-dos .levelkarte { border: 0; }
 
