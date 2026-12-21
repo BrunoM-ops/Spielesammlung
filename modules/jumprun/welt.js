@@ -16,9 +16,9 @@ export const DISTEL_INFO = {
 const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U']);
 const GEGNER_ZEICHEN = {
   k: 'kaefer', r: 'frosch', i: 'biene', e: 'eichhorn', y: 'igel', R: 'ritter',
-  S: 'schnecke', p: 'pilzling', c: 'kraehe', M: 'maulwurf',
+  S: 'schnecke', p: 'pilzling', c: 'kraehe', M: 'maulwurf', O: 'eule',
 };
-const DEKO_ZEICHEN = { f: 'blumen', b: 'busch', g: 'gras', t: 'baum', T: 'tanne', h: 'pilze', w: 'farn' };
+const DEKO_ZEICHEN = { f: 'blumen', b: 'busch', g: 'gras', t: 'baum', T: 'tanne', h: 'pilze', w: 'farn', D: 'pilzhaus' };
 const FEDER_ZEICHEN = { u: 'pusteblume', n: 'sprungpilz' };
 
 export const HELFER_INFO = {
@@ -63,7 +63,7 @@ export function ladeLevel(def) {
       else if (c === ']') { w.arena = { von: (arenaVon ?? x - 20) * T, bis: (x + 1) * T }; leer(); }
       else if (GEGNER_ZEICHEN[c]) {
         const g = { art: GEGNER_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T };
-        if (c === 'M') w.boss = g; else w.gegner.push(g);
+        if (c === 'M' || c === 'O') w.boss = g; else w.gegner.push(g);
         leer();
       } else if (FEDER_ZEICHEN[c]) { w.federn.push({ art: FEDER_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T, druck: 0, weg: 0 }); leer(); }
       else if (DEKO_ZEICHEN[c]) { w.deko.push({ art: DEKO_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T, saat: x * 7.3 }); leer(); }
@@ -393,6 +393,29 @@ export function zeichneDeko(ctx, d, zeit, vorne) {
     for (const [ty, b, f] of [[-40, 62, '#2f7d4a'], [-90, 50, '#378f54'], [-135, 38, '#40a05e'], [-172, 24, '#4cb069']]) {
       ctx.beginPath(); ctx.moveTo(-b, ty); ctx.quadraticCurveTo(0, ty - 8, b, ty); ctx.lineTo(0, ty - b * 1.15); ctx.closePath();
       fuelle(ctx, f);
+    }
+    ctx.restore();
+  } else if (d.art === 'pilzhaus' && !vorne) {
+    // Pilzhaus: dicker Stiel mit Tür und Fenster, großer gepunkteter Hut
+    ctx.save(); ctx.translate(x, y);
+    rundesRechteck(ctx, -30, -78, 60, 78, 14); fuelle(ctx, '#f6ecd6');
+    rundesRechteck(ctx, -11, -40, 22, 40, 10); fuelle(ctx, '#8a5530');
+    kreis(ctx, 6, -20, 2.5, '#ffc928', false);
+    kreis(ctx, 17, -58, 8, '#ffe58a');
+    ctx.strokeStyle = UMRISS; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(9, -58); ctx.lineTo(25, -58); ctx.moveTo(17, -66); ctx.lineTo(17, -50); ctx.stroke();
+    const f = (saat | 0) % 2 ? '#e8463b' : '#8a4fc8';
+    ctx.beginPath(); ctx.moveTo(-66, -70); ctx.quadraticCurveTo(-60, -150, 0, -150); ctx.quadraticCurveTo(60, -150, 66, -70);
+    ctx.quadraticCurveTo(0, -58, -66, -70); ctx.closePath();
+    fuelle(ctx, f);
+    ctx.fillStyle = '#fff';
+    for (const [px, py, r] of [[-36, -102, 10], [0, -128, 12], [34, -100, 9], [-8, -88, 6], [44, -80, 5]]) { ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill(); }
+    // kleiner Schornstein mit Rauch
+    rundesRechteck(ctx, 22, -160, 12, 22, 3); fuelle(ctx, '#a5aec0');
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    for (let i = 0; i < 3; i++) {
+      const t = (zeit * 0.6 + i / 3) % 1;
+      ctx.beginPath(); ctx.arc(28 + Math.sin(t * 6 + saat) * 6, -166 - t * 50, 5 + t * 8, 0, 7); ctx.fill();
     }
     ctx.restore();
   } else if (d.art === 'pilze' && vorne) {

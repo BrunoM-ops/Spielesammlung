@@ -400,14 +400,15 @@ export const GEGNER = {
 //  ENDGEGNER: Baron von Buddel (Maulwurf)
 // ============================================================
 
-export const BOSS_INFO = {
+export const BOSS_INFOS = {};
+BOSS_INFOS.maulwurf = {
   name: 'Baron von Buddel',
   faehigkeit: 'Gräbt sich unter der Wiese durch und taucht plötzlich auf.',
   angriff: 'Wirft Erdklumpen im hohen Bogen.',
   schwachstelle: 'Wenn ihm schwindelig ist: auf den Kopf springen! Schild nach oben hält Erdklumpen ab.',
 };
 
-export function neuerBoss(b) {
+function neuerMaulwurf(b) {
   return {
     art: 'maulwurf', x: b.x - 35, y: b.y - 70, w: 70, h: 70, bodenY: b.y,
     leben: 3, max: 3, zustand: 'schlaeft', uhr: 0, hoehe: 1, ziel: b.x, wuerfe: 0,
@@ -415,10 +416,10 @@ export function neuerBoss(b) {
   };
 }
 
-/** Ist der Boss gerade über der Erde und damit treffbar? */
-export const bossOben = (b) => !b.tot && ['auftauchen', 'werfen', 'schwindelig'].includes(b.zustand) && b.hoehe > 0.5;
+/** Ist der Maulwurf gerade über der Erde und damit treffbar? */
+const maulwurfOben = (b) => !b.tot && ['auftauchen', 'werfen', 'schwindelig'].includes(b.zustand) && b.hoehe > 0.5;
 
-export function bewegeBoss(b, dt, spiel) {
+function bewegeMaulwurf(b, dt, spiel) {
   const h = spiel.held;
   b.uhr -= dt;
   b.schutz = Math.max(0, b.schutz - dt);
@@ -478,8 +479,8 @@ export function bewegeBoss(b, dt, spiel) {
   b.y = b.bodenY - b.h * Math.max(0.0, b.hoehe);
 }
 
-export function bossGetroffen(b, spiel) {
-  if (b.schutz > 0 || !bossOben(b)) return false;
+function maulwurfGetroffen(b, spiel) {
+  if (b.schutz > 0 || !maulwurfOben(b)) return false;
   b.leben--;
   b.schutz = 0.9;
   spiel.klang('bosstreffer');
@@ -488,7 +489,7 @@ export function bossGetroffen(b, spiel) {
   return true;
 }
 
-export function zeichneBoss(ctx, b, zeit) {
+function zeichneMaulwurf(ctx, b, zeit) {
   const mx = b.x + b.w / 2;
   // Erdhügel
   if (!b.tot) {
@@ -549,6 +550,187 @@ export function zeichneBoss(ctx, b, zeit) {
   }
 }
 
+// ============================================================
+//  ENDGEGNER 2: Sir Uhu Eisenfeder (Wald) – gegen Pfeile und Schwert
+//  gepanzert, nur Draufspringen hilft.
+// ============================================================
+
+BOSS_INFOS.eule = {
+  name: 'Sir Uhu Eisenfeder',
+  faehigkeit: 'Thront hoch oben im Baum. Seine Federn sind aus Eisen.',
+  angriff: 'Wirft spitze Federn und stürzt sich im Sturzflug auf dich.',
+  schwachstelle: 'Pfeile und Schwert prallen ab! Nach dem Sturzflug steckt er kurz mit dem Schnabel im Boden – dann auf den Kopf springen. Schild nach oben hält Federn ab.',
+};
+
+function neueEule(b) {
+  return {
+    art: 'eule', x: b.x - 38, y: b.y - 6 * T - 66, w: 76, h: 66, bodenY: b.y, sitzY: b.y - 6 * T,
+    leben: 3, max: 3, zustand: 'schlaeft', uhr: 0, ziel: { x: b.x, y: b.y }, wuerfe: 0,
+    blick: -1, schutz: 0, tot: false, todZeit: 0, lauf: 0,
+  };
+}
+
+const euleOben = (b) => !b.tot && b.zustand === 'steckt';
+
+function bewegeEule(b, dt, spiel) {
+  const h = spiel.held;
+  b.uhr -= dt;
+  b.schutz = Math.max(0, b.schutz - dt);
+  b.lauf += dt;
+  if (b.tot) { b.todZeit += dt; b.vy = (b.vy ?? -600) + 1800 * dt; b.y += b.vy * dt; return; }
+  const wut = b.leben === 1;
+  const hx = h.x + h.w / 2;
+  const mitte = () => b.x + b.w / 2;
+  const fliegeZu = (zx, zy, tempo) => {
+    const dx = zx - mitte(), dy = zy - (b.y + b.h);
+    const d = Math.hypot(dx, dy);
+    if (d < tempo * dt) { b.x += dx; b.y += dy; return true; }
+    b.x += (dx / d) * tempo * dt; b.y += (dy / d) * tempo * dt;
+    if (Math.abs(dx) > 4) b.blick = Math.sign(dx);
+    return false;
+  };
+  switch (b.zustand) {
+    case 'schlaeft': break;
+    case 'start':
+      b.blick = hx > mitte() ? 1 : -1;
+      if (b.uhr <= 0) { b.zustand = 'sitzen'; b.uhr = 0.6; b.wuerfe = wut ? 4 : 3; }
+      break;
+    case 'sitzen':
+      b.blick = hx > mitte() ? 1 : -1;
+      if (b.uhr <= 0) {
+        if (b.wuerfe > 0) {
+          b.wuerfe--; b.uhr = wut ? 0.45 : 0.6;
+          const sx = mitte() + b.blick * 20, sy = b.y + 40;
+          const flug = 0.8, schwer = 900;
+          const zx = hx + (Math.random() - 0.5) * 120, zy = h.y + 10;
+          spiel.geschosse.push({ art: 'feder', x: sx, y: sy, r: 10, schwer, vx: (zx - sx) / flug, vy: (zy - sy - 0.5 * schwer * flug * flug) / flug, leben: 3 });
+          spiel.klang('wurf');
+        } else {
+          b.zustand = 'zielen'; b.uhr = wut ? 0.45 : 0.7;
+          b.ziel = { x: Math.max(spiel.welt.arena.von + 80, Math.min(spiel.welt.arena.bis - 80, hx)), y: b.bodenY };
+          spiel.klang('kraechz');
+        }
+      }
+      break;
+    case 'zielen':
+      b.blick = b.ziel.x > mitte() ? 1 : -1;
+      if (b.uhr <= 0) b.zustand = 'sturz';
+      break;
+    case 'sturz':
+      if (fliegeZu(b.ziel.x, b.ziel.y, wut ? 900 : 700)) {
+        b.zustand = 'steckt'; b.uhr = wut ? 1.4 : 2.0;
+        spiel.staub(mitte(), b.bodenY, 12, '#8a6a45');
+        spiel.klang('stampf');
+      }
+      break;
+    case 'steckt':
+      if (b.uhr <= 0) {
+        b.zustand = 'aufsteigen';
+        const von = spiel.welt.arena.von + 120, bis = spiel.welt.arena.bis - 120;
+        b.ziel = { x: von + Math.random() * (bis - von), y: b.sitzY };
+      }
+      break;
+    case 'aufsteigen':
+      if (fliegeZu(b.ziel.x, b.ziel.y, 420)) { b.zustand = 'sitzen'; b.uhr = 0.8; b.wuerfe = wut ? 4 : 3; }
+      break;
+  }
+}
+
+function euleGetroffen(b, spiel, art) {
+  if (b.tot || b.schutz > 0) return false;
+  if (art !== 'stampf' || !euleOben(b)) { b.schutz = 0.15; spiel.klang('abprall'); return false; }
+  b.leben--;
+  b.schutz = 0.9;
+  spiel.klang('bosstreffer');
+  if (b.leben <= 0) { b.tot = true; b.vy = -700; spiel.bossBesiegt(); }
+  else {
+    b.zustand = 'aufsteigen';
+    b.ziel = { x: b.x + b.w / 2 + (b.x > (spiel.welt.arena.von + spiel.welt.arena.bis) / 2 ? -260 : 260), y: b.sitzY };
+  }
+  return true;
+}
+
+function zeichneEule(ctx, b, zeit) {
+  const mx = b.x + b.w / 2;
+  if (b.schutz > 0.2 && Math.floor(b.schutz * 16) % 2 === 0) return;
+  const fliegt = ['sturz', 'aufsteigen'].includes(b.zustand);
+  // Ast, auf dem er sitzt
+  if (['schlaeft', 'start', 'sitzen', 'zielen'].includes(b.zustand) && !b.tot) {
+    glied(ctx, mx - 70, b.y + b.h + 4, mx + 70, b.y + b.h - 2, 12, '#7d4b2a');
+    ellipse(ctx, mx + 52, b.y + b.h - 10, 12, 7, '#3f9e48', true, -0.4);
+  }
+  ctx.save();
+  ctx.translate(mx, b.y + b.h);
+  if (b.tot) ctx.rotate(b.todZeit * 6);
+  if (b.zustand === 'steckt') ctx.rotate(b.blick * 0.6);      // Schnabel im Boden
+  if (b.zustand === 'sturz') ctx.rotate(b.blick * 0.5);
+  ctx.scale(b.blick, 1);
+  const flap = fliegt ? Math.sin(zeit * 18) : Math.sin(zeit * 2) * 0.15;
+  // Flügel hinten
+  ctx.beginPath(); ctx.moveTo(-10, -44); ctx.quadraticCurveTo(-50, -70 - flap * 26, -58, -30 - flap * 20); ctx.quadraticCurveTo(-36, -24, -14, -22); ctx.closePath();
+  fuelle(ctx, '#6b5a4a');
+  // Körper
+  ellipse(ctx, 0, -32, 32, 32, '#8a6f55');
+  // Eisen-Brustpanzer
+  ctx.beginPath(); ctx.ellipse(4, -26, 21, 22, 0, 0, Math.PI * 2); fuelle(ctx, '#b9c2cf');
+  ctx.strokeStyle = '#7d879b'; ctx.lineWidth = 2;
+  for (const y of [-38, -28, -18]) { ctx.beginPath(); ctx.arc(4, y, 13, 0.3, Math.PI - 0.3); ctx.stroke(); }
+  ctx.fillStyle = '#e9edf3'; ctx.beginPath(); ctx.ellipse(-4, -38, 5, 3, -0.5, 0, 7); ctx.fill();
+  // Kopf mit Federohren
+  ctx.beginPath(); ctx.moveTo(-20, -58); ctx.lineTo(-24, -80); ctx.lineTo(-8, -64); ctx.closePath(); fuelle(ctx, '#6b5a4a');
+  ctx.beginPath(); ctx.moveTo(14, -62); ctx.lineTo(22, -84); ctx.lineTo(26, -60); ctx.closePath(); fuelle(ctx, '#6b5a4a');
+  ellipse(ctx, 2, -56, 26, 18, '#8a6f55');
+  // Helm-Streifen
+  ctx.beginPath(); ctx.arc(2, -56, 24, Math.PI * 1.15, Math.PI * 1.85); ctx.lineWidth = 7; ctx.strokeStyle = '#9aa5b6'; ctx.stroke();
+  // große Augen
+  const zu = b.zustand === 'steckt' || b.tot;
+  for (const ax of [-6, 14]) {
+    kreis(ctx, ax, -56, 9, '#ffd23f');
+    if (zu) { ctx.strokeStyle = UMRISS; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(ax, -56, 4, 0, Math.PI * 1.7); ctx.stroke(); }
+    else kreis(ctx, ax + 2, -56, 4, UMRISS, false);
+  }
+  boeseBrauen(ctx, -6, -68, 12); boeseBrauen(ctx, 14, -68, 12);
+  // Schnabel
+  ctx.beginPath(); ctx.moveTo(2, -50); ctx.lineTo(10, -50); ctx.lineTo(6, -38); ctx.closePath(); fuelle(ctx, '#f2b234');
+  // Flügel vorn
+  ctx.beginPath(); ctx.moveTo(-4, -40); ctx.quadraticCurveTo(-30, -60 - flap * 30, -44, -24 - flap * 24); ctx.quadraticCurveTo(-24, -14, -2, -18); ctx.closePath();
+  fuelle(ctx, '#9a7d60');
+  // Krallen
+  glied(ctx, -8, -2, -10, 4, 3, '#f2b234'); glied(ctx, 8, -2, 10, 4, 3, '#f2b234');
+  ctx.restore();
+  if (b.zustand === 'zielen' && Math.floor(zeit * 10) % 2 === 0) {
+    ctx.font = '700 34px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.lineWidth = 6; ctx.strokeStyle = UMRISS; ctx.strokeText('!', mx, b.y - 30);
+    ctx.fillStyle = '#ffd23f'; ctx.fillText('!', mx, b.y - 30);
+  }
+  if (b.zustand === 'steckt' && !b.tot) {
+    for (let i = 0; i < 3; i++) {
+      const a = zeit * 4 + (i * Math.PI * 2) / 3;
+      stern(ctx, mx + Math.cos(a) * 34, b.y - 4 + Math.sin(a) * 8, 7, '#ffd23f');
+    }
+  }
+}
+
+// ---------- Verteiler: ein Ort für alle Endgegner ----------
+const BOSSE = {
+  maulwurf: { neu: neuerMaulwurf, bewege: bewegeMaulwurf, oben: maulwurfOben, getroffen: maulwurfGetroffen, zeichne: zeichneMaulwurf,
+    koerper: maulwurfOben, gefaehrlich: (b) => maulwurfOben(b) && b.schutz <= 0 },
+  eule: { neu: neueEule, bewege: bewegeEule, oben: euleOben, getroffen: euleGetroffen, zeichne: zeichneEule,
+    koerper: (b) => !b.tot && b.zustand !== 'schlaeft',
+    gefaehrlich: (b) => !b.tot && b.schutz <= 0 && !['schlaeft', 'steckt', 'start'].includes(b.zustand) },
+};
+export const neuerBoss = (b) => BOSSE[b.art].neu(b);
+export const bewegeBoss = (b, dt, spiel) => BOSSE[b.art].bewege(b, dt, spiel);
+/** Kann man ihm gerade auf den Kopf springen? */
+export const bossOben = (b) => BOSSE[b.art].oben(b);
+/** Prallt ein Pfeil an ihm ab bzw. trifft er ihn? */
+export const bossKoerper = (b) => BOSSE[b.art].koerper(b);
+/** Tut eine Berührung gerade weh? */
+export const bossGefaehrlich = (b) => BOSSE[b.art].gefaehrlich(b);
+/** art: 'stampf' | 'schwert' | 'pfeil'. Gibt true zurück, wenn es ein Treffer war. */
+export const bossGetroffen = (b, spiel, art) => BOSSE[b.art].getroffen(b, spiel, art);
+export const zeichneBoss = (ctx, b, zeit) => BOSSE[b.art].zeichne(ctx, b, zeit);
+
 export function stern(ctx, x, y, r, farbe) {
   ctx.beginPath();
   for (let i = 0; i < 10; i++) {
@@ -566,6 +748,11 @@ export function zeichneGeschoss(ctx, s, zeit) {
   if (s.art === 'eichel') {
     ellipse(ctx, 0, 3, 7, 8, '#b8742f');
     rundesRechteck(ctx, -8, -8, 16, 8, 4); fuelle(ctx, '#6b4220', true, 2);
+  } else if (s.art === 'feder') {
+    ctx.rotate(-zeit * 8 + Math.atan2(s.vy, s.vx));
+    ctx.beginPath(); ctx.moveTo(-14, 0); ctx.quadraticCurveTo(0, -8, 14, 0); ctx.quadraticCurveTo(0, 8, -14, 0); ctx.closePath();
+    fuelle(ctx, '#b9c2cf', true, 2);
+    ctx.strokeStyle = '#7d879b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(14, 0); ctx.stroke();
   } else if (s.art === 'zapfen') {
     ellipse(ctx, 0, 0, 8, 12, '#8a5a35');
     ctx.strokeStyle = '#5a3820'; ctx.lineWidth = 2;
@@ -587,8 +774,16 @@ export function zeichneVorschau(canvas, art, zeit = 0) {
   canvas.width = w * dpr; canvas.height = h * dpr;
   ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, w, h);
+  if (art === 'eule') {
+    const b = { art, x: -38, y: -66, w: 76, h: 66, bodenY: 0, zustand: 'aufsteigen', uhr: 0, blick: 1, schutz: 0, tot: false };
+    const s = Math.min(1.2, (h - 8) / 96);
+    ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s); ctx.translate(0, 0);
+    zeichneBoss(ctx, b, zeit);
+    ctx.restore();
+    return;
+  }
   if (art === 'maulwurf') {
-    const b = { x: -35, y: -70, w: 70, h: 70, bodenY: 0, hoehe: 1, zustand: 'werfen', uhr: 0, blick: 1, schutz: 0, tot: false };
+    const b = { art, x: -35, y: -70, w: 70, h: 70, bodenY: 0, hoehe: 1, zustand: 'werfen', uhr: 0, blick: 1, schutz: 0, tot: false };
     const s = Math.min(1.3, (h - 8) / 118);
     ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s);
     zeichneBoss(ctx, b, zeit);

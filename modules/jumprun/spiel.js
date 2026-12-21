@@ -18,15 +18,16 @@ import { erstelleSteuerung } from '../../js/input.js';
 import { profil } from '../../js/profile.js';
 import { richteVollbildEin } from '../../js/vollbild.js';
 import { T, DISTEL_INFO, HELFER_INFO, FEDER_HOEHE, zeichneFeder, ladeLevel, feld, istFest, zeichneKacheln, zeichneHintergrund, zeichneDeko, zeichneZiel, zeichneHecke } from './welt.js';
-import { neuerHeld, bewegeHeld, angreifen, schwertBereich, zeichneHeld, zeichneJunge, zeichnePfeil, HELD_TIPPS, STUFEN,
+import { abkuehlungAn, neuerHeld, bewegeHeld, angreifen, schwertBereich, zeichneHeld, zeichneJunge, zeichnePfeil, HELD_TIPPS, STUFEN,
   ausStufe, stufeVon, wechseln, verliereAusruestung, naechsteAusruestung, nimmAusruestung } from './held.js';
-import { GEGNER, BOSS_INFO, neuerBoss, bewegeBoss, bossOben, bossGetroffen, zeichneBoss, zeichneGeschoss, zeichneVorschau, stern } from './gegner.js';
+import { GEGNER, BOSS_INFOS, neuerBoss, bewegeBoss, bossOben, bossKoerper, bossGefaehrlich, bossGetroffen, zeichneBoss, zeichneGeschoss, zeichneVorschau, stern } from './gegner.js';
 import { muenze, gegenstand, kreis, glied, UMRISS } from './zeichnen.js';
 import * as klang from './klang.js';
 import { erstelleTouch } from './touch.js';
 import LEVEL_1 from './level/level-1.js';
 import LEVEL_2 from './level/level-2.js';
 import LEVEL_3 from './level/level-3.js';
+import LEVEL_4 from './level/level-4.js';
 
 const HELD_NAME = 'Theo';             // Name des Jungen – hier änderbar
 const SCHRITT = 1 / 120;              // Physik rechnet 120-mal pro Sekunde
@@ -37,7 +38,7 @@ const LEVELS = [
   { nummer: 1, welt: 'Wiese', name: 'Die Blumenwiese', farbe: '#bdf0a8', def: LEVEL_1 },
   { nummer: 2, welt: 'Wiese', name: 'Pusteblumen-Hügel', farbe: '#d9f5b0', def: LEVEL_2 },
   { nummer: 3, welt: 'Wald', name: 'Der Flüsterwald', farbe: '#9fd6a0', def: LEVEL_3 },
-  { nummer: 4, welt: 'Wald', name: 'Pilzdorf', farbe: '#c7e6a3' },
+  { nummer: 4, welt: 'Wald', name: 'Pilzdorf', farbe: '#c7e6a3', def: LEVEL_4 },
   { nummer: 5, welt: 'Untergrund', name: 'Die Wurzelhöhlen', farbe: '#c9b7a3' },
   { nummer: 6, welt: 'Strand', name: 'Sandburg-Strand', farbe: '#ffe7a8' },
   { nummer: 7, welt: 'Strand', name: 'Die Kokos-Küste', farbe: '#ffd98a' },
@@ -89,9 +90,9 @@ const gesehen = new Set(mein.gesehen);        // schon entdeckte Gegner/Ausrüst
 const ungelesen = new Set(mein.neu ?? []);    // rote Zahl am Info-i
 // Spielmodi: Herzen pro Level. Hardcore erst, wenn das Level einmal geschafft ist.
 const MODI = {
-  leicht: { name: 'Leicht', herzen: 5, text: '5 Herzen' },
-  normal: { name: 'Normal', herzen: 3, text: '3 Herzen' },
-  hardcore: { name: 'Hardcore', herzen: 0, text: 'Keine Herzen – nur für geschaffte Level' },
+  leicht: { name: 'Leicht', herzen: 5, text: '5 Herzen, Waffen ohne Pause', abkuehlung: false },
+  normal: { name: 'Normal', herzen: 3, text: '3 Herzen, Waffen brauchen Pausen', abkuehlung: true },
+  hardcore: { name: 'Hardcore', herzen: 0, text: 'Keine Herzen – nur für geschaffte Level', abkuehlung: true },
 };
 mein.modus ??= mein.leicht ? 'leicht' : 'normal';
 delete mein.leicht;
@@ -187,9 +188,16 @@ function starteLevel(nr, ausruestung = {}, neuerVersuch = false, zwischen = null
   partikel = [];
   gegenstaende = [];
   gegner = welt.gegner.map((g) => machGegner(g.art, g.x, g.y));
+  // Hinweis-Schilder (tipps in der Level-Datei): stehen auf dem Boden der Spalte
+  welt.schilder = (eintrag.def.tipps ?? []).map((t) => {
+    let fy = 0;
+    while (fy < welt.hoehe && !istFest(feld(welt, t.x, fy))) fy++;
+    return { x: t.x * T + T / 2, y: fy * T, text: t.text };
+  });
   boss = welt.boss ? neuerBoss(welt.boss) : null;
   punkte = 0; muenzen = 0; levelZeit = 0; getroffen = false;
   herzen = maxHerzen(); sicher = null;
+  abkuehlungAn(MODI[mein.modus]?.abkuehlung ?? true);
   arenaAktiv = false; bossWeg = false; zielUhr = 0;
   if (zwischen) setzeFort(zwischen);
   kam.x = 0;
@@ -249,6 +257,7 @@ function setzeFort(d) {
   ({ punkte, muenzen, levelZeit, getroffen, arenaAktiv, bossWeg } = d);
   if (Number.isFinite(d.herzen)) herzen = d.herzen;
   if (!Array.isArray(spiel.held.schlaege)) spiel.held.schlaege = [];
+  if (!Array.isArray(spiel.held.schuesse)) spiel.held.schuesse = [];
   // Beim Verlassen lief gerade die Endgegner-Ansage: beim Betreten der Arena neu starten
   if (boss && arenaAktiv && boss.zustand === 'schlaeft') arenaAktiv = false;
 }
@@ -331,9 +340,9 @@ function federnSchritt(dt) {
     held.doppel = false; held.dreh = 0;
     f.druck = 0.25;
     if (f.art === 'pusteblume') {
-      held.vy = -1050;
-      held.schweben = 2.2;
-      f.weg = 4;                                   // wächst in 4 s nach
+      held.vy = -1250;
+      held.schweben = 3.6;
+      f.weg = 10;                                  // wächst in 10 s nach
       spiel.klang('puste');
       for (let i = 0; i < 16; i++) {
         partikel.push({ art: 'schirmchen', x: f.x + (Math.random() - 0.5) * 40, y: oben + 20, vx: (Math.random() - 0.5) * 200, vy: -60 - Math.random() * 160, leben: 2.2, max: 2.2 });
@@ -526,7 +535,7 @@ function bossSchritt(dt) {
   if (!arenaAktiv && !bossWeg && held.x > welt.arena.von + 3 * T) {
     arenaAktiv = true;
     klang.spieleMusik('boss');
-    entdeckt('maulwurf', boss.x + boss.w / 2, boss.y);
+    entdeckt(boss.art, boss.x + boss.w / 2, boss.y);
     boss.zustand = 'start'; boss.uhr = 1.4;
     return;
   }
@@ -534,15 +543,18 @@ function bossSchritt(dt) {
   bewegeBoss(boss, dt, spiel);
   if (boss.tot || held.tot) return;
   const schwert = schwertBereich(held);
-  if (schwert && ueberlappt(boss, schwert)) bossGetroffen(boss, spiel);
-  if (bossOben(boss) && ueberlappt(held, boss, 10)) {
+  if (schwert && bossKoerper(boss) && ueberlappt(boss, schwert) && boss.schwung !== held.schwungNr) {
+    boss.schwung = held.schwungNr;
+    if (!bossGetroffen(boss, spiel, 'schwert')) funken(boss.x + boss.w / 2 - held.blick * 20, held.y + 20);
+  }
+  if (ueberlappt(held, boss, 10)) {
     const vonOben = held.vy > -80 && held.y + held.h <= boss.y + boss.h * 0.5 + Math.max(0, held.vy) * SCHRITT * 2;
-    if (vonOben) {
+    if (vonOben && bossOben(boss)) {
       held.vy = -950;
       held.doppel = false;
       held.y = boss.y - held.h;
-      bossGetroffen(boss, spiel);
-    } else if (boss.schutz <= 0) heldGetroffen();
+      bossGetroffen(boss, spiel, 'stampf');
+    } else if (bossGefaehrlich(boss)) heldGetroffen();
   }
 }
 
@@ -586,8 +598,8 @@ function pfeileSchritt(dt) {
       } else { besiege(g, Math.sign(p.vx)); weg = true; }
       break;
     }
-    if (!weg && boss && bossOben(boss) && ueberlappt(spitze, boss, 4)) {
-      if (bossGetroffen(boss, spiel)) weg = true;
+    if (!weg && boss && bossKoerper(boss) && ueberlappt(spitze, boss, 4)) {
+      if (bossGetroffen(boss, spiel, 'pfeil')) weg = true;
       else { p.abgeprallt = true; p.vx *= -0.3; p.vy = -300; }
     }
     if (weg) liste.splice(i, 1);
@@ -764,6 +776,7 @@ function zeichne() {
   zeichneKacheln(ctx, welt, px / skala, py / skala, sichtB, SICHT_H, skala, zeit);
   for (const d of welt.deko) if (sichtbar(d.x)) zeichneDeko(ctx, d, zeit, true);
   for (const f of welt.federn) if (sichtbar(f.x)) zeichneFeder(ctx, f, zeit);
+  for (const s of welt.schilder) if (sichtbar(s.x)) schild(ctx, s, held);
   for (const m of welt.muenzen) if (!m.weg && sichtbar(m.x)) muenze(ctx, m.x, m.y, zeit);
   for (const hz of welt.herzen) if (!hz.weg && sichtbar(hz.x)) herzchen(ctx, hz.x, hz.y, zeit);
   for (const g of gegenstaende) if (!g.steigt) gegenstand(ctx, g.art, g.x, g.y, zeit);
@@ -800,7 +813,7 @@ function zeichne() {
     ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.strokeStyle = UMRISS; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.roundRect(bx - 6, by - 26, bw + 12, 46, 12); ctx.fill(); ctx.stroke();
     ctx.fillStyle = UMRISS; ctx.font = '700 15px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(BOSS_INFO.name, sichtB / 2, by - 8);
+    ctx.fillText(BOSS_INFOS[boss.art].name, sichtB / 2, by - 8);
     for (let i = 0; i < boss.max; i++) {
       const w = (bw - (boss.max - 1) * 8) / boss.max;
       ctx.fillStyle = i < boss.leben ? '#e8463b' : '#e4e0ea';
@@ -1032,7 +1045,7 @@ function zeigeHilfe(zurueck = 'titel') {
         <li><b>Tastatur:</b> Pfeiltasten laufen, Leertaste springt, X schlägt/schießt, Esc = Pause.</li>
         <li><b>Controller:</b> Steuerkreuz/Stick laufen, A springt, B/X/Y schlägt/schießt, Start = Pause.</li>
         <li><b>Waffe wechseln:</b> Knopf oben in der Mitte, Taste C/Q oder Controller Y/Schultertaste – sobald du Rüstung und Bogen hast.</li>
-        <li><b>Schwert:</b> 3 schnelle Schläge, dann 1,5 Sekunden Pause. Wer langsamer schlägt, kann immer weiter schlagen.</li>
+        <li><b>Schwert und Bogen</b> (Normal und Hardcore): 3 schnelle Schläge oder Schüsse, dann 1,5 Sekunden Pause. Wer langsamer kämpft, kann immer weiter. Im leichten Modus gibt es keine Pause.</li>
         <li><b>Doppelsprung:</b> In der Luft nochmal springen – so kommst du an hohe Kisten und Ausrüstung.</li>
         <li><b>Länger drücken</b> = höher springen. Auf Gegner springen und dabei den Sprungknopf halten = extra hoch.</li>
         <li><b>Schild:</b> Mit Rüstung <b>hoch</b> halten = Schild über den Kopf, <b>runter</b> halten = Schild nach vorn.</li>
@@ -1071,6 +1084,37 @@ function weiter() {
   klang.spieleMusik(arenaAktiv ? 'boss' : spiel.welt.def.musik);
 }
 
+/** Holzschild; steht Theo davor, erscheint der Hinweis in einer Sprechblase. */
+function schild(ctx, s, held) {
+  const { x, y } = s;
+  ctx.fillStyle = '#7d4b2a'; ctx.fillRect(x - 4, y - 46, 8, 46);
+  ctx.beginPath(); ctx.roundRect(x - 26, y - 74, 52, 34, 6);
+  ctx.fillStyle = '#c98a4b'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = UMRISS; ctx.stroke();
+  ctx.font = '700 24px Fredoka, ui-rounded, system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff4d6';
+  ctx.fillText('?', x, y - 56);
+  const nah = Math.abs(held.x + held.w / 2 - x) < 3.5 * T;
+  if (!nah) return;
+  // Sprechblase mit Zeilenumbruch
+  ctx.font = '600 17px Fredoka, ui-rounded, system-ui, sans-serif';
+  const breite = 300, zeilen = [];
+  for (const absatz of s.text.split('\n')) {
+    let zeile = '';
+    for (const wort of absatz.split(' ')) {
+      const probe = zeile ? zeile + ' ' + wort : wort;
+      if (ctx.measureText(probe).width > breite - 28 && zeile) { zeilen.push(zeile); zeile = wort; } else zeile = probe;
+    }
+    zeilen.push(zeile);
+  }
+  const h = zeilen.length * 22 + 20, bx = x - breite / 2, by = y - 96 - h;
+  ctx.beginPath(); ctx.roundRect(bx, by, breite, h, 16);
+  ctx.moveTo(x - 12, by + h); ctx.lineTo(x, by + h + 16); ctx.lineTo(x + 12, by + h);
+  ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.fillRect(x - 10, by + h - 3, 20, 5);
+  ctx.fillStyle = UMRISS; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  zeilen.forEach((z, i) => ctx.fillText(z, bx + 14, by + 11 + i * 22));
+}
+
 /** Herzchen zum Einsammeln: pocht leicht und schwebt auf und ab. */
 function herzchen(ctx, x, y, zeit) {
   const s = 1 + Math.sin(zeit * 6) * 0.08;
@@ -1105,7 +1149,7 @@ const LEXIKON = [
   ...Object.keys(GEGNER).map((art) => ({ art, gruppe: 'Gegner' })),
   { art: 'distel', gruppe: 'Gefahren' },
   { art: 'pusteblume', gruppe: 'Helfer' }, { art: 'sprungpilz', gruppe: 'Helfer' },
-  { art: 'maulwurf', gruppe: 'Endgegner' },
+  { art: 'maulwurf', gruppe: 'Endgegner' }, { art: 'eule', gruppe: 'Endgegner' },
 ];
 
 function eintragText(art) {
@@ -1114,7 +1158,7 @@ function eintragText(art) {
     return { titel: t.titel, html: `<p>${t.text}</p>` };
   }
   const helfer = !!HELFER_INFO[art];
-  const info = art === 'maulwurf' ? BOSS_INFO : art === 'distel' ? DISTEL_INFO : HELFER_INFO[art] ?? GEGNER[art].info;
+  const info = BOSS_INFOS[art] ? BOSS_INFOS[art] : art === 'distel' ? DISTEL_INFO : HELFER_INFO[art] ?? GEGNER[art].info;
   return {
     titel: info.name,
     html: `<dl>
@@ -1134,19 +1178,27 @@ function entdeckt(art, weltX, weltY) {
   mein.neu = [...ungelesen];
   speichern();
   klang.spiele('info');
+  // Kleine Sprechblasen-Wolke erscheint beim Neuen und schwebt zum Info-Knopf.
+  // Das Spiel läuft dabei einfach weiter.
   const i = document.createElement('div');
-  i.className = 'flieg-i';
-  i.textContent = 'i';
-  const sx = ((weltX - kam.x) * skala) / dpr, sy = ((weltY - kam.y) * skala) / dpr - 30;
+  i.className = 'info-wolke';
+  i.innerHTML = '<span class="info-i">i</span><b>Neu!</b>';
+  const sx = ((weltX - kam.x) * skala) / dpr, sy = ((weltY - kam.y) * skala) / dpr - 40;
   i.style.left = `${sx}px`; i.style.top = `${sy}px`;
   document.body.append(i);
-  const ziel = document.getElementById('info-knopf').getBoundingClientRect();
+  const knopf = document.getElementById('info-knopf');
+  const ziel = knopf.getBoundingClientRect();
   requestAnimationFrame(() => i.classList.add('auf'));
   setTimeout(() => {
     i.classList.add('fliegt');
-    i.style.transform = `translate(${ziel.left + ziel.width / 2 - sx}px, ${ziel.top + ziel.height / 2 - sy}px) scale(.4)`;
-  }, 650);
-  setTimeout(() => { i.remove(); badgeAktualisieren(true); }, 1300);
+    i.style.transform = `translate(${ziel.left + ziel.width / 2 - sx}px, ${ziel.top + ziel.height / 2 - sy}px) scale(.35)`;
+    i.style.opacity = '.6';
+  }, 1100);
+  setTimeout(() => {
+    i.remove();
+    badgeAktualisieren(true);
+    knopf.classList.remove('leuchtet'); void knopf.offsetWidth; knopf.classList.add('leuchtet');
+  }, 2000);
 }
 
 function zeigeLexikon(von = 'spiel', auswahl = null) {
@@ -1316,6 +1368,6 @@ requestAnimationFrame(schleife);
 window.jumprun = {
   spiel, starteLevel,
   get modus() { return modus; }, get kam() { return kam; }, get boss() { return boss; },
-  allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'distel', 'pusteblume', 'sprungpilz', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
+  allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'eule', 'distel', 'pusteblume', 'sprungpilz', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
   get herzen() { return herzen; }, get gegner() { return gegner; }, set herzen(v) { herzen = v; },
 };
