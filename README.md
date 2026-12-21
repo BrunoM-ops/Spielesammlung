@@ -27,6 +27,7 @@ Offlinefähige Spiel- und Lernsammlung für das iPad. Reines HTML, CSS und JavaS
 | `js/vollbild.js` | Vollbild-Knopf für alle Module (bleibt „fixiert“, bis man ihn wieder ausschaltet) |
 | `modules/deutsch/` | Deutsch „Richtig schreiben“ (Grundschule): 8 Rechtschreib-Themen (i/ie, groß/klein, Dehnungs-h, doppelte Mitlaute, ck/tz, d/t-b/p-g/k, ä/äu, s/ss/ß) mit 5 Übungen (Lückenwort, Buchstaben tippen, Merken & schreiben, Wort-Blitz, Fehler-Detektiv), Fehlerwörter, Vorlesen. Wörter und Regeln stehen in `themen.js` |
 | `modules/jumprun/` | Jump & Run „Theo und der geklaute Riesenkürbis“ (Entwurf: Level 1 mit Endgegner). Level sind Text-Karten in `level/` |
+| `modules/englisch/` | Englisch ab Klasse 3 (Niedersachsen): 11 Wort-Themen (u. a. Haushalt, Tiere, Kleidung) mit 6 Übungen (Karten, Hören, Bild benennen, Buchstaben legen, Memory, Blitz-Runde) und „Farben & Formen“ zum Beschreiben. Aussprache über die eingebaute iPad-Stimme. Wörter stehen in `woerter.js` |
 | `modules/mathe/` | Mathe: 1×1-Übungsreihe (Entdecken → Üben mit Tipps → Blitzrunde), Tempo-Spiele, „Meine 1×1-Tafel“ mit Lernkartei. Auch Plus/Minus bis 20/100 |
 | `js/lernspiele/` | **Spielformen für alle Lernmodule** (Blitzrunde, Aufgaben-Regen, Stimmt's?, Duell, Übung), Zahlenfeld, Geräusche und die drei Optiken Comic/Edel/DOS. Ein Fach liefert nur eine „Aufgaben-Quelle“ (Format oben in `formate.js`) |
 | `sw.js`, `manifest.webmanifest` | Offline-Modus und Home-Bildschirm-App |

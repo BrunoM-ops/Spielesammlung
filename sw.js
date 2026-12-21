@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v13';
+const VERSION = 'v14';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -71,6 +71,12 @@ const DATEIEN = [
   'modules/jumprun/schrift/fredoka-500.woff2',
   'modules/jumprun/schrift/fredoka-600.woff2',
   'modules/jumprun/schrift/fredoka-700.woff2',
+  'modules/englisch/index.html',
+  'modules/englisch/englisch.css',
+  'modules/englisch/spiel.js',
+  'modules/englisch/uebungen.js',
+  'modules/englisch/woerter.js',
+  'modules/englisch/klang.js',
   'modules/blockfall/index.html',
   'modules/blockfall/blockfall.css',
   'modules/blockfall/spiel.js',
