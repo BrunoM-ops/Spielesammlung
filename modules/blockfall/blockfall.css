@@ -1,0 +1,357 @@
+/* ============================================================
+   BLOCKFALL – Aussehen
+   Grundaufbau für alle Optiken, danach je ein Abschnitt für
+   body.optik-comic, body.optik-edel und body.optik-dos.
+   ============================================================ */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+
+body {
+  --text: #fff;
+  --leise: rgba(255, 255, 255, .7);
+  --karte: #fff;
+  --karte-text: #15131f;
+  --kasten: rgba(21, 19, 31, .78);
+  --akzent: #ff6b35;
+  --knopf: #fff;
+  --knopf-text: #15131f;
+  --rand: 3px solid #15131f;
+  --schatten: 4px 4px 0 #15131f;
+  --rund: 14px;
+  --schrift: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --titel-schrift: "Avenir Next Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--schrift);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: #15131f;
+}
+
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus { outline: none; }
+button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
+
+.hintergrund { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; display: block; }
+
+.avatar {
+  display: inline-grid; place-items: center; flex: none;
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--farbe, #9a94a6);
+  font-size: 20px; line-height: 1;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+
+/* ---------- Leiste oben ---------- */
+.leiste { display: flex; align-items: center; gap: 10px; padding: 10px 14px; position: relative; z-index: 20; }
+.titel { flex: 1; margin: 0; text-align: center; font-family: var(--titel-schrift); font-size: 24px; font-weight: 800; letter-spacing: .04em; }
+.werkzeuge { display: flex; align-items: center; gap: 8px; }
+.knopf {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 46px; padding: 0 14px;
+  border: var(--rand); border-radius: var(--rund);
+  background: var(--knopf); color: var(--knopf-text);
+  box-shadow: var(--schatten);
+  font-weight: 800; font-size: 16px;
+}
+.knopf svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.knopf:active { transform: translate(2px, 2px); box-shadow: none; }
+.knopf.haus { padding: 0 11px; }
+#ton-knopf .aus, #ton-knopf[aria-pressed="false"] .an { display: none; }
+#ton-knopf[aria-pressed="false"] .aus { display: block; }
+#vollbild { padding: 0 11px; }
+#vollbild[hidden] { display: none; }
+
+.optik-wahl { display: flex; gap: 2px; padding: 3px; border: var(--rand); border-radius: var(--rund); background: var(--knopf); }
+.optik-wahl button { min-height: 38px; padding: 0 10px; border: 0; border-radius: calc(var(--rund) - 5px); background: transparent; font-weight: 800; font-size: 14px; color: var(--knopf-text); opacity: .6; }
+.optik-wahl button[aria-pressed="true"] { background: var(--akzent); color: #fff; opacity: 1; }
+
+/* ---------- Bühne: Halten | Schacht | Nächste ---------- */
+.buehne {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 18px;
+  padding: 4px 16px 16px;
+  min-height: 0;
+}
+.schacht-rahmen {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 1 / 2;
+  max-width: calc(100vw - 2 * 150px);
+  display: grid; place-items: center;
+  touch-action: none;           /* Wischen bewegt den Stein, nicht die Seite */
+}
+.schacht { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: block; border: var(--rand); box-shadow: var(--schatten); box-sizing: content-box; }
+.schacht-rahmen.gefahr .schacht { animation: gefahr 1s ease-in-out infinite; }
+@keyframes gefahr { 50% { box-shadow: 0 0 0 4px #ff3b3b, 0 0 26px 6px rgba(255, 59, 59, .6); } }
+
+.seite { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.seite.links { align-items: flex-end; }
+.seite.rechts { align-items: flex-start; }
+.kasten {
+  width: min(210px, 100%);
+  padding: 10px 12px 12px;
+  border: var(--rand); border-radius: var(--rund);
+  background: var(--kasten);
+  box-shadow: var(--schatten);
+}
+.kasten h2 { margin: 0 0 6px; font-family: var(--titel-schrift); font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--leise); }
+.vorschau { display: block; width: 100%; height: 76px; }
+.vorschau.lang { height: 200px; }
+.spieler { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.werte dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; align-items: baseline; }
+.werte dt { font-size: 13px; color: var(--leise); text-transform: uppercase; letter-spacing: .06em; }
+.werte dd { margin: 0; text-align: right; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rekord ol { margin: 0; padding: 0; list-style: none; counter-reset: platz; font-size: 14px; }
+.rekord li { display: flex; gap: 8px; padding: 2px 0; counter-increment: platz; }
+.rekord li::before { content: counter(platz) "."; color: var(--leise); width: 1.4em; }
+.rekord li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rekord li b { font-variant-numeric: tabular-nums; }
+.leise { color: var(--leise); }
+.rekord .leise { margin: 0; font-size: 14px; }
+
+/* ---------- Jubel-Texte über dem Schacht ---------- */
+.jubel { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; pointer-events: none; }
+.jubel-text {
+  font-family: var(--titel-schrift); font-weight: 900; font-size: 34px; text-align: center;
+  color: #fff; text-shadow: 0 3px 0 rgba(0, 0, 0, .5);
+  animation: jubel 1.4s ease-out forwards;
+}
+.jubel-text.n4 { font-size: 48px; }
+.jubel-text.klein { font-size: 22px; }
+.jubel-text.zahl { font-size: 80px; animation-duration: 1s; }
+@keyframes jubel {
+  0% { transform: scale(.4); opacity: 0; }
+  15% { transform: scale(1.15); opacity: 1; }
+  25% { transform: scale(1); }
+  75% { opacity: 1; }
+  100% { transform: translateY(-40px); opacity: 0; }
+}
+
+/* ---------- Touch-Knöpfe ---------- */
+.touch { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding: 0 16px 14px; position: relative; z-index: 5; }
+.touch[hidden] { display: none; }
+.touch .gruppe { display: flex; gap: 12px; align-items: center; }
+.tk {
+  display: grid; place-items: center;
+  width: 76px; height: 76px; padding: 0;
+  border: var(--rand); border-radius: 50%;
+  background: var(--knopf); color: var(--knopf-text);
+  box-shadow: var(--schatten);
+  touch-action: none;
+}
+.tk.klein { width: 60px; height: 60px; }
+.tk svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.tk:active { transform: translate(2px, 2px); box-shadow: none; filter: brightness(.9); }
+/* Querformat: Knöpfe unten links und rechts neben dem Schacht */
+@media (orientation: landscape) {
+  .mit-touch { grid-template-rows: auto minmax(0, 1fr) 0; }
+  .mit-touch .touch { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 calc(18px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left)); pointer-events: none; }
+  .mit-touch .touch .gruppe { pointer-events: auto; flex-wrap: wrap; max-width: calc((100vw - 50vh) / 2 - 30px); }
+  .mit-touch .touch .gruppe:last-child { justify-content: flex-end; }
+}
+@media (orientation: portrait) {
+  .buehne { gap: 10px; padding: 4px 10px 10px; }
+  .schacht-rahmen { max-width: calc(100vw - 2 * 130px); }
+  .kasten { padding: 8px; }
+  .werte dd { font-size: 18px; }
+  .vorschau { height: 60px; }
+  .vorschau.lang { height: 160px; }
+}
+@media (max-height: 640px) {
+  .vorschau.lang { height: 130px; }
+  .kasten { padding: 6px 8px; }
+  .seite { gap: 8px; }
+}
+
+/* ---------- Bildschirme (Einstellungen, Pause, Ende) ---------- */
+.ebene {
+  position: fixed; inset: 0; z-index: 10;
+  display: flex; padding: 20px; padding-top: 76px;
+  overflow-y: auto;
+  background: rgba(10, 8, 20, .5);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+.ebene[hidden] { display: none; }
+.karte {
+  width: min(760px, 100%);
+  margin: auto;
+  padding: 18px 24px;
+  border: var(--rand); border-radius: calc(var(--rund) + 8px);
+  background: var(--karte); color: var(--karte-text);
+  box-shadow: 8px 8px 0 rgba(0, 0, 0, .4);
+}
+.karte h1 { margin: 0 0 6px; font-family: var(--titel-schrift); font-size: 34px; font-weight: 900; text-align: center; }
+.karte h3 { margin: 12px 0 6px; font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; opacity: .65; }
+.karte p.leise, .karte span.leise { color: inherit; opacity: .6; font-weight: 600; }
+.spalten { display: grid; grid-template-columns: 1.3fr 1fr; gap: 24px; }
+@media (max-width: 700px) { .spalten { grid-template-columns: 1fr; gap: 0; } }
+.reihe { display: flex; flex-wrap: wrap; gap: 8px; }
+.reihe.unten { justify-content: flex-end; margin-top: 16px; }
+.reihe.stufen .wahl { flex: 0 0 auto; min-width: 44px; padding: 0 10px; }
+.erklaerung { margin: 6px 0 0; font-size: 14px; opacity: .75; }
+.wahl {
+  flex: 1; min-height: 46px; padding: 0 14px;
+  border: var(--rand); border-radius: var(--rund);
+  background: var(--knopf); color: var(--knopf-text);
+  font-weight: 800; font-size: 16px;
+}
+.wahl[aria-pressed="true"] { background: var(--akzent); color: #fff; }
+.schalter {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 44px; padding: 0 12px;
+  border: 0; border-radius: var(--rund);
+  background: rgba(0, 0, 0, .06);
+  text-align: left; font-weight: 700; font-size: 15px;
+}
+.knubbel { position: relative; flex: none; width: 46px; height: 28px; border-radius: 14px; background: #c9c4d4; transition: background .15s ease; }
+.knubbel::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .15s ease; }
+.schalter[aria-pressed="true"] .knubbel { background: #2fbf71; }
+.schalter[aria-pressed="true"] .knubbel::after { transform: translateX(18px); }
+.knopf.gross { min-height: 54px; padding: 0 22px; font-size: 18px; }
+.knopf.haupt { background: var(--akzent); color: #fff; }
+.hilfe-liste { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+.hilfe-liste .tastatur { list-style: none; margin: 6px 0 0 -18px; font-size: 12px; opacity: .65; }
+.werte-zeile { text-align: center; font-weight: 700; margin: 0 0 10px; }
+.pause .hilfe-liste, .weiter-frage p { max-width: 420px; margin-left: auto; margin-right: auto; }
+.weiter-frage, .ende { text-align: center; width: min(520px, 100%); }
+.weiter-frage .reihe, .ende .reihe, .pause .reihe { justify-content: center; }
+.gewonnen-sterne { margin: 0; font-size: 46px; color: #ffb400; letter-spacing: 6px; text-shadow: 0 2px 0 rgba(0, 0, 0, .3); }
+.gewonnen-sterne .leer { color: rgba(0, 0, 0, .15); text-shadow: none; }
+.neuer-rekord { margin: 4px 0; font-weight: 900; font-size: 20px; color: var(--akzent); animation: jubel-puls 1s ease-in-out infinite; }
+@keyframes jubel-puls { 50% { transform: scale(1.08); } }
+.ergebnis { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; max-width: 300px; margin: 12px auto 0; text-align: left; }
+.ergebnis dt { opacity: .65; }
+.ergebnis dd { margin: 0; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* ============================================================
+   COMIC – Baustelle über der Stadt, kräftige Tinte
+   ============================================================ */
+.optik-comic {
+  --titel-schrift: "Avenir Next Condensed", "Arial Narrow", "Arial Black", Impact, sans-serif;
+}
+.optik-comic .titel { font-style: italic; text-transform: uppercase; font-size: 30px; color: #ffd23f; -webkit-text-stroke: 1.5px #15131f; text-shadow: 3px 3px 0 #15131f; }
+.optik-comic .karte h1 { font-style: italic; text-transform: uppercase; color: #ff6b35; -webkit-text-stroke: 1.5px #15131f; text-shadow: 3px 3px 0 #15131f; font-size: 40px; }
+.optik-comic .kasten { background: rgba(21, 19, 31, .82); }
+.optik-comic .kasten h2 { color: #ffd23f; font-style: italic; }
+.optik-comic .karte { background: #fffaf0; background-image: radial-gradient(rgba(255, 107, 53, .12) 1.5px, transparent 1.6px); background-size: 12px 12px; }
+.optik-comic .jubel-text {
+  font-style: italic; text-transform: uppercase; color: #ffd23f;
+  -webkit-text-stroke: 2px #15131f; text-shadow: 4px 4px 0 #15131f;
+  transform-origin: center;
+}
+.optik-comic .jubel-text.n4 { color: #ff6b35; font-size: 56px; }
+.optik-comic .jubel-text.klein { color: #fff; }
+.optik-comic .tk { background: #ffd23f; }
+
+/* ============================================================
+   EDEL – dunkler Samt, Gold, Schmucksteine
+   ============================================================ */
+.optik-edel {
+  --text: #f1e6cc;
+  --leise: rgba(214, 180, 106, .85);
+  --karte: #14161f;
+  --karte-text: #f1e6cc;
+  --kasten: rgba(12, 13, 20, .7);
+  --akzent: #c9a24a;
+  --knopf: rgba(255, 255, 255, .04);
+  --knopf-text: #f1e6cc;
+  --rand: 1px solid rgba(214, 180, 106, .55);
+  --schatten: 0 10px 30px rgba(0, 0, 0, .5);
+  --rund: 4px;
+  --schrift: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --titel-schrift: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+.optik-edel .titel { font-weight: 400; font-variant: small-caps; letter-spacing: .3em; color: #e2c57f; }
+.optik-edel .knopf, .optik-edel .wahl, .optik-edel .tk { font-weight: 600; }
+.optik-edel .knopf:active { transform: none; background: rgba(214, 180, 106, .15); }
+.optik-edel .knopf.haupt, .optik-edel .wahl[aria-pressed="true"], .optik-edel .optik-wahl button[aria-pressed="true"] {
+  background: linear-gradient(180deg, #e2c57f, #b38a3c); color: #14110a; border-color: #e2c57f;
+}
+.optik-edel .optik-wahl button { font-weight: 600; letter-spacing: .05em; }
+.optik-edel .schacht { border: 1px solid #c9a24a; outline: 1px solid rgba(201, 162, 74, .4); outline-offset: 5px; }
+.optik-edel .kasten { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.optik-edel .kasten h2 { font-weight: 400; font-variant: small-caps; text-transform: none; font-size: 16px; letter-spacing: .15em; }
+.optik-edel .werte dd { font-weight: 400; font-variant-numeric: lining-nums tabular-nums; }
+.optik-edel .karte { box-shadow: 0 20px 60px rgba(0, 0, 0, .7); border-color: rgba(214, 180, 106, .6); }
+.optik-edel .karte h1 { font-weight: 400; font-variant: small-caps; letter-spacing: .2em; color: #e2c57f; }
+.optik-edel .karte h3 { font-weight: 400; font-variant: small-caps; text-transform: none; letter-spacing: .12em; font-size: 15px; color: #c9a24a; opacity: 1; }
+.optik-edel .schalter { background: rgba(255, 255, 255, .04); }
+.optik-edel .knubbel { background: #3a3a46; }
+.optik-edel .schalter[aria-pressed="true"] .knubbel { background: #b38a3c; }
+.optik-edel .jubel-text { font-weight: 400; font-style: italic; font-size: 38px; color: #f3d48a; text-shadow: 0 0 18px rgba(243, 212, 138, .6), 0 2px 2px rgba(0, 0, 0, .8); letter-spacing: .08em; }
+.optik-edel .jubel-text.n4 { font-size: 50px; }
+.optik-edel .jubel-text.klein { font-size: 20px; font-style: normal; font-variant: small-caps; }
+.optik-edel .gewonnen-sterne { color: #e2c57f; }
+.optik-edel .gewonnen-sterne .leer { color: rgba(255, 255, 255, .12); }
+.optik-edel .ebene { background: rgba(0, 0, 0, .55); }
+.optik-edel .tk { background: rgba(20, 22, 32, .7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.optik-edel .tk:active { background: rgba(214, 180, 106, .25); }
+.optik-edel .schacht-rahmen.gefahr .schacht { animation-name: gefahr-edel; }
+@keyframes gefahr-edel { 50% { box-shadow: 0 0 30px 6px rgba(179, 32, 58, .7); } }
+
+/* ============================================================
+   DOS – VGA-Blau, graue Leiste, Doppelrahmen, Monospace
+   ============================================================ */
+.optik-dos {
+  --text: #ffffff;
+  --leise: #aaaaaa;
+  --karte: #0000aa;
+  --karte-text: #ffffff;
+  --kasten: #0000aa;
+  --akzent: #00aaaa;
+  --knopf: #aaaaaa;
+  --knopf-text: #000;
+  --rand: 0;
+  --schatten: 8px 8px 0 #000;
+  --rund: 0px;
+  --schrift: "Courier New", Courier, ui-monospace, Menlo, monospace;
+  --titel-schrift: "Courier New", Courier, ui-monospace, Menlo, monospace;
+  image-rendering: pixelated;
+}
+.optik-dos .leiste { background: #aaaaaa; color: #000; padding: 4px 10px; }
+.optik-dos .titel { color: #000; font-size: 18px; font-weight: 700; letter-spacing: 0; }
+.optik-dos .knopf { box-shadow: none; border-right: 2px solid #555; min-height: 36px; }
+.optik-dos .knopf:focus-visible, .optik-dos button:focus-visible { outline: 3px solid #ffff55; outline-offset: 0; }
+.optik-dos .optik-wahl { background: #aaaaaa; }
+.optik-dos .optik-wahl button { color: #000; min-height: 32px; opacity: 1; }
+.optik-dos .optik-wahl button[aria-pressed="true"] { background: #000; color: #fff; }
+.optik-dos .schacht { border: 6px double #aaaaaa; }
+.optik-dos .kasten { border: 6px double #ffffff; }
+.optik-dos .kasten h2 { color: #ffff55; letter-spacing: 0; font-weight: 700; }
+.optik-dos .werte dt { letter-spacing: 0; }
+.optik-dos .werte dd { color: #55ffff; font-weight: 700; }
+.optik-dos .spieler .avatar { border-radius: 0; background: #555; }
+.optik-dos .karte { border: 6px double #ffffff; box-shadow: 12px 12px 0 #000; }
+.optik-dos .karte h1 { color: #ffff55; font-size: 28px; letter-spacing: 0; }
+.optik-dos .karte h3 { color: #55ffff; opacity: 1; letter-spacing: 0; }
+.optik-dos .wahl { border: 0; box-shadow: 4px 4px 0 #000; }
+.optik-dos .wahl[aria-pressed="true"] { background: #00aaaa; color: #fff; }
+.optik-dos .knopf.gross { box-shadow: 6px 6px 0 #000; border: 0; }
+.optik-dos .knopf.haupt { background: #00aa00; color: #fff; }
+.optik-dos .schalter { background: transparent; }
+.optik-dos .knubbel { border-radius: 0; background: #555; }
+.optik-dos .knubbel::after { border-radius: 0; box-shadow: none; }
+.optik-dos .schalter[aria-pressed="true"] .knubbel { background: #00aa00; }
+.optik-dos .ebene { background: rgba(0, 0, 0, .5); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.optik-dos .jubel-text { color: #ffff55; text-shadow: 4px 4px 0 #000; font-weight: 700; animation-timing-function: steps(6); }
+.optik-dos .jubel-text.n4 { color: #ff55ff; font-size: 34px; }
+.optik-dos .jubel-text.klein { color: #55ffff; }
+.optik-dos .gewonnen-sterne { color: #ffff55; text-shadow: 3px 3px 0 #000; }
+.optik-dos .gewonnen-sterne .leer { color: #555; text-shadow: none; }
+.optik-dos .neuer-rekord { color: #ff55ff; animation: dos-blinken 1s steps(1) infinite; }
+.optik-dos .tk { border-radius: 0; box-shadow: 6px 6px 0 #000; }
+.optik-dos .schacht-rahmen.gefahr .schacht { animation: dos-gefahr 1s steps(1) infinite; }
+@keyframes dos-gefahr { 50% { border-color: #ff5555; } }
+@keyframes dos-blinken { 50% { opacity: .25; } }
