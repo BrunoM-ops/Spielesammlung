@@ -1,0 +1,64 @@
+/* ============================================================
+   MATHE – nur was es im Mathe-Modul extra gibt.
+   Grundaussehen und die drei Optiken: js/lernspiele/lernspiele.css
+   ============================================================ */
+
+.gruss { font-size: 19px; text-align: center; margin-top: 8px; }
+.kachel-raster.gross { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.kachel-raster.gross .kachel { min-height: 190px; justify-content: center; }
+.kachel-raster.gross .gross-symbol { font-size: 52px; }
+.kachel-raster.gross b { font-size: 24px; }
+.kachel-raster.gross small { font-size: 16px; }
+.reihen-zahl { display: inline-grid; place-items: center; min-width: 48px; height: 48px; padding: 0 6px; border-radius: 12px; background: var(--akzent); color: #fff; font-family: var(--zahlen); font-size: 28px; font-weight: 900; }
+#klang.stumm .welle { display: none; }
+
+/* Punktefeld (Bild zu einer Malaufgabe) */
+.punktefeld { max-width: 100%; height: auto; }
+.punktefeld .punkt-a { fill: var(--akzent); }
+.punktefeld .punkt-b { fill: #2f8fd8; }
+.optik-edel .punktefeld .punkt-b { fill: #8fa6c9; }
+.optik-dos .punktefeld .punkt-a { fill: #ffff55; }
+.optik-dos .punktefeld .punkt-b { fill: #55ffff; }
+.hilfe-bild { margin-top: 8px; }
+.hilfe-bild .punktefeld { max-height: 160px; width: auto; }
+.reihe-bild { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.reihe-bild .punktefeld { max-height: 240px; width: auto; }
+
+/* ① Entdecken */
+.entdecken { max-width: 900px; }
+.zahlen-pfad { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; width: 100%; }
+.pfad-feld { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 74px; padding: 4px 2px; border: var(--rand); border-radius: var(--rund); background: var(--flaeche); }
+.pfad-feld small { font-size: 12px; color: var(--leise); white-space: nowrap; }
+.pfad-feld b { font-family: var(--zahlen); font-size: clamp(18px, 3.2vw, 30px); min-height: 1.2em; }
+.pfad-feld.jetzt { outline: 4px solid var(--akzent); outline-offset: 2px; animation: pochen 1s infinite; }
+.pfad-feld.fertig { background: var(--gut); color: #fff; }
+.pfad-feld.fertig small { color: rgba(255, 255, 255, .8); }
+.entdecken-bild { min-height: 120px; display: grid; place-items: center; }
+.entdecken-bild .punktefeld { max-height: 230px; width: auto; }
+
+/* Tafel */
+.tafel-rahmen { width: 100%; overflow-x: auto; padding: 12px; }
+.tafel { display: grid; grid-template-columns: 32px repeat(10, minmax(34px, 1fr)); gap: 4px; min-width: 420px; }
+.tafel-kopf { display: grid; place-items: center; font-weight: 900; color: var(--leise); font-family: var(--zahlen); }
+.tafel-zelle { display: grid; place-items: center; aspect-ratio: 1.7; border-radius: 8px; font-family: var(--zahlen); font-weight: 800; font-size: 15px; }
+.tafel-zelle.neu { background: var(--flaeche); color: var(--leise); }
+.tafel-zelle.b0 { background: #f28b7d; color: #5a120b; }
+.tafel-zelle.b1 { background: #ffd66b; color: #5a4300; }
+.tafel-zelle.b3 { background: #8fd694; color: #0f4a17; }
+.tafel-zelle.b5 { background: #2fa84f; color: #fff; }
+.optik-dos .tafel-zelle { border-radius: 0; }
+.optik-dos .tafel-zelle.neu { background: #000080; color: #5555ff; }
+.optik-dos .tafel-zelle.b0 { background: #aa0000; color: #fff; }
+.optik-dos .tafel-zelle.b1 { background: #aa5500; color: #fff; }
+.optik-dos .tafel-zelle.b3 { background: #00aa00; color: #fff; }
+.optik-dos .tafel-zelle.b5 { background: #55ff55; color: #000; }
+.optik-edel .tafel-zelle.neu { background: rgba(255, 255, 255, .05); }
+.legende { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; font-size: 15px; }
+.legende span { display: inline-flex; align-items: center; gap: 6px; }
+.legende i { width: 22px; height: 18px; aspect-ratio: auto; display: inline-block; }
+
+@media (max-width: 700px) {
+  .leiste .titel { font-size: 18px; }
+  .optik-wahl button { padding: 0 6px; font-size: 12px; }
+  .zahlen-pfad { grid-template-columns: repeat(5, 1fr); }
+}
