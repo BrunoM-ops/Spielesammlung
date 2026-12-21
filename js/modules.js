@@ -26,7 +26,7 @@ export const MODULE = [
 
   // ---- Lernen ----
   { id: 'mathe',          name: 'Mathe',          beschreibung: '1×1 und Tempo-Spiele', kategorie: 'lernen', icon: 'mathe',   farbe: '#1f9e9a', modi: ['solo'], bereit: true },
-  { id: 'deutsch',        name: 'Deutsch',        beschreibung: 'Lesen & Schreiben', kategorie: 'lernen', icon: 'deutsch', farbe: '#c9a227', modi: ['solo'], bereit: false },
+  { id: 'deutsch',        name: 'Deutsch',        beschreibung: 'Richtig schreiben', kategorie: 'lernen', icon: 'deutsch', farbe: '#c9a227', modi: ['solo'], bereit: true },
   { id: 'englisch',       name: 'Englisch',       beschreibung: 'Wörter lernen',     kategorie: 'lernen', icon: 'sprache', kuerzel: 'EN', farbe: '#3d6fd1', modi: ['solo'], bereit: false },
   { id: 'niederlaendisch', name: 'Niederländisch', beschreibung: 'Wörter lernen',    kategorie: 'lernen', icon: 'sprache', kuerzel: 'NL', farbe: '#e07b28', modi: ['solo'], bereit: false },
   { id: 'spanisch',       name: 'Spanisch',       beschreibung: 'Wörter lernen',     kategorie: 'lernen', icon: 'sprache', kuerzel: 'ES', farbe: '#c93f3f', modi: ['solo'], bereit: false },

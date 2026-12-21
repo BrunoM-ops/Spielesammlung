@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v12';
+const VERSION = 'v13';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -82,6 +82,13 @@ const DATEIEN = [
   'modules/mathe/mathe.js',
   'modules/mathe/aufgaben.js',
   'modules/mathe/lernstand.js',
+  'modules/deutsch/index.html',
+  'modules/deutsch/deutsch.css',
+  'modules/deutsch/spiel.js',
+  'modules/deutsch/themen.js',
+  'modules/deutsch/aufgaben.js',
+  'modules/deutsch/tastatur.js',
+  'modules/deutsch/klang.js',
 ];
 
 self.addEventListener('install', (e) => {
