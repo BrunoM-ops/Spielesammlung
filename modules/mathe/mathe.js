@@ -24,7 +24,9 @@ import { richteVollbildEin } from '../../js/vollbild.js';
 import { $, html, mischen, sterneHtml, erstelleVerteiler, warte } from '../../js/lernspiele/werkzeuge.js';
 import { FORMEN, blitzrunde, regen, stimmts, duell, uebung, ergebnisHtml } from '../../js/lernspiele/formate.js';
 import { spiele, klangAn } from '../../js/lernspiele/klang.js';
-import { REIHEN_FOLGE, THEMEN, thema, themaFuerKlasse, uebungsListe, erstelleQuelle, malAufgabe, punktefeld } from './aufgaben.js';
+import { REIHEN_FOLGE, REIHEN_GROSS, PLUSMINUS, THEMEN, thema, themaFuerKlasse, uebungsListe, erstelleQuelle, malAufgabe, punktefeld, malkreuz } from './aufgaben.js';
+import { zahlenfolge } from './logik.js';
+import { starteHaeuser, starteLuegen, starteSchluesse, starteMauern } from './logik-ui.js';
 import { erstelleLernstand, SITZT } from './lernstand.js';
 
 const GAME = 'mathe';
@@ -99,14 +101,16 @@ buehne.addEventListener('click', (e) => {
   if (!b) return;
   const w = b.dataset.wert;
   const aktionen = {
-    reihen: zeigeReihen, spiele: () => zeigeSpiele(), tafel: zeigeTafel, start: zeigeStart,
+    reihen: () => zeigeReihen(w || 'klein'), spiele: () => zeigeSpiele(), tafel: () => zeigeTafel(Number(w) || 10), start: zeigeStart,
+    kopfrechnen: zeigeKopfrechnen, logik: zeigeLogik, raetsel: () => starteRaetsel(w),
+    stufe: () => { lern.ich.logikStufe = Number(w); lern.speichern(); zeigeLogik(); },
     reihe: () => zeigeReihe(w),
     entdecken: () => starteEntdecken(Number(w)),
     ueben: () => starteUebung(w),
     blitz: () => starteForm('blitzrunde', w, true),
     form: () => starteForm(w, spielThema),
     thema: () => { spielThema = w; zeigeSpiele(w); },
-    schwach: starteSchwache,
+    schwach: () => starteSchwache(Number(w) || 10),
     nochmal: () => wiederholen?.(),
     sofort: () => {
       lern.ich.sofort = w === '1';
@@ -133,29 +137,51 @@ const eingabeChips = () => `
 // ============================================================
 function zeigeStart() {
   kopf('Mathe');
-  const sitzt = lern.zaehleSitzt();
-  const naechste = empfohleneReihe();
+  const logikSterne = Object.entries(lern.ich.reihen).filter(([k]) => k.startsWith('logik-')).reduce((n, [, v]) => n + (v.uebung ?? 0), 0);
   zeige(`
-    <p class="leise-text gruss">Hallo ${html(ich.gast ? '' : ich.name)} ${html(ich.symbol)} – was möchtest du heute üben?</p>
+    <p class="leise-text gruss">Hallo ${html(ich.gast ? '' : ich.name)} ${html(ich.symbol)} – was möchtest du heute machen?</p>
     <div class="kachel-raster gross">
-      ${kachel({ aktion: 'reihen', symbol: '🪜', titel: '1×1-Übungsreihe', text: `Schritt für Schritt alle Reihen lernen.<br>Als Nächstes: <b>${html(thema(naechste).titel)}</b>`, start: true })}
-      ${kachel({ aktion: 'spiele', symbol: '⚡', titel: 'Tempo-Spiele', text: 'Blitzrunde, Aufgaben-Regen, Stimmt’s? und Duell zu zweit' })}
-      ${kachel({ aktion: 'tafel', symbol: '🗺️', titel: 'Meine 1×1-Tafel', text: `${sitzt} von 100 Aufgaben sitzen schon.` })}
+      ${kachel({ aktion: 'kopfrechnen', symbol: '🧮', titel: 'Kopfrechnen', text: `Kleines und großes 1×1, Plus & Minus bis 1000, Tempo-Spiele.<br>Als Nächstes: <b>${html(thema(empfohleneReihe()).titel)}</b>`, start: true })}
+      ${kachel({ aktion: 'logik', symbol: '🧩', titel: 'Logik & Rätsel', text: `Wer wohnt wo? Wer lügt? Logische Schlüsse, Zahlenmauern, Zahlenfolgen.${logikSterne ? `<br>★ ${logikSterne} Rätsel-Sterne` : ''}` })}
+      ${kachel({ aktion: 'tafel', wert: '10', symbol: '🏆', titel: 'Meine Erfolge', text: `Kleines 1×1: <b>${lern.zaehleSitzt(10)} von 100</b> sitzen.<br>Großes 1×1: <b>${lern.zaehleSitzt(20) - lern.zaehleSitzt(10)} von 300</b> sitzen.` })}
     </div>`);
 }
 
-function empfohleneReihe() {
-  for (const r of REIHEN_FOLGE) if ((lern.ich.reihen[r]?.uebung ?? 0) < 2) return r;
-  return 'alle';
+// ============================================================
+//  KOPFRECHNEN
+// ============================================================
+function zeigeKopfrechnen() {
+  kopf('Kopfrechnen', zeigeStart);
+  const sterneVon = (liste) => liste.reduce((n, r) => n + (lern.ich.reihen[r]?.uebung ?? 0), 0);
+  zeige(`
+    <div class="kachel-raster">
+      ${kachel({ aktion: 'reihen', wert: 'klein', symbol: '🪜', titel: 'Kleines 1×1', text: `Alle Reihen von 1 bis 10, Schritt für Schritt.<br>Als Nächstes: <b>${html(thema(empfohleneReihe()).titel)}</b>`, ecke: `★ ${sterneVon(REIHEN_FOLGE)}`, start: true })}
+      ${kachel({ aktion: 'reihen', wert: 'gross', symbol: '🏔️', titel: 'Großes 1×1', text: '11er- bis 20er-Reihe, Quadratzahlen, bis 20 · 20. Mit dem Malkreuz.', ecke: `★ ${sterneVon(REIHEN_GROSS)}` })}
+      ${kachel({ aktion: 'reihen', wert: 'plusminus', symbol: '➕', titel: 'Plus & Minus', text: 'Bis 20, bis 100, bis 1000 – und Verdoppeln & Halbieren.', ecke: `★ ${sterneVon(PLUSMINUS)}` })}
+      ${kachel({ aktion: 'spiele', symbol: '⚡', titel: 'Tempo-Spiele', text: 'Blitzrunde, Aufgaben-Regen, Stimmt’s? und Duell zu zweit – für jedes Thema.' })}
+    </div>`);
 }
+
+function empfohleneReihe(liste = REIHEN_FOLGE) {
+  for (const r of liste) if ((lern.ich.reihen[r]?.uebung ?? 0) < 2) return r;
+  return liste[liste.length - 1];
+}
+
+const GRUPPEN = {
+  klein: { titel: 'Kleines 1×1', liste: REIHEN_FOLGE, text: 'Die Reihenfolge ist Absicht: Mit den leichten Reihen (2, 10, 5) kann man die schweren ausrechnen. Der gestrichelte Rahmen zeigt, was als Nächstes dran ist.' },
+  gross: { titel: 'Großes 1×1', liste: REIHEN_GROSS, text: 'Der Trick beim großen 1×1: Zerlegen! 13 · 7 = 10 · 7 + 3 · 7 = 70 + 21. Das Malkreuz hilft dabei.' },
+  plusminus: { titel: 'Plus & Minus', liste: PLUSMINUS, text: 'Erst bis 20 mit Zehnerübergang, dann bis 100 und bis 1000.' },
+};
+const gruppeVon = (id) => Object.keys(GRUPPEN).find((g) => GRUPPEN[g].liste.map(String).includes(String(id))) ?? 'klein';
 
 // ============================================================
 //  ÜBUNGSREIHE (Übersicht der Reihen)
 // ============================================================
-function zeigeReihen() {
-  kopf('1×1-Übungsreihe', zeigeStart);
-  const naechste = String(empfohleneReihe());
-  const kacheln = REIHEN_FOLGE.map((r) => {
+function zeigeReihen(gruppe = 'klein') {
+  const G = GRUPPEN[gruppe] ?? GRUPPEN.klein;
+  kopf(G.titel, zeigeKopfrechnen);
+  const naechste = String(empfohleneReihe(G.liste));
+  const kacheln = G.liste.map((r) => {
     const t = thema(r);
     const info = lern.ich.reihen[r] ?? {};
     const text = typeof r === 'number' ? reiheVorschau(r) : t.untertitel;
@@ -165,7 +191,7 @@ function zeigeReihen() {
     });
   }).join('');
   zeige(`
-    <p class="leise-text">Die Reihenfolge ist Absicht: Mit den leichten Reihen (2, 10, 5) kann man die schweren ausrechnen. Der gestrichelte Rahmen zeigt, was als Nächstes dran ist.</p>
+    <p class="leise-text">${G.text}</p>
     <div class="kachel-raster">${kacheln}</div>`);
 }
 
@@ -177,7 +203,7 @@ const reiheVorschau = (r) => `${r}, ${2 * r}, ${3 * r}, ${4 * r} …`;
 function zeigeReihe(id) {
   const t = thema(id);
   const info = lern.reihe(id);
-  kopf(t.titel, zeigeReihen);
+  kopf(t.titel, () => zeigeReihen(gruppeVon(id)));
   const istReihe = /^\d+$/.test(id);
   const rek = lern.ich.rekorde[`blitzrunde:${id}`] ?? 0;
   const schritte = [
@@ -185,7 +211,10 @@ function zeigeReihe(id) {
     kachel({ aktion: 'ueben', wert: id, symbol: istReihe ? '②' : '✎', titel: 'Üben', text: '10 Aufgaben in Ruhe, mit Tipps. Fehler kommen am Ende noch mal.', ecke: sterneHtml(info.uebung ?? 0), start: !istReihe || (info.entdeckt && !info.uebung) }),
     kachel({ aktion: 'blitz', wert: id, symbol: istReihe ? '③' : '⚡', titel: 'Blitzrunde', text: `60 Sekunden so viele wie möglich.${rek ? `<br>Rekord: <b>${rek}</b>` : ''}`, ecke: sterneHtml(info.blitz ?? 0), start: !!info.uebung }),
   ].filter(Boolean).join('');
-  const bild = istReihe ? `<div class="karte reihe-bild">${punktefeld(10, Number(id), 5)}<p class="leise-text">10 · ${id} = ${10 * id}. Die Hälfte davon: 5 · ${id} = ${5 * id}.</p></div>` : '';
+  const r = Number(id);
+  const bild = !istReihe ? ''
+    : r > 10 ? `<div class="karte reihe-bild">${malkreuz(7, r).html}<p class="leise-text">Beispiel: 7 · ${r} = 7 · 10 + 7 · ${r - 10} = ${70} + ${7 * (r - 10)} = ${7 * r}</p></div>`
+      : `<div class="karte reihe-bild">${punktefeld(10, r, 5)}<p class="leise-text">10 · ${id} = ${10 * id}. Die Hälfte davon: 5 · ${id} = ${5 * id}.</p></div>`;
   zeige(`
     <div class="kachel-raster">${schritte}</div>
     ${eingabeChips()}
@@ -256,9 +285,11 @@ function starteEntdecken(r) {
 function starteUebung(id, fortsetzen = null, eigeneListe = null, titel = null) {
   stoppeLauf();
   const t = thema(id);
-  const zurueck = id === 'schwach' ? zeigeTafel : () => zeigeReihe(id);
+  const istSchwach = String(id).startsWith('schwach'), istLogik = String(id).startsWith('logik-');
+  const groesse = id === 'schwach20' ? 20 : 10;
+  const zurueck = istSchwach ? () => zeigeTafel(groesse) : istLogik ? zeigeLogik : () => zeigeReihe(id);
   kopf(`${titel ?? t.titel} üben`, zurueck);
-  const quelle = { titel: titel ?? t.titel, gemerkt: (a, ok, ms) => lern.merke(a.id, ok, ms) };
+  const quelle = { titel: titel ?? t.titel, gemerkt: (a, ok, ms) => { if (!String(a.id).startsWith('folge-')) lern.merke(a.id, ok, ms); } };
   const aufgaben = eigeneListe ?? uebungsListe(t, 10);
   laufInfo = { art: 'uebung', id, titel };
   wiederholen = () => starteUebung(id, null, eigeneListe ? mischen(eigeneListe) : null, titel);
@@ -267,21 +298,21 @@ function starteUebung(id, fortsetzen = null, eigeneListe = null, titel = null) {
     beiEnde: (erg) => {
       lauf = null; laufInfo = null;
       loescheZwischenstand(GAME);
-      const neu = id === 'schwach' ? 0 : lern.sterneFuer(id, 'uebung', erg.sterne);
+      const neu = istSchwach ? 0 : lern.sterneFuer(id, 'uebung', erg.sterne);
       const titelText = erg.sterne === 3 ? 'Alles richtig!' : erg.sterne === 2 ? 'Gut gemacht!' : 'Weiter so!';
-      const weiter = id === 'schwach' ? '' : `<button type="button" class="knopf gross haupt" data-aktion="blitz" data-wert="${html(id)}" data-start>⚡ Blitzrunde</button>`;
+      const weiter = istSchwach || istLogik ? '' : `<button type="button" class="knopf gross haupt" data-aktion="blitz" data-wert="${html(id)}" data-start>⚡ Blitzrunde</button>`;
       ergebnis(erg, titelText, neu, `
         <button type="button" class="knopf gross" data-aktion="nochmal">↻ Nochmal</button>${weiter}
-        <button type="button" class="knopf gross" data-aktion="${id === 'schwach' ? 'tafel' : 'reihe'}" data-wert="${html(id)}">Fertig</button>`);
+        <button type="button" class="knopf gross" data-aktion="${istSchwach ? 'tafel' : istLogik ? 'logik' : 'reihe'}" data-wert="${istSchwach ? groesse : html(id)}">Fertig</button>`);
     },
   });
 }
 
 // ---------- Schwierige Aufgaben aus der Tafel ----------
-function starteSchwache() {
-  const liste = lern.schwaechste(10).map(({ a, b }) => malAufgabe(a, b));
+function starteSchwache(groesse = 10) {
+  const liste = lern.schwaechste(10, groesse).map(({ a, b }) => malAufgabe(a, b));
   if (!liste.length) return;
-  starteUebung('schwach', null, liste, 'Schwierige Aufgaben');
+  starteUebung(groesse === 20 ? 'schwach20' : 'schwach', null, liste, 'Schwierige Aufgaben');
 }
 
 // ============================================================
@@ -291,7 +322,7 @@ let spielThema = lern.stand.fortschritt.letztesThema ?? themaFuerKlasse(start.di
 
 function zeigeSpiele(themaId = spielThema) {
   spielThema = themaId;
-  kopf('Tempo-Spiele', zeigeStart);
+  kopf('Tempo-Spiele', zeigeKopfrechnen);
   const t = thema(themaId);
   const themen = [...Object.values(THEMEN)];
   const extra = /^\d+$/.test(themaId) ? `<button type="button" class="chip" data-aktion="thema" data-wert="${themaId}" aria-pressed="true">${html(t.titel)}</button>` : '';
@@ -362,24 +393,38 @@ function ergebnis(erg, titel, neueSterne, knoepfe, ohneWerte = false, rekord = f
 }
 
 // ============================================================
-//  MEINE 1×1-TAFEL
+//  MEINE ERFOLGE: 1×1-Tafel (klein 10×10 oder groß 20×20)
 // ============================================================
-function zeigeTafel() {
-  kopf('Meine 1×1-Tafel', zeigeStart);
-  let zellen = '<span class="tafel-kopf">·</span>' + Array.from({ length: 10 }, (_, i) => `<span class="tafel-kopf">${i + 1}</span>`).join('');
-  for (let a = 1; a <= 10; a++) {
+function zeigeTafel(groesse = 10) {
+  kopf('Meine Erfolge', zeigeStart);
+  const n = groesse;
+  let zellen = '<span class="tafel-kopf">·</span>' + Array.from({ length: n }, (_, i) => `<span class="tafel-kopf">${i + 1}</span>`).join('');
+  for (let a = 1; a <= n; a++) {
     zellen += `<span class="tafel-kopf">${a}</span>`;
-    for (let b = 1; b <= 10; b++) {
+    for (let b = 1; b <= n; b++) {
       const i = lern.info(`${a}x${b}`);
       const stufe = !i ? 'neu' : i.box >= 5 ? 'b5' : i.box >= SITZT ? 'b3' : i.box >= 1 ? 'b1' : 'b0';
-      zellen += `<span class="tafel-zelle ${stufe}" title="${a} · ${b} = ${a * b}">${a * b}</span>`;
+      const klein = n > 10 && a <= 10 && b <= 10 ? ' klein-1x1' : '';
+      zellen += `<span class="tafel-zelle ${stufe}${klein}" title="${a} · ${b} = ${a * b}">${a * b}</span>`;
     }
   }
-  const sitzt = lern.zaehleSitzt();
-  const schwach = lern.schwaechste(10).length;
+  const sitzt = n > 10 ? lern.zaehleSitzt(20) - lern.zaehleSitzt(10) : lern.zaehleSitzt(10);
+  const von = n > 10 ? 300 : 100;
+  const schwach = lern.schwaechste(10, n).length;
+  const logik = Object.entries(lern.ich.reihen).filter(([k]) => k.startsWith('logik-')).reduce((x, [, v]) => x + (v.uebung ?? 0), 0);
   zeige(`
-    <p class="leise-text">Jedes Feld ist eine Aufgabe (Zeile · Spalte). Je grüner, desto sicherer sitzt sie. <b>${sitzt} von 100</b> sitzen schon.</p>
-    <div class="tafel-rahmen karte"><div class="tafel">${zellen}</div></div>
+    <div class="erfolge-zeile">
+      <span class="karte erfolg"><b>★ ${lern.ich.sterne}</b>Sterne gesamt</span>
+      <span class="karte erfolg"><b>${lern.zaehleSitzt(10)}/100</b>kleines 1×1</span>
+      <span class="karte erfolg"><b>${lern.zaehleSitzt(20) - lern.zaehleSitzt(10)}/300</b>großes 1×1</span>
+      <span class="karte erfolg"><b>★ ${logik}</b>Rätsel-Sterne</span>
+    </div>
+    <div class="chip-leiste">
+      <button type="button" class="chip" data-aktion="tafel" data-wert="10" aria-pressed="${n === 10}">Kleines 1×1 (10 × 10)</button>
+      <button type="button" class="chip" data-aktion="tafel" data-wert="20" aria-pressed="${n === 20}">Großes 1×1 (20 × 20)</button>
+    </div>
+    <p class="leise-text">Jedes Feld ist eine Aufgabe (Zeile · Spalte). Je grüner, desto sicherer sitzt sie. <b>${sitzt} von ${von}</b> sitzen schon.${n > 10 ? ' Das kleine 1×1 ist oben links blass dargestellt.' : ''}</p>
+    <div class="tafel-rahmen karte"><div class="tafel${n > 10 ? ' gross' : ''}">${zellen}</div></div>
     <div class="legende">
       <span><i class="tafel-zelle neu"></i> noch nicht geübt</span>
       <span><i class="tafel-zelle b0"></i> zuletzt falsch</span>
@@ -388,8 +433,61 @@ function zeigeTafel() {
       <span><i class="tafel-zelle b5"></i> sitzt richtig fest</span>
     </div>
     <div class="knopf-reihe">
-      ${schwach ? `<button type="button" class="knopf gross haupt" data-aktion="schwach" data-start>🎯 Die ${schwach} schwierigsten üben</button>` : '<p class="leise-text">Spiel ein paar Runden – dann zeigt die Tafel, was du schon kannst.</p>'}
+      ${schwach ? `<button type="button" class="knopf gross haupt" data-aktion="schwach" data-wert="${n}" data-start>🎯 Die ${schwach} schwierigsten üben</button>` : '<p class="leise-text">Spiel ein paar Runden – dann zeigt die Tafel, was du schon kannst.</p>'}
     </div>`);
+}
+
+// ============================================================
+//  LOGIK & RÄTSEL
+// ============================================================
+const RAETSEL = {
+  haeuser: { symbol: '🏠', titel: 'Wer wohnt wo?', text: 'Hinweise lesen, kombinieren, Tabelle ausfüllen. Es gibt genau eine Lösung!' },
+  luegen: { symbol: '🤥', titel: 'Wer lügt?', text: 'Einer flunkert. Probier jede Möglichkeit aus – wo gibt es einen Widerspruch?' },
+  schluesse: { symbol: '🧠', titel: 'Logische Schlüsse', text: 'Ja, Nein – oder kann man es gar nicht wissen? Achtung, Fallen!' },
+  mauern: { symbol: '🧱', titel: 'Zahlenmauern', text: 'Jeder Stein ist die Summe der zwei darunter. Manchmal muss man rückwärts rechnen.' },
+  folgen: { symbol: '🔢', titel: 'Zahlenfolgen', text: 'Wie geht es weiter? Finde die Regel hinter den Zahlen.' },
+};
+const STUFEN = { 1: 'leicht', 2: 'mittel', 3: 'knifflig' };
+const logikStufe = () => lern.ich.logikStufe ?? (start.difficulty <= 2 ? 1 : start.difficulty === 3 ? 2 : 3);
+
+function zeigeLogik() {
+  kopf('Logik & Rätsel', zeigeStart);
+  const st = logikStufe();
+  const kacheln = Object.entries(RAETSEL).map(([id, r], i) => kachel({
+    aktion: 'raetsel', wert: id, symbol: r.symbol, titel: r.titel, text: r.text,
+    ecke: sterneHtml(lern.ich.reihen[`logik-${id}-${st}`]?.uebung ?? 0), start: i === 0,
+  })).join('');
+  zeige(`
+    <div class="chip-leiste" role="group" aria-label="Schwierigkeit">
+      <span class="leise-text">Schwierigkeit:</span>
+      ${Object.entries(STUFEN).map(([n, t]) => `<button type="button" class="chip" data-aktion="stufe" data-wert="${n}" aria-pressed="${Number(n) === st}">${'●'.repeat(Number(n))} ${t}</button>`).join('')}
+    </div>
+    <div class="kachel-raster">${kacheln}</div>`);
+}
+
+function starteRaetsel(art) {
+  stoppeLauf();
+  const st = logikStufe();
+  const id = `logik-${art}-${st}`;
+  const r = RAETSEL[art];
+  if (art === 'folgen') {
+    const liste = [];
+    while (liste.length < 8) { const f = zahlenfolge(st); if (!liste.some((x) => x.id === f.id)) liste.push(f); }
+    starteUebung(id, null, liste, `${r.titel} (${STUFEN[st]})`);
+    return;
+  }
+  kopf(`${r.titel} · ${STUFEN[st]}`, zeigeLogik);
+  wiederholen = () => starteRaetsel(art);
+  const beiEnde = (erg) => {
+    lauf = null;
+    const neu = lern.sterneFuer(id, 'uebung', erg.sterne);
+    const titel = erg.sterne === 3 ? 'Super gedacht!' : erg.sterne === 2 ? 'Gut gemacht!' : 'Geschafft!';
+    ergebnis({ ...erg, form: 'logik' }, titel, neu, `
+      <button type="button" class="knopf gross haupt" data-aktion="nochmal" data-start>↻ Neues Rätsel</button>
+      <button type="button" class="knopf gross" data-aktion="logik">Fertig</button>`);
+  };
+  const start_ = { haeuser: starteHaeuser, luegen: starteLuegen, schluesse: starteSchluesse, mauern: starteMauern }[art];
+  lauf = start_(buehne, { stufe: st, optik, verteiler, beiEnde });
 }
 
 // ============================================================
