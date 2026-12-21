@@ -22,7 +22,7 @@ import { erstelleSteuerung } from '../../js/input.js';
 import { profil } from '../../js/profile.js';
 import { BEREICHE, THEMEN } from './woerter.js';
 import { UEBUNGEN, mische, html } from './uebungen.js';
-import { sprich, schweige, spiele, kannSprechen } from './klang.js';
+import { sprich, schweige, spiele, kannSprechen, sprachEnde } from './klang.js';
 
 const GAME = 'englisch';
 const $ = (id) => document.getElementById(id);
@@ -280,6 +280,15 @@ const ctx = {
     if (nurStatistik) return;
     if (ok) runde.richtig++; else runde.fehler++;
     spiele(ok ? 'richtig' : 'falsch', optik);
+  },
+  /** Weiter zur nächsten Aufgabe – aber erst, wenn der Satz zu Ende gesprochen
+   *  ist (sonst bricht die Stimme mitten im Satz ab) und mindestens ms vergangen sind. */
+  weiterNachSprache(ms = 1200) {
+    const dieseRunde = runde;
+    const nr = runde?.nr;
+    Promise.all([new Promise((r) => setTimeout(r, ms)), sprachEnde()]).then(() => {
+      if (runde === dieseRunde && runde?.nr === nr && seite === 'runde') ctx.weiter();
+    });
   },
   weiter() {
     if (!runde) return;

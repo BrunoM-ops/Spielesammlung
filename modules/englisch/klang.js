@@ -8,11 +8,14 @@
 //  Geräusche (richtig/falsch/fertig) werden direkt erzeugt.
 // ============================================================
 
+import { sprich as sprichAllg, schweige as schweigeAllg, sprachEnde, kannSprechen as kann } from '../../js/sprache.js';
+
 const sprache = window.speechSynthesis ?? null;
 let stimme = null;
 let tonAn = true;
 
-export const kannSprechen = () => !!sprache;
+export const kannSprechen = kann;
+export { sprachEnde };
 
 function waehleStimme() {
   if (!sprache) return;
@@ -28,19 +31,12 @@ if (sprache) {
   sprache.addEventListener?.('voiceschanged', waehleStimme);
 }
 
-/** Spricht einen englischen Text. langsam = für das genaue Hinhören. */
+/** Spricht einen englischen Text (Versprechen: erfüllt am Satzende). */
 export function sprich(text, { langsam = false } = {}) {
-  if (!sprache || !text) return;
-  sprache.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = stimme?.lang ?? 'en-GB';
-  if (stimme) u.voice = stimme;
-  u.rate = langsam ? 0.6 : 0.85;
-  u.pitch = 1.05;
-  sprache.speak(u);
+  return sprichAllg(text, { lang: 'en-GB', stimme, rate: langsam ? 0.6 : 0.85, pitch: 1.05 });
 }
 
-export function schweige() { sprache?.cancel(); }
+export function schweige() { schweigeAllg(); }
 
 export function klangAn(wert) { tonAn = wert; }
 
