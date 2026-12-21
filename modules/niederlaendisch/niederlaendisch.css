@@ -1,0 +1,405 @@
+/* ============================================================
+   NIEDERLÄNDISCH – Aussehen
+   Grundaufbau für alle Optiken, danach je ein Abschnitt für
+   body.optik-comic, body.optik-edel und body.optik-dos.
+   ============================================================ */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+
+body {
+  --text: #23213a;
+  --leise: #6d6880;
+  --karte: #fff;
+  --akzent: #ff7b54;
+  --knopf: #fff;
+  --haupt: #ffd23f;
+  --gut: #3fbf6b;
+  --schlecht: #e5484d;
+  --rand: 3px solid #23213a;
+  --schatten: 4px 4px 0 #23213a;
+  --rund: 18px;
+  --schrift: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  display: flex; flex-direction: column;
+  min-height: 100vh; min-height: 100dvh;
+  color: var(--text);
+  font-family: var(--schrift);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+  touch-action: manipulation;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus { outline: none; }
+button:focus-visible { outline: 4px solid var(--akzent); outline-offset: 3px; }
+small { font-weight: 500; }
+
+/* ---------- Leiste oben ---------- */
+.leiste { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.titel { flex: 1; margin: 0; font-size: 24px; font-weight: 800; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.titel small { font-size: 15px; color: var(--leise); margin-left: 6px; }
+.knopf {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 48px; padding: 0 16px;
+  border: var(--rand); border-radius: var(--rund);
+  background: var(--knopf); box-shadow: var(--schatten);
+  font-weight: 800; font-size: 17px;
+}
+.knopf svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.knopf:active { transform: translate(2px, 2px); box-shadow: none; }
+.knopf:disabled { opacity: .35; cursor: default; }
+.knopf.haupt { background: var(--haupt); }
+.knopf.leise { box-shadow: none; }
+.knopf.haus { padding: 0 12px; }
+.knopf[hidden] { display: none; }
+.sterne { font-size: 20px; font-weight: 800; color: #f5a800; white-space: nowrap; }
+.sterne .leer, .gross-sterne .leer { color: rgba(0, 0, 0, .15); }
+.optik-wahl { display: flex; gap: 2px; padding: 3px; border: var(--rand); border-radius: var(--rund); background: var(--knopf); }
+.optik-wahl button { min-height: 38px; padding: 0 10px; border: 0; border-radius: calc(var(--rund) - 5px); background: transparent; font-weight: 700; font-size: 14px; }
+.optik-wahl button[aria-pressed="true"] { background: var(--text); color: var(--karte); }
+
+/* ---------- Inhalt ---------- */
+.inhalt { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 6px 16px 24px; }
+.begruessung { display: flex; align-items: center; gap: 12px; margin: 4px 0; font-size: 24px; font-weight: 800; flex-wrap: wrap; justify-content: center; }
+.begruessung small { font-size: 17px; color: var(--leise); }
+.avatar { display: inline-grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--farbe, #9a94a6); font-size: 26px; font-family: var(--emoji); }
+.leise { color: var(--leise); margin: 0; }
+
+.bild { display: inline-grid; place-items: center; line-height: 1; }
+.bild.emoji { font-family: var(--emoji); font-size: 54px; }
+.bild svg, svg.form { width: 1em; height: 1em; }
+.bild.klecks { width: 64px; height: 64px; border-radius: 46% 54% 50% 50% / 55% 45% 55% 45%; background: var(--klecks); box-shadow: inset 0 -6px 0 rgba(0, 0, 0, .15), 0 0 0 3px rgba(0, 0, 0, .15); }
+.bild.zahl { font-size: 58px; font-weight: 900; min-width: 64px; }
+.bild.gross { font-size: 96px; }
+.bild.gross.klecks { width: 110px; height: 110px; }
+.bild.riesig { font-size: 140px; }
+.bild.riesig.klecks { width: 150px; height: 150px; }
+svg.form.riesig { width: 150px; height: 150px; }
+
+/* Themen-Kacheln */
+.themen { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; width: 100%; max-width: 980px; }
+.thema {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 14px 8px 10px; border: var(--rand); border-radius: var(--rund);
+  background: var(--karte); box-shadow: var(--schatten);
+}
+.thema .bild { font-size: 52px; height: 64px; }
+.thema b { font-size: 19px; }
+.thema small { color: var(--leise); font-size: 14px; }
+.thema:active, .uebung:active { transform: translate(2px, 2px); box-shadow: none; }
+.sterne-klein { font-size: 14px; font-weight: 800; color: #e09a00; }
+
+/* Übungs-Liste */
+.wortleiste { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; font-family: var(--emoji); font-size: 28px; max-width: 900px; }
+.wortleiste span { font-family: var(--schrift), var(--emoji); font-weight: 900; }
+.wortleiste .punkt { display: inline-block; width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0, 0, 0, .2); }
+.uebungen { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; width: 100%; max-width: 980px; }
+.uebung {
+  display: flex; align-items: center; gap: 14px; text-align: left;
+  padding: 12px 16px; border: var(--rand); border-radius: var(--rund);
+  background: var(--karte); box-shadow: var(--schatten);
+}
+.uebung .bild { font-size: 44px; }
+.uebung .text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.uebung b { font-size: 20px; }
+.uebung small { color: var(--leise); font-size: 14px; }
+.uebung small.nl { font-style: italic; font-size: 15px; color: var(--text); opacity: .75; }
+.uebung .sterne { display: flex; flex-direction: column; align-items: flex-end; font-size: 22px; }
+.rekord { font-size: 13px; color: var(--leise); }
+
+/* ---------- Runde ---------- */
+.fortschritt { display: flex; gap: 8px; }
+.fortschritt i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--text); opacity: .35; }
+.fortschritt i.fertig { background: var(--gut); opacity: 1; }
+.fortschritt i.jetzt { background: var(--haupt); opacity: 1; transform: scale(1.25); }
+.buehne { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 900px; }
+.anweisung { margin: 0; font-size: 28px; font-weight: 800; text-align: center; }
+.anweisung small { display: block; font-size: 16px; color: var(--leise); }
+.reihe { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.knopf.laut { padding: 0 14px; }
+.knopf.laut.riesig { width: 110px; height: 110px; border-radius: 50%; }
+.knopf.laut.riesig svg { width: 56px; height: 56px; }
+.wort-gross { font-size: 40px; font-weight: 900; }
+.einzelbild { display: grid; place-items: center; min-height: 170px; }
+
+.raster { display: grid; gap: 14px; width: 100%; }
+.raster.vier { grid-template-columns: repeat(4, 1fr); }
+.raster.zwei { grid-template-columns: repeat(2, 1fr); max-width: 640px; }
+.raster.eins { grid-template-columns: 1fr; max-width: 520px; }
+.raster.formen { grid-template-columns: repeat(3, 1fr); max-width: 600px; }
+@media (max-width: 640px) { .raster.vier { grid-template-columns: repeat(2, 1fr); } }
+
+.wahl {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-height: 72px; padding: 12px;
+  border: var(--rand); border-radius: var(--rund);
+  background: var(--karte); box-shadow: var(--schatten);
+  font-weight: 800; font-size: 24px;
+  transition: background .15s, opacity .2s;
+}
+.wahl:active { transform: translate(2px, 2px); box-shadow: none; }
+.bildwahl { min-height: 140px; }
+.bildwahl .bild.emoji { font-size: 76px; }
+.bildwahl .bild.klecks { width: 90px; height: 90px; }
+.formwahl svg { width: 90px; height: 90px; }
+.wahl.richtig { background: var(--gut); color: #fff; animation: huepfen .45s; }
+.wahl.falsch { background: var(--schlecht); color: #fff; opacity: .45; animation: wackeln .35s; }
+.unterschrift { font-size: 20px; }
+@keyframes huepfen { 40% { transform: scale(1.08); } }
+@keyframes wackeln { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+
+/* Karteikarte */
+.karteikarte {
+  position: relative; width: min(420px, 90vw); height: 300px; padding: 0;
+  border: 0; background: none; perspective: 1000px;
+}
+.karteikarte > span {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  border: var(--rand); border-radius: var(--rund); background: var(--karte); box-shadow: var(--schatten);
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  transition: transform .45s;
+}
+.karteikarte .hinten { transform: rotateY(180deg); background: var(--haupt); }
+.karteikarte.umgedreht .vorne { transform: rotateY(180deg); }
+.karteikarte.umgedreht .hinten { transform: rotateY(360deg); }
+.satz { font-size: 22px; font-style: italic; }
+
+/* Buchstaben legen */
+.luecken { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.luecke {
+  display: grid; place-items: center; width: 46px; height: 58px;
+  border-bottom: 5px solid var(--text); font-size: 36px; font-weight: 900;
+}
+.luecke.fest { border-bottom-color: transparent; width: 22px; }
+.luecke.voll { animation: huepfen .3s; }
+.luecken.geschafft .luecke:not(.fest) { color: var(--gut); border-bottom-color: var(--gut); }
+.steine { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; max-width: 720px; }
+.stein { width: 66px; height: 66px; min-height: 0; padding: 0; font-size: 32px; }
+.stein.weg { visibility: hidden; }
+.stein.wackeln { animation: wackeln .35s; background: var(--schlecht); color: #fff; }
+.stein.tipp-leuchten { background: var(--haupt); animation: huepfen .5s 2; }
+
+/* Memory */
+.memory { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; width: 100%; max-width: 760px; }
+.memo { min-height: 110px; padding: 6px; }
+.memo .memo-vorne { display: none; }
+.memo .memo-hinten { font-size: 44px; font-weight: 900; opacity: .4; }
+.memo.offen .memo-vorne { display: grid; place-items: center; }
+.memo.offen .memo-hinten { display: none; }
+.memo .bild.emoji { font-size: 56px; }
+.memo b { font-size: 22px; }
+.memo.paar { background: var(--gut); color: #fff; }
+.memo:not(.offen) { background: var(--akzent); }
+
+/* Blitz-Runde */
+.blitz-kopf { display: flex; justify-content: space-between; width: 100%; max-width: 520px; font-size: 30px; font-weight: 900; }
+.balken { width: 100%; max-width: 520px; height: 14px; border: var(--rand); border-radius: 99px; overflow: hidden; background: var(--karte); }
+.balken i { display: block; height: 100%; background: var(--akzent); transition: width 1s linear; }
+.blitz-karte {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  width: min(460px, 90vw); padding: 22px;
+  border: var(--rand); border-radius: var(--rund); background: var(--karte); box-shadow: var(--schatten);
+}
+.blitz-karte.gut { animation: blitz-gut .35s; }
+.blitz-karte.schlecht { animation: wackeln .35s; }
+@keyframes blitz-gut { 40% { background: var(--gut); } }
+.ja-nein { width: 150px; height: 110px; font-size: 64px; color: #fff; }
+.ja-nein.ja { background: var(--gut); }
+.ja-nein.nein { background: var(--schlecht); }
+
+/* Farben & Formen */
+.szene { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 640px; padding: 14px; border: var(--rand); border-radius: var(--rund); background: var(--karte); }
+.szene svg { width: 64px; height: 64px; }
+.zahlen .wahl { font-size: 26px; }
+
+/* Ende */
+.ende { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 4vh; padding: 28px 36px; border: var(--rand); border-radius: var(--rund); background: var(--karte); box-shadow: var(--schatten); text-align: center; font-size: 20px; }
+.ende h2 { margin: 0; font-size: 34px; }
+.ende h2 small { display: block; font-size: 18px; color: var(--leise); }
+.ende p { margin: 0; }
+.ende .bild.emoji { font-size: 32px; vertical-align: middle; }
+.gross-sterne { font-size: 64px; color: #f5a800; letter-spacing: 6px; }
+
+
+/* ---------- Gliederung: Bereiche, Stufen ---------- */
+.thema { position: relative; }
+.bereiche { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.mini-bilder { font-family: var(--emoji); font-size: 17px; letter-spacing: 1px; opacity: .85; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: clip; }
+.klasse { position: absolute; top: 6px; right: 8px; font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 99px; background: var(--akzent); color: #fff; }
+.stufe { align-self: stretch; max-width: 980px; width: 100%; margin: 6px auto 0; font-size: 20px; display: flex; align-items: baseline; gap: 10px; }
+.stufe span { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; padding: 3px 8px; border-radius: 8px; background: var(--text); color: var(--karte); }
+.stufe small { font-size: 14px; color: var(--leise); font-weight: 500; }
+.bild.text { font-size: 44px; min-width: 76px; padding: 4px 8px; border: 3px solid currentColor; border-radius: 12px; }
+.bild.gross.text { font-size: 64px; }
+.bild.riesig.text { font-size: 84px; }
+.wortleiste span.text { font-size: 15px; }
+
+/* ---------- Stufe 2: Sätze ---------- */
+.satzzeile { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; min-height: 54px; max-width: 860px; }
+.satzluecke { min-width: 64px; height: 50px; padding: 0 6px; display: grid; place-items: center; border-bottom: 4px solid var(--text); font-size: 26px; font-weight: 800; }
+.satzluecke.voll { animation: huepfen .3s; }
+.satzzeile.geschafft .satzluecke { color: var(--gut); border-bottom-color: var(--gut); }
+.stein.wortstein { width: auto; min-width: 70px; padding: 0 14px; font-size: 24px; }
+.satz-gross { margin: 0; font-size: 28px; font-weight: 800; text-align: center; max-width: 860px; }
+.satz-gross small { display: block; font-size: 17px; font-weight: 500; color: var(--leise); }
+.lueckenwort { display: inline-block; min-width: 90px; color: var(--akzent); }
+.lueckenwort.gefuellt { color: var(--gut); text-decoration: underline; animation: huepfen .4s; }
+.raster.drei { grid-template-columns: repeat(3, 1fr); max-width: 760px; }
+.raster.drei .bildwahl .bild.emoji { font-size: 84px; }
+.gespraech { display: flex; align-items: center; gap: 14px; max-width: 760px; }
+.sprechblase { position: relative; padding: 14px 20px; border: var(--rand); border-radius: var(--rund); background: var(--karte); box-shadow: var(--schatten); font-size: 26px; }
+.sprechblase small { display: block; font-size: 15px; color: var(--leise); }
+.sprechblase::before { content: ""; position: absolute; left: -12px; top: 50%; width: 20px; height: 20px; background: inherit; border-left: var(--rand); border-bottom: var(--rand); transform: translateY(-50%) rotate(45deg); }
+.wahl.antwort { font-size: 22px; min-height: 60px; }
+
+/* Weg-Spiel: Stadtplan mit einer Hauptstraße und drei Kreuzungen */
+.stadtplan {
+  display: grid; grid-template-columns: 1fr 84px 1fr; grid-auto-rows: 74px;
+  width: 100%; max-width: 560px; border: var(--rand); border-radius: var(--rund); overflow: hidden;
+  background: #cfe8b8; box-shadow: var(--schatten);
+}
+.stadtplan > div { position: relative; display: flex; align-items: center; justify-content: center; }
+.stadtplan .strasse { background: linear-gradient(90deg, transparent 22px, #8a8f98 22px, #8a8f98 62px, transparent 62px); }
+.stadtplan .strasse.oben { background: linear-gradient(90deg, transparent 22px, #8a8f98 22px, #8a8f98 62px, transparent 62px) bottom / 100% 40% no-repeat; }
+.stadtplan .kreuz-h { background-image: linear-gradient(180deg, transparent 17px, #8a8f98 17px, #8a8f98 57px, transparent 57px); }
+.stadtplan .kreuzung { background: #8a8f98; }
+.stadtplan .seite-l { justify-content: flex-start; }
+.stadtplan .seite-r { justify-content: flex-end; }
+.stadtplan .ampel { font-family: var(--emoji); font-size: 26px; position: absolute; right: -6px; top: -6px; }
+.stadtplan .start { flex-direction: column; gap: 0; }
+.stadtplan .start .bild.emoji { font-size: 34px; }
+.stadtplan .pfeil { font-size: 18px; line-height: 1; color: #fff; }
+.wahl.ort { min-height: 0; height: 66px; min-width: 76px; padding: 2px 8px; margin: 0 4px; gap: 0; }
+.wahl.ort .bild.emoji { font-size: 34px; }
+.wahl.ort small { font-size: 12px; font-weight: 700; }
+.wahl.ort:disabled { opacity: 1; cursor: default; }
+.wahl.ort.gesucht { background: var(--haupt); animation: huepfen 1s infinite; }
+.stadtplan.klein { grid-auto-rows: 58px; max-width: 520px; }
+.stadtplan.klein .kreuz-h { background-image: linear-gradient(180deg, transparent 13px, #8a8f98 13px, #8a8f98 45px, transparent 45px); }
+.stadtplan.klein .wahl.ort { height: 52px; }
+.stadtplan.klein .wahl.ort .bild.emoji { font-size: 26px; }
+.stadtplan.klein .start .bild.emoji { font-size: 26px; }
+@media (max-width: 700px) { .raster.drei { grid-template-columns: repeat(2, 1fr); } }
+
+/* ============================================================
+   COMIC: bunt, dicke Ränder, Himmel mit Punkten
+   ============================================================ */
+body.optik-comic {
+  background: #8fd3ff radial-gradient(rgba(255, 255, 255, .45) 2px, transparent 2.5px) 0 0 / 22px 22px;
+}
+.optik-comic .titel { color: #23213a; text-shadow: 2px 2px 0 #fff; }
+.optik-comic .thema:nth-child(4n+1) { background: #fff4c2; }
+.optik-comic .thema:nth-child(4n+2) { background: #ffd9e4; }
+.optik-comic .thema:nth-child(4n+3) { background: #d9f7d0; }
+.optik-comic .thema:nth-child(4n) { background: #e3dcff; }
+
+/* ============================================================
+   EDEL: Vokabelheft – cremefarbenes Papier, blaue Linien,
+   rote Mittellinie (links Niederländisch, rechts Deutsch), Tinte
+   ============================================================ */
+body.optik-edel {
+  --text: #1f2d4d;
+  --leise: #66708a;
+  --karte: #fffdf6;
+  --knopf: #fffdf6;
+  --akzent: #c0392b;
+  --haupt: #f4e3a1;
+  --gut: #2f7d55;
+  --schlecht: #b03a32;
+  --rand: 1px solid rgba(31, 45, 77, .28);
+  --schatten: 0 2px 0 rgba(31, 45, 77, .12), 0 6px 14px rgba(31, 45, 77, .12);
+  --rund: 6px;
+  --schrift: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  background-color: #fbf6e8;
+  background-image:
+    linear-gradient(90deg, transparent calc(50% - 1px), rgba(192, 57, 43, .35) calc(50% - 1px), rgba(192, 57, 43, .35) calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(90deg, transparent 54px, rgba(192, 57, 43, .45) 54px, rgba(192, 57, 43, .45) 56px, transparent 56px),
+    repeating-linear-gradient(180deg, transparent 0, transparent 31px, rgba(70, 110, 190, .22) 31px, rgba(70, 110, 190, .22) 32px);
+  background-attachment: fixed;
+}
+.optik-edel .leiste { background: rgba(251, 246, 232, .92); border-bottom: 2px solid rgba(31, 45, 77, .15); }
+.optik-edel .titel { font-weight: 600; letter-spacing: .5px; }
+.optik-edel .titel small { font-style: italic; }
+.optik-edel .wahl, .optik-edel .thema, .optik-edel .uebung, .optik-edel .knopf { font-weight: 600; }
+.optik-edel .knopf:active, .optik-edel .wahl:active, .optik-edel .thema:active, .optik-edel .uebung:active { transform: scale(.98); }
+.optik-edel .thema, .optik-edel .uebung { border-top: 3px solid rgba(70, 110, 190, .55); }
+.optik-edel .anweisung { font-style: italic; color: #1a3a7a; }
+.optik-edel .anweisung small { font-style: normal; }
+.optik-edel .sterne, .optik-edel .gross-sterne, .optik-edel .sterne-klein { color: #c79a1e; }
+.optik-edel .stufe span { background: #1a3a7a; }
+.optik-edel .karteikarte .hinten { background: #fff6d6; }
+.optik-edel .memo:not(.offen) { background: repeating-linear-gradient(180deg, #fffdf6 0 15px, rgba(70, 110, 190, .25) 15px 16px); color: #1a3a7a; }
+.optik-edel .optik-wahl button[aria-pressed="true"] { background: #1a3a7a; color: #fffdf6; }
+.optik-edel .wahl.richtig, .optik-edel .memo.paar { background: #2f7d55; }
+.optik-edel .stadtplan { background: #e8efd9; }
+
+/* ============================================================
+   DOS: blauer Bildschirm, graue Leiste, Schreibmaschinen-Schrift
+   ============================================================ */
+body.optik-dos {
+  --text: #ffffff;
+  --leise: #aaaaaa;
+  --karte: #0000aa;
+  --knopf: #aaaaaa;
+  --akzent: #ffff55;
+  --haupt: #00aaaa;
+  --gut: #00aa00;
+  --schlecht: #aa0000;
+  --rand: 2px solid #ffffff;
+  --schatten: 8px 8px 0 #000;
+  --rund: 0px;
+  --schrift: "Courier New", Courier, ui-monospace, Menlo, monospace;
+  background: #0000aa;
+}
+.optik-dos .leiste { background: #aaaaaa; color: #000; padding: 4px 10px; }
+.optik-dos .titel { color: #000; text-transform: uppercase; font-size: 20px; }
+.optik-dos .titel small { color: #333; }
+.optik-dos .knopf { color: #000; border: 0; border-right: 2px solid #555; box-shadow: none; min-height: 40px; }
+.optik-dos .knopf.haupt { background: #00aaaa; }
+.optik-dos .sterne { color: #000; }
+.optik-dos .optik-wahl { border: 0; }
+.optik-dos .optik-wahl button { color: #000; }
+.optik-dos .optik-wahl button[aria-pressed="true"] { background: #000; color: #fff; }
+.optik-dos .inhalt .knopf { background: #aaaaaa; box-shadow: 6px 6px 0 #000; }
+.optik-dos .inhalt .knopf.haupt { background: #00aaaa; }
+.optik-dos button:focus-visible { outline: 3px solid #ffff55; outline-offset: 0; }
+.optik-dos .wahl:focus-visible, .optik-dos .thema:focus-visible, .optik-dos .uebung:focus-visible { background: #00aaaa; outline: 0; }
+.optik-dos .thema, .optik-dos .uebung, .optik-dos .ende, .optik-dos .blitz-karte, .optik-dos .karteikarte > span { border: 4px double #fff; }
+.optik-dos .karteikarte .hinten { background: #00aaaa; }
+.optik-dos .sterne-klein, .optik-dos .uebung .sterne, .optik-dos .gross-sterne { color: #ffff55; }
+.optik-dos .sterne .leer, .optik-dos .gross-sterne .leer { color: #5555ff; }
+.optik-dos .anweisung { color: #ffff55; text-transform: uppercase; }
+.optik-dos .anweisung small { color: #aaaaaa; text-transform: none; }
+.optik-dos .memo:not(.offen) { background: #5555ff; }
+/* Bilder wie auf einem alten Bildschirm: wenige Farben, grünlich */
+.optik-dos .bild.emoji, .optik-dos .wortleiste, .optik-dos .mini-bilder { filter: grayscale(1) contrast(1.6) brightness(1.1) sepia(1) hue-rotate(50deg) saturate(3); }
+.optik-dos .bild.klecks { border-radius: 0; box-shadow: 4px 4px 0 #000; }
+.optik-dos .avatar { border-radius: 0; }
+.optik-dos .fortschritt i { border-radius: 0; border-color: #fff; }
+.optik-dos .balken { border-radius: 0; }
+.optik-dos .balken i { background: #ffff55; }
+.optik-dos .fortschritt .jetzt { animation: dos-blinken 1s steps(1) infinite; }
+@keyframes dos-blinken { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.optik-dos .stadtplan { background: #000; border: 2px solid #fff; }
+.optik-dos .klasse { background: #ffff55; color: #000; border-radius: 0; }
+.optik-dos .sprechblase::before { display: none; }
+.optik-dos .stufe span { background: #aaaaaa; color: #000; border-radius: 0; }
+
+/* ---------- Nur Niederländisch: Artikel, Aussprache, Hinweis ---------- */
+.artikel { --de: #1e66d0; --het: #d9630a; font-style: normal; }
+.artikel.de { color: var(--de); }
+.artikel.het { color: var(--het); }
+.wahl.artikel.richtig, .wahl.artikel.falsch { color: #fff; }
+.aussprache { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin: 0; padding: 8px 16px; border: var(--rand); border-radius: var(--rund); background: var(--karte); font-size: 17px; }
+.aussprache b { color: var(--akzent); font-size: 19px; }
+.stimmen-hinweis { margin: 0; padding: 8px 16px; max-width: 720px; border: var(--rand); border-radius: var(--rund); background: var(--karte); font-size: 15px; text-align: center; }
+.optik-dos .artikel { --de: #55ffff; --het: #ffff55; }
+/* Comic: warmes Oranje statt Himmelblau, damit man Niederländisch gleich erkennt */
+body.optik-comic { background-color: #ffb866; }
+.optik-comic .leiste .sterne { color: #23213a; } /* Gelb wäre auf Oranje kaum zu sehen */
