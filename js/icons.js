@@ -61,6 +61,10 @@ const ICONS = {
     <path d="M24 13 c-5 -3 -11 -4 -17 -3 v26 c6 -1 12 0 17 3 c5 -3 11 -4 17 -3 v-26 c-6 -1 -12 0 -17 3 z"/>
     <path d="M24 13 v26"/>
     <path d="M12 18 h7 M12 24 h7 M29 18 h7 M29 24 h7"/>`,
+  brainjogging: `
+    <path d="M23 11 c-3 -5 -10 -4 -11 1 c-5 1 -7 7 -4 11 c-3 4 -1 10 4 11 c1 5 8 6 11 2 z"/>
+    <path d="M25 11 c3 -5 10 -4 11 1 c5 1 7 7 4 11 c3 4 1 10 -4 11 c-1 5 -8 6 -11 2 z"/>
+    <path d="M12 23 c3 -1 5 0 6 3 M36 23 c-3 -1 -5 0 -6 3 M17 15 c0 2 1 3 3 3 M31 15 c0 2 -1 3 -3 3"/>`,
   sprache: `
     <path d="M9 9 h30 a3 3 0 0 1 3 3 v18 a3 3 0 0 1 -3 3 h-17 l-8 7 v-7 h-5 a3 3 0 0 1 -3 -3 v-18 a3 3 0 0 1 3 -3 z"/>
     <text x="24" y="26.5" text-anchor="middle" font-size="13" font-weight="800" fill="currentColor" stroke="none"

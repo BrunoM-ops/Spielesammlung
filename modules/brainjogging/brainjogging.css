@@ -1,0 +1,198 @@
+/* ============================================================
+   BRAINJOGGING – Ergänzungen zu js/lernspiele/lernspiele.css
+   Farben kommen aus den Variablen der drei Optiken.
+   ============================================================ */
+
+body {
+  --licht0: #e5484d; --licht1: #2f8fd8; --licht2: #3fa66b; --licht3: #f2b705; --licht4: #8a5bd0;
+  --licht5: #f07f2e; --licht6: #1fa7a2; --licht7: #e667a8; --licht8: #8c6b4f;
+  --platz: 260px; /* Höhe für Leiste, Kopfzeile und Hinweis */
+  grid-template-columns: minmax(0, 1fr); /* lange Titel dürfen die Leiste nicht breiter machen */
+}
+.leiste .titel { min-width: 0; }
+.leiste .knopf, .werkzeuge { flex: none; }
+.bild { font-size: 1.35em; }
+.bj-feld { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.bj .hilfe-text.gross { font-size: 23px; }
+.bj .zeitbalken { flex: none; }
+.gruss { font-size: 18px; }
+.optik-comic .bj-seite > .leise-text, .optik-comic .bj .hilfe-text, .optik-comic .bj .kopfzeile { color: #23213a; }
+.optik-comic .bj .hilfe-text b { color: #b3320a; }
+.optik-comic .ergebnis .hilfe-text b { color: #b3320a; }
+
+/* ---------- Startseite ---------- */
+.start-oben { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 14px; }
+.start-oben .kachel { min-height: 136px; }
+.gross-kachel { background: var(--akzent); color: #fff; }
+.gross-kachel small { color: inherit; font-size: 16px; }
+.gross-kachel b { font-size: 25px; }
+.gross-kachel small b { font-size: inherit; }
+.optik-edel .gross-kachel { background: linear-gradient(135deg, #d9b874, #a8843f); color: #1b1509; }
+.optik-dos .gross-kachel { background: #00aaaa; color: #000; }
+.bereiche { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.bereiche .kachel { padding: 12px; }
+.bereiche .kachel b { font-size: 17px; overflow-wrap: anywhere; }
+.kachel-raster.vier { grid-template-columns: repeat(4, 1fr); }
+.kachel.fertig { opacity: .75; }
+.b-merken { --bereich: #ffd9ec; } .b-konzentration { --bereich: #d6efff; } .b-tempo { --bereich: #fff0b8; }
+.b-knobeln { --bereich: #d9f5dc; } .b-raten { --bereich: #e8deff; }
+.optik-comic .kachel[class*="b-"] { background: var(--bereich); }
+.optik-comic .kachel[class*="b-"] small { color: #4a465c; }
+.optik-edel .kachel[class*="b-"] { border-left: 5px solid var(--bereich); }
+
+/* ---------- Anleitung ---------- */
+.info { max-width: 600px; margin: 0 auto; width: 100%; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.info h1 { margin: 0; }
+.info-symbol { font-size: 72px; line-height: 1.1; }
+.info-text { font-size: 20px; line-height: 1.45; margin: 0; }
+.stufen-wahl { display: flex; align-items: center; gap: 16px; font-size: 21px; }
+.stufen-wahl .knopf { font-size: 26px; min-width: 54px; }
+.stufen-wahl span { min-width: 160px; }
+.stufen-wahl small { display: block; color: #ffb400; letter-spacing: 2px; }
+.stufen-wahl .leer { color: var(--leise); opacity: .35; min-width: 0; }
+.check-liste { margin: 0; padding-left: 1.4em; text-align: left; font-size: 19px; font-weight: 700; line-height: 1.6; }
+.bj-seite > .ergebnis { margin: 0 auto; }
+
+/* ---------- Raster mit Feldern (passt immer auf den Bildschirm) ---------- */
+.raster {
+  --groesse: min((100vw - 40px) / var(--s), (100vh - var(--platz)) / var(--z), 130px);
+  --groesse: min((100vw - 40px) / var(--s), (100dvh - var(--platz)) / var(--z), 130px);
+  display: grid; grid-template-columns: repeat(var(--s), var(--groesse)); grid-auto-rows: var(--groesse);
+}
+.feld {
+  margin: 4px; padding: 0; display: grid; place-items: center; overflow: hidden;
+  border: var(--rand); border-radius: min(var(--rund), 14px); background: var(--karte); color: var(--text);
+  font-family: var(--zahlen); font-weight: 800; font-size: calc(var(--groesse) * .46); line-height: 1;
+}
+.feld.leer { visibility: hidden; }
+.feld.karte-zu, .feld.verdeckt { background: var(--akzent) repeating-linear-gradient(45deg, transparent 0 8px, rgba(255, 255, 255, .22) 8px 16px); }
+.memory .feld { font-size: calc(var(--groesse) * .58); }
+.bildfeld .feld { font-size: calc(var(--groesse) * .62); }
+.feld.gut { background: var(--gut); color: #fff; }
+.feld.schlecht { background: var(--schlecht); color: #fff; }
+.feld.erledigt { opacity: .3; }
+.loecher .feld { border-radius: 50%; font-size: calc(var(--groesse) * .6); background: radial-gradient(circle at 50% 65%, #6b4a2f 0 45%, #8f6844 75%); }
+.loecher .feld.gut { background: var(--gut); } .loecher .feld.schlecht { background: var(--schlecht); }
+.licht { background: var(--licht); opacity: .45; }
+.licht.an { opacity: 1; box-shadow: 0 0 26px 6px var(--licht); transform: scale(1.04); }
+.lampe { background: #2d3142; }
+.lampe.an { background: #ffe066; }
+.schiebe .feld.leer { visibility: visible; opacity: .15; }
+.schiebe .feld.gut { background: var(--karte); color: var(--gut); }
+.optik-edel .schiebe .feld.gut { color: #7fd0a9; } .optik-dos .schiebe .feld.gut { color: #55ff55; }
+
+/* ---------- Aufgaben-Karten ---------- */
+.aufgabe.mittel { font-size: clamp(36px, 7vw, 62px); padding: 10px; }
+.aufgabe.farbwort { background: #fff; font-weight: 900; }
+.farbwahl button { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 26px; min-height: 78px; }
+.farbwahl i { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(0, 0, 0, .35); flex: none; }
+.farbwahl .bunt { background: #fff; border-radius: 8px; padding: 4px 14px; }
+.wahl.vier { grid-template-columns: repeat(4, 1fr); }
+.tablett { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 20px; width: 100%; min-height: 180px; align-content: center; padding: 18px; border: var(--rand); border-radius: var(--rund); background: var(--karte); font-size: 52px; line-height: 1.15; }
+.tablett .tuch { font-size: 90px; }
+.hof { position: relative; width: 100%; height: min(320px, calc(100vh - 380px)); min-height: 190px; border: var(--rand); border-radius: var(--rund); overflow: hidden; background: linear-gradient(#bfe6ff 0 45%, #9ad27f 45%); }
+.haus-bild { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); font-size: min(210px, 28vh); line-height: 1; z-index: 2; }
+.haus-bild small { font-size: 34px; display: block; max-width: 320px; text-align: center; background: rgba(255, 255, 255, .85); border-radius: 14px; padding: 8px 14px; color: #222; line-height: 1.2; }
+.laeufer { position: absolute; font-size: 46px; line-height: 1; z-index: 1; }
+.tisch { position: relative; width: 100%; height: 250px; border: var(--rand); border-radius: var(--rund); background: linear-gradient(#3c8a5a, #2b6b44); }
+.hut { position: absolute; top: 92px; width: min(110px, 80% / var(--n)); height: 100px; transform: translateX(-50%); padding: 0; border: 0; background: none; z-index: 2; }
+.hut i { display: block; height: 100%; background: linear-gradient(90deg, #ffb35c, #e0662f); clip-path: polygon(22% 0, 78% 0, 100% 100%, 0 100%); transition: transform .25s; }
+.hut.hoch i { transform: translateY(-70px); }
+.ball { position: absolute; top: 152px; transform: translateX(-50%); font-size: 34px; line-height: 1; z-index: 1; }
+
+/* ---------- Tempo ---------- */
+.pfeile { display: flex; justify-content: center; gap: .15em; background: #fff; }
+.pfeile.blau, .hilfe-text b.blau { color: #1c62d9 !important; }
+.pfeile.rot, .hilfe-text b.rot { color: #d92b2b !important; }
+.optik-edel .hilfe-text b.blau, .optik-dos .hilfe-text b.blau { color: #8db8ff !important; }
+.optik-edel .hilfe-text b.rot, .optik-dos .hilfe-text b.rot { color: #ff9a94 !important; }
+.pfeile.richtig { background: #c9f2d2; } .pfeile.falsch { background: #ffd2cf; }
+.pfeile .mitte-pfeil { text-decoration: underline; text-decoration-thickness: 5px; text-underline-offset: 12px; }
+.pfeil-knoepfe { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
+.pfeil-knoepfe .knopf { font-size: 54px; min-height: 110px; }
+.pfeil-knoepfe.vier { width: min(100%, 420px); grid-template-columns: repeat(3, 1fr); }
+.pfeil-knoepfe.vier .knopf { min-height: 74px; font-size: 40px; }
+.pfeil-knoepfe.vier [data-w="hoch"] { grid-area: 1 / 2; } .pfeil-knoepfe.vier [data-w="links"] { grid-area: 2 / 1; }
+.pfeil-knoepfe.vier [data-w="rechts"] { grid-area: 2 / 3; } .pfeil-knoepfe.vier [data-w="runter"] { grid-area: 3 / 2; }
+.wie-karte { font-size: 110px; max-width: 320px; }
+.wie-karte.rein { animation: bj-rein .22s; }
+@keyframes bj-rein { from { transform: translateX(60px); opacity: 0; } }
+.wahl.mehr button { aspect-ratio: 1; max-height: calc(100vh - 280px); display: grid; place-items: center; padding: 10px; }
+.wahl.mehr svg { width: 100%; height: 100%; min-height: 0; fill: currentColor; }
+
+/* ---------- Sudoku, Hanoi ---------- */
+.sudoku-platz { display: flex; gap: 22px; align-items: center; justify-content: center; width: 100%; }
+.sudoku { --feld: min(76px, (100vh - 190px) / var(--s), (100vw - 330px) / var(--s)); display: grid; grid-template-columns: repeat(var(--s), var(--feld)); grid-auto-rows: var(--feld); border: 3px solid #2a2f3a; background: #fff; flex: none; }
+.sudoku button { padding: 0; border: 1px solid #b9bfca; background: #fff; color: #1c62d9; font-family: var(--zahlen); font-size: calc(var(--feld) * .56); font-weight: 700; line-height: 1; border-radius: 0; overflow: hidden; }
+.sudoku button.r-rechts { border-right: 3px solid #2a2f3a; } .sudoku button.r-unten { border-bottom: 3px solid #2a2f3a; }
+.sudoku button small { font-size: calc(var(--feld) * .26); color: #6b7180; line-height: 1.05; display: block; }
+.sudoku .fest { color: #23262e; background: #f0f1f4; }
+.sudoku .gleich { background: #d8e8ff; } .sudoku .gewaehlt { background: #ffe88a; } .sudoku .falsch { color: #fff; background: #e0453a; }
+.sudoku.geloest button { background: #d3f3da; }
+.sudoku-seite { display: flex; flex-direction: column; gap: 14px; width: 230px; }
+.sudoku-ziffern { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.sudoku-ziffern.n4 { grid-template-columns: 1fr 1fr; }
+.sudoku-ziffern .knopf { font-size: 28px; min-height: 60px; padding: 0; }
+.knopf[aria-pressed="true"][data-tun] { background: var(--akzent); color: #fff; }
+.hanoi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; height: min(340px, calc(100vh - 250px)); }
+.hanoi button { display: flex; flex-direction: column-reverse; align-items: center; gap: 3px; padding: 0 4px 8px; border: var(--rand); border-radius: var(--rund); background: var(--karte) linear-gradient(var(--leise), var(--leise)) 50% 100% / 8px 82% no-repeat; }
+.hanoi i { height: min(38px, 11%); border-radius: 10px; background: var(--licht); border: 2px solid rgba(0, 0, 0, .4); transition: transform .12s; }
+.hanoi .gehoben { transform: translateY(-16px); }
+.hanoi .gewaehlt { outline: 4px solid var(--akzent); }
+.hanoi .nein { animation: wackeln .35s; }
+
+/* ---------- Wörter, Code, Raten ---------- */
+.ballons { font-size: 34px; letter-spacing: 3px; }
+.aufgabe.wort { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; font-size: clamp(26px, 5.2vw, 46px); padding: 12px; }
+.aufgabe.wort span { min-width: 1.05em; border-bottom: 4px solid currentColor; }
+.aufgabe.wort .verpasst { color: var(--schlecht); }
+.optik-edel .aufgabe.wort .verpasst, .optik-dos .aufgabe.wort .verpasst { color: #ff9a94; }
+.tasten { display: grid; grid-template-columns: repeat(10, 1fr); gap: 8px; width: 100%; }
+.tasten button, .steine button { min-height: 54px; padding: 0; border: var(--rand); border-radius: min(var(--rund), 12px); background: var(--knopf); font-size: 23px; font-weight: 800; }
+.tasten button:disabled { opacity: .55; } .tasten .richtig { background: var(--gut); color: #fff; } .tasten .falsch { background: var(--schlecht); color: #fff; }
+.steine { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.steine button { min-width: 62px; min-height: 62px; font-size: 32px; box-shadow: var(--schatten); }
+.steine button:disabled { opacity: .2; }
+.optik-dos .tasten button, .optik-dos .steine button { color: #000; border-color: #000; }
+.bild-gross { font-size: 84px; line-height: 1; }
+.code-liste { width: 100%; max-width: 480px; height: calc(100vh - 460px); min-height: 150px; overflow-y: auto; border: var(--rand); border-radius: var(--rund); background: var(--karte); padding: 6px 16px; }
+.code-liste div { display: flex; align-items: center; gap: 14px; font-size: 28px; line-height: 1.4; }
+.code-liste small { width: 1.4em; font-size: 16px; color: var(--leise); } .code-liste span { flex: 1; letter-spacing: 6px; } .code-liste b { letter-spacing: 3px; font-size: 24px; }
+.code-eingabe { display: flex; gap: 10px; }
+.code-eingabe span { width: 58px; height: 58px; display: grid; place-items: center; border: 3px dashed var(--text); border-radius: 12px; font-size: 34px; background: var(--karte); }
+.hinweise { width: 100%; min-height: 150px; } .hinweise ol { margin: 0; padding-left: 1.4em; font-size: 21px; line-height: 1.5; }
+.wahl.antworten { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.wahl.antworten button { font-size: 18px; min-height: 86px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.wahl.antworten span { font-size: 36px; line-height: 1; } .wahl.antworten button:disabled { opacity: .5; }
+.strahl { position: relative; width: 100%; max-width: 560px; height: 26px; border: var(--rand); border-radius: 999px; background: var(--flaeche); display: flex; justify-content: space-between; align-items: center; padding: 0 12px; font-weight: 800; overflow: hidden; }
+.strahl i { position: absolute; top: 0; bottom: 0; left: 0; right: 0; background: var(--akzent); opacity: .45; transition: left .3s, right .3s; }
+.strahl span { position: relative; }
+
+/* ---------- Fortschritt ---------- */
+.fortschritt { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.fortschritt h2 { margin: 0 0 10px; }
+.kalender { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; margin-bottom: 8px; }
+.kalender small { color: var(--leise); font-weight: 700; }
+.kalender .tag { height: 36px; display: grid; place-items: center; border-radius: 10px; background: var(--flaeche); font-weight: 700; }
+.kalender .heute { outline: 3px solid var(--akzent); }
+.werte-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; font-size: 18px; }
+.werte-liste li { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.werte-liste small { flex-basis: 100%; color: var(--leise); }
+
+/* ---------- Hochformat und kleine Bildschirme ---------- */
+@media (max-width: 860px) {
+  .leiste .titel { font-size: 18px; }
+  #zurueck span { display: none; }
+  .bereiche { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .sudoku-platz { flex-direction: column; }
+  .sudoku { --feld: min(76px, (100vw - 40px) / var(--s), (100vh - 400px) / var(--s)); }
+  .sudoku-seite { width: min(100%, 520px); }
+  .sudoku-ziffern.n9 { grid-template-columns: repeat(9, 1fr); gap: 6px; }
+  .sudoku-ziffern.n6 { grid-template-columns: repeat(6, 1fr); } .sudoku-ziffern.n4 { grid-template-columns: repeat(4, 1fr); }
+}
+@media (max-width: 640px) {
+  .start-oben, .fortschritt { grid-template-columns: 1fr; }
+  .kachel-raster.vier { grid-template-columns: 1fr 1fr; }
+  .tasten { grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .farbwahl.drei { grid-template-columns: 1fr 1fr; }
+}

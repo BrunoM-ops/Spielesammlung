@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v23';
+const VERSION = 'v24';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -123,6 +123,20 @@ const DATEIEN = [
   'modules/snake/regeln.js',
   'modules/snake/optiken.js',
   'modules/snake/klang.js',
+  'modules/brainjogging/index.html',
+  'modules/brainjogging/brainjogging.css',
+  'modules/brainjogging/app.js',
+  'modules/brainjogging/kontext.js',
+  'modules/brainjogging/stand.js',
+  'modules/brainjogging/klang.js',
+  'modules/brainjogging/daten.js',
+  'modules/brainjogging/spiele/index.js',
+  'modules/brainjogging/spiele/merken.js',
+  'modules/brainjogging/spiele/konzentration.js',
+  'modules/brainjogging/spiele/tempo.js',
+  'modules/brainjogging/spiele/knobeln.js',
+  'modules/brainjogging/spiele/sudoku.js',
+  'modules/brainjogging/spiele/raten.js',
 ];
 
 self.addEventListener('install', (e) => {
