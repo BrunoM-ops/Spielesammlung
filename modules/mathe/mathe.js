@@ -108,11 +108,25 @@ buehne.addEventListener('click', (e) => {
     thema: () => { spielThema = w; zeigeSpiele(w); },
     schwach: starteSchwache,
     nochmal: () => wiederholen?.(),
+    sofort: () => {
+      lern.ich.sofort = w === '1';
+      lern.speichern();
+      buehne.querySelectorAll('[data-aktion="sofort"]').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.wert === w)));
+    },
   };
   aktionen[b.dataset.aktion]?.();
 });
 
 let wiederholen = null;
+
+// ---------- Einstellung: Zahl sofort werten oder mit OK bestätigen ----------
+const sofortWerten = () => lern.ich.sofort !== false;
+const eingabeChips = () => `
+  <div class="chip-leiste eingabe-wahl" role="group" aria-label="Zahlen eintippen">
+    <span class="leise-text">Zahlen eintippen:</span>
+    <button type="button" class="chip" data-aktion="sofort" data-wert="1" aria-pressed="${sofortWerten()}" title="Wird gewertet, sobald genug Ziffern da sind">⚡ sofort werten</button>
+    <button type="button" class="chip" data-aktion="sofort" data-wert="0" aria-pressed="${!sofortWerten()}" title="Erst mit OK – dann kann man nochmal prüfen">✓ mit OK bestätigen</button>
+  </div>`;
 
 // ============================================================
 //  START
@@ -174,6 +188,7 @@ function zeigeReihe(id) {
   const bild = istReihe ? `<div class="karte reihe-bild">${punktefeld(10, Number(id), 5)}<p class="leise-text">10 · ${id} = ${10 * id}. Die Hälfte davon: 5 · ${id} = ${5 * id}.</p></div>` : '';
   zeige(`
     <div class="kachel-raster">${schritte}</div>
+    ${eingabeChips()}
     <div class="chip-leiste"><button type="button" class="chip" data-aktion="thema" data-wert="${html(id)}">🎮 Tempo-Spiele mit „${html(t.titel)}“</button></div>
     ${bild}`);
 }
@@ -248,7 +263,7 @@ function starteUebung(id, fortsetzen = null, eigeneListe = null, titel = null) {
   laufInfo = { art: 'uebung', id, titel };
   wiederholen = () => starteUebung(id, null, eigeneListe ? mischen(eigeneListe) : null, titel);
   lauf = uebung(buehne, {
-    quelle, aufgaben, verteiler, optik, fortsetzen,
+    quelle, aufgaben, verteiler, optik, fortsetzen, sofort: sofortWerten(),
     beiEnde: (erg) => {
       lauf = null; laufInfo = null;
       loescheZwischenstand(GAME);
@@ -289,7 +304,8 @@ function zeigeSpiele(themaId = spielThema) {
     <h2>Was rechnen wir?</h2>
     <div class="chip-leiste">${chips}</div>
     <h2>Welches Spiel?</h2>
-    <div class="kachel-raster">${formen}</div>`);
+    <div class="kachel-raster">${formen}</div>
+    ${eingabeChips()}`);
 }
 
 function starteForm(form, themaId, ausReihe = false) {
@@ -323,7 +339,7 @@ function starteForm(form, themaId, ausReihe = false) {
       <button type="button" class="knopf gross haupt" data-aktion="nochmal" data-start>↻ Nochmal</button>
       <button type="button" class="knopf gross" data-aktion="${ausReihe ? 'reihe' : 'spiele'}" data-wert="${html(themaId)}">Fertig</button>`, false, rekord === 'neu');
   };
-  const optionen = { quelle, verteiler, optik, beiEnde };
+  const optionen = { quelle, verteiler, optik, beiEnde, sofort: sofortWerten() };
   if (form === 'blitzrunde') lauf = blitzrunde(buehne, optionen);
   else if (form === 'regen') lauf = regen(buehne, optionen);
   else if (form === 'stimmts') lauf = stimmts(buehne, optionen);
