@@ -30,7 +30,7 @@ Offlinefähige Spiel- und Lernsammlung für das iPad. Reines HTML, CSS und JavaS
 | `modules/englisch/` | Englisch ab Klasse 3 (Niedersachsen): 11 Wort-Themen (u. a. Haushalt, Tiere, Kleidung) mit 6 Übungen (Karten, Hören, Bild benennen, Buchstaben legen, Memory, Blitz-Runde) und „Farben & Formen“ zum Beschreiben. Aussprache über die eingebaute iPad-Stimme. Wörter stehen in `woerter.js` |
 | `modules/mathe/` | Mathe: 1×1-Übungsreihe (Entdecken → Üben mit Tipps → Blitzrunde), Tempo-Spiele, „Meine 1×1-Tafel“ mit Lernkartei. Auch Plus/Minus bis 20/100 |
 | `js/lernspiele/` | **Spielformen für alle Lernmodule** (Blitzrunde, Aufgaben-Regen, Stimmt's?, Duell, Übung), Zahlenfeld, Geräusche und die drei Optiken Comic/Edel/DOS. Ein Fach liefert nur eine „Aufgaben-Quelle“ (Format oben in `formate.js`) |
-| `modules/ausbrecher/` | Ausbrecher (Breakout): 8 Level, 12 Extras (gute und fiese), drei Optiken (Edel, DOS, Space-Comic). Level sind Text-Karten in `level.js` |
+| `modules/ausbrecher/` | Ausbrecher (Breakout): 8 Level, 12 Extras (gute und fiese), drei Optiken (Edel, DOS, Space-Comic), Hardcore-Modus nach Level 8. Level sind Text-Karten in `level.js` |
 | `modules/snake/` | Snake: Spielfeld ohne Rand, mit Rand oder Labyrinth; drei Tempos; Bonus nach jedem 5. Futter; drei Optiken (Comic-Luftschlange mit Party-Sachen, Edel-Dschungel mit Früchten, DOS als altes Handy mit Pixel-Display); Wischen oder Pfeil-Knöpfe |
 | `sw.js`, `manifest.webmanifest` | Offline-Modus und Home-Bildschirm-App |
 | `modules/_vorlage/` | Vorlage für ein neues Modul |

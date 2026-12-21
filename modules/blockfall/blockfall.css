@@ -221,6 +221,7 @@ button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
 .schalter[aria-pressed="true"] .knubbel::after { transform: translateX(18px); }
 .knopf.gross { min-height: 54px; padding: 0 22px; font-size: 18px; }
 .knopf.haupt { background: var(--akzent); color: #fff; }
+.knopf.neben { color: var(--knopf-text); }   /* Zweit-Knopf (z. B. „Zur Spielesammlung“): gut lesbar in jeder Optik */
 .hilfe-liste { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
 .hilfe-liste .tastatur { list-style: none; margin: 6px 0 0 -18px; font-size: 12px; opacity: .65; }
 .werte-zeile { text-align: center; font-weight: 700; margin: 0 0 10px; }

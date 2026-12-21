@@ -44,6 +44,11 @@ const einst = {
   klang: true,
   ...(stand.fortschritt.einstellungen ?? {}),
 };
+// Hardcore gibt es erst, wenn alle 8 Level (normal) geschafft sind
+const hardcoreFrei = () => (mein.sterne[LEVELS.length - 1] ?? 0) > 0;
+if (einst.stufe === 4 && !hardcoreFrei()) einst.stufe = 3;
+/** Freigeschaltete Level und Sterne: Hardcore wird getrennt gezählt. */
+const fortschrittFuer = (stufe) => (stufe === 4 ? (mein.hardcore ??= { freigeschaltet: 1, sterne: {} }) : mein);
 klang.klangAn(einst.klang);
 
 function speichern() {
@@ -200,16 +205,20 @@ function sterneFuer(verloren) {
 
 function levelGeschafft() {
   modus = 'zwischen';
+  const info = {};
   klang.spiele('level', optik);
   const idx = lauf.levelIdx;
   const sterne = sterneFuer(lauf.verloren);
   const bonus = 250 + idx * 50 + lauf.leben * 50;
   lauf.punkte += bonus;
-  const vorher = mein.sterne[idx] ?? 0;
-  if (sterne > vorher) { stand.sterne += sterne - vorher; mein.sterne[idx] = sterne; }
-  mein.freigeschaltet = Math.max(mein.freigeschaltet, Math.min(LEVELS.length, idx + 2));
+  const fs = fortschrittFuer(lauf.stufe);
+  const hardcoreVorher = hardcoreFrei();
+  const vorher = fs.sterne[idx] ?? 0;
+  if (sterne > vorher) { stand.sterne += sterne - vorher; fs.sterne[idx] = sterne; }
+  fs.freigeschaltet = Math.max(fs.freigeschaltet, Math.min(LEVELS.length, idx + 2));
+  if (!hardcoreVorher && hardcoreFrei()) info.hardcoreNeu = true;
   speichern();
-  if (idx + 1 >= LEVELS.length) { spielEnde(true, { sterne, bonus }); return; }
+  if (idx + 1 >= LEVELS.length) { spielEnde(true, { ...info, sterne, bonus }); return; }
   merkeZwischenstand();
   zeigeEbene(() => `
     <div class="karte">
@@ -248,6 +257,7 @@ function spielEnde(gewonnen, info = {}) {
         <div><b>${punkte}</b><span>Punkte</span></div>
         <div><b>${mein.rekord}</b><span>${neuerRekord ? 'Neuer Rekord!' : 'Dein Rekord'}</span></div>
       </div>
+      ${info.hardcoreNeu ? '<p><b>Neu: Hardcore-Modus!</b> Alle 8 Level nochmal – mit schmalem Balken, schnellerem Ball und nur einem Leben. Du findest ihn unten bei der Schwierigkeit.</p>' : ''}
       ${rekordListe(punkte)}
       <div class="reihe">
         ${gewonnen
@@ -340,15 +350,16 @@ function zeigeTitel() {
       ${fortsetzen ? `<div class="reihe"><button class="gross haupt" data-aktion="fortsetzen" data-standard>▶ Weiterspielen: Level ${fortsetzen.daten.levelIdx + 1}
         <small>${fortsetzen.daten.punkte} Punkte · gemerkt ${wannGespeichert(fortsetzen.gespeichert)}</small></button></div>` : ''}
       <div class="levels">${LEVELS.map((l, i) => {
-        const frei = i < mein.freigeschaltet;
-        const st = mein.sterne[i] ?? 0;
-        return `<button class="levelkarte" data-aktion="level" data-level="${i}" ${frei ? '' : 'disabled'} ${!fortsetzen && i === mein.freigeschaltet - 1 ? 'data-standard' : ''}>
+        const fs = fortschrittFuer(einst.stufe);
+        const frei = i < fs.freigeschaltet;
+        const st = fs.sterne[i] ?? 0;
+        return `<button class="levelkarte" data-aktion="level" data-level="${i}" ${frei ? '' : 'disabled'} ${!fortsetzen && i === fs.freigeschaltet - 1 ? 'data-standard' : ''}>
           <small>Level ${i + 1}</small>${html(l.name)}
           ${frei ? `<span class="sterne">${sterneHtml(st)}</span>` : '<span class="schloss">🔒</span>'}
         </button>`;
       }).join('')}</div>
       <div class="stufen-wahl" role="group" aria-label="Schwierigkeit">${Object.entries(STUFEN).map(([n, s]) => `
-        <button data-aktion="stufe" data-wert="${n}" aria-pressed="${Number(n) === einst.stufe}">${s.name}<small>${s.leben} Leben</small></button>`).join('')}
+        <button data-aktion="stufe" data-wert="${n}" aria-pressed="${Number(n) === einst.stufe}" ${s.hardcore && !hardcoreFrei() ? 'disabled title="Erst alle 8 Level schaffen"' : ''}>${s.hardcore && !hardcoreFrei() ? '🔒 ' : ''}${s.name}<small>${s.hardcore ? (hardcoreFrei() ? 'schmal &amp; schnell' : 'nach Level 8') : `${s.leben} Leben`}</small></button>`).join('')}
       </div>
       <p class="tipp">Finger auf dem Bildschirm bewegt den Balken, Loslassen schießt den Ball. Fang die grünen Kapseln – die roten ärgern dich!</p>
       <div class="reihe">
@@ -412,7 +423,7 @@ $('ebene').addEventListener('click', (e) => {
   else if (a === 'stufe') {
     einst.stufe = Number(knopf.dataset.wert);
     speichern();
-    $('ebene').querySelectorAll('[data-aktion="stufe"]').forEach((b) => b.setAttribute('aria-pressed', String(b === knopf)));
+    ebeneNeu?.(); // Level-Auswahl zeigt je nach Modus andere Sterne
   } else if (a === 'weiter') weiter();
   else if (a === 'neustart') {
     const { punkte, leben, stufe } = lauf;
@@ -474,7 +485,7 @@ function aktualisiereHud() {
   const neu = JSON.stringify([lauf.levelIdx, lauf.leben, lauf.punkte, fx]);
   if (neu === hudAlt) return;
   hudAlt = neu;
-  $('hud-level').innerHTML = `Level ${lauf.levelIdx + 1} <small class="leise">${html(LEVELS[lauf.levelIdx].name)}</small>`;
+  $('hud-level').innerHTML = `Level ${lauf.levelIdx + 1} <small class="leise">${html(LEVELS[lauf.levelIdx].name)}${lauf.stufe === 4 ? ' · Hardcore' : ''}</small>`;
   $('hud-leben').style.display = lauf.leben > 0 ? '' : 'none';
   $('hud-leben').textContent = lauf.leben <= 5 ? '♥'.repeat(lauf.leben) : `♥ × ${lauf.leben}`;
   $('hud-punkte').parentElement.style.display = '';
