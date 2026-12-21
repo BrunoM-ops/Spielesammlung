@@ -56,7 +56,7 @@ export function neuerHeld(start, ausruestung = {}) {
     x: start.x - 15, y: start.y - 60, w: 30, h: 60,
     vx: 0, vy: 0, blick: 1, amBoden: false,
     ruestung: false, bogen: 0, waffe: 'schwert', ...ausruestung,
-    schlaege: [], schwertPause: 0,
+    schlaege: [], schwertPause: 0, schuesse: [], bogenPause: 0,
     unverwundbar: 0, koyote: 0, sprungPuffer: 0,
     phase: 0, angriff: 0, schuss: 0, schussPause: 0, schild: null,
     tot: false, todZeit: 0, lande: 0, blinzeln: 2, getroffen: 0, doppel: false, dreh: 0, schweben: 0,
@@ -70,6 +70,7 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
   h.schuss = Math.max(0, h.schuss - dt);
   h.schussPause = Math.max(0, h.schussPause - dt);
   h.schwertPause = Math.max(0, h.schwertPause - dt);
+  h.bogenPause = Math.max(0, (h.bogenPause ?? 0) - dt);
   h.sprungPuffer = Math.max(0, h.sprungPuffer - dt);
   h.lande = Math.max(0, h.lande - dt);
   h.blinzeln -= dt;
@@ -124,7 +125,9 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
   // Pusteblumen-Schirm: langsam hinabschweben
   if (h.schweben > 0) {
     h.schweben = h.amBoden && h.vy >= 0 ? 0 : h.schweben - dt;
-    if (h.vy > 150) h.vy = 150;
+    // Sprungtaste gedrückt halten = ganz langsam sinken und weit treiben
+    const grenze = steuer.gedrueckt('ok') ? 70 : 220;
+    if (h.vy > grenze) h.vy = grenze;
   }
 
   const warAmBoden = h.amBoden;
@@ -146,13 +149,29 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
   else if (stichtDistel(h, welt)) spiel.heldGetroffen();
 }
 
-/** Schwert: höchstens 3 Schläge in 2 Sekunden, sonst 1,5 Sekunden Pause. */
-export const SCHWERT = { schlaege: 3, fenster: 2, pause: 1.5 };
+/** Abkühlung (Normal/Hardcore): höchstens 3 Schläge bzw. Schüsse in 2 Sekunden,
+ *  sonst 1,5 Sekunden Pause. Im leichten Modus aus. Gilt für Schwert UND Bogen. */
+export const SCHWERT = { schlaege: 3, fenster: 2, pause: 1.5, an: true };
+export function abkuehlungAn(an) { SCHWERT.an = an; }
 
-/** Wie viele Schläge sind gerade noch frei (für die Energie-Anzeige)? */
-export function schwertEnergie(h, jetzt) {
-  if (h.schwertPause > 0) return 0;
-  return SCHWERT.schlaege - h.schlaege.filter((t) => jetzt - t < SCHWERT.fenster).length;
+/** Wie viele Schläge/Schüsse sind mit der aktiven Waffe gerade noch frei? */
+function energie(h, jetzt) {
+  const bogen = h.waffe === 'bogen';
+  if ((bogen ? h.bogenPause : h.schwertPause) > 0) return 0;
+  const liste = (bogen ? h.schuesse : h.schlaege) ?? [];
+  return SCHWERT.schlaege - liste.filter((t) => jetzt - t < SCHWERT.fenster).length;
+}
+
+/** Merkt einen Schlag/Schuss; nach dem dritten in kurzer Zeit gibt es Pause. */
+function verbrauche(h, art, jetzt) {
+  if (!SCHWERT.an) return;
+  const feld = art === 'bogen' ? 'schuesse' : 'schlaege';
+  h[feld] = (h[feld] ?? []).filter((t) => jetzt - t < SCHWERT.fenster);
+  h[feld].push(jetzt);
+  if (h[feld].length >= SCHWERT.schlaege) {
+    h[art === 'bogen' ? 'bogenPause' : 'schwertPause'] = SCHWERT.pause;
+    h[feld] = [];
+  }
 }
 
 /** Schwert schwingen oder Pfeile schießen (Taste "extra"). */
@@ -160,17 +179,15 @@ export function angreifen(h, spiel) {
   if (h.tot) return;
   if (h.waffe === 'schwert' && h.ruestung) {
     if (h.angriff > 0.08 || h.schwertPause > 0) return;
-    const jetzt = spiel.uhr();
-    h.schlaege = h.schlaege.filter((t) => jetzt - t < SCHWERT.fenster);
-    h.schlaege.push(jetzt);
     h.angriff = 0.28;
     h.schwungNr = (h.schwungNr ?? 0) + 1;
     spiel.klang('schwert');
-    if (h.schlaege.length >= SCHWERT.schlaege) { h.schwertPause = SCHWERT.pause; h.schlaege = []; }
+    verbrauche(h, 'schwert', spiel.uhr());
     return;
   }
-  if (h.waffe !== 'bogen' || h.bogen === 0 || h.schussPause > 0) return;
-  const max = h.bogen === 1 ? 2 : 6;
+  if (h.waffe !== 'bogen' || h.bogen === 0 || h.schussPause > 0 || h.bogenPause > 0) return;
+  // Ohne Abkühlung (Leicht) begrenzt die Zahl der fliegenden Pfeile das Dauerfeuer.
+  const max = SCHWERT.an ? 99 : h.bogen === 1 ? 2 : 6;
   if (spiel.pfeile.length >= max) return;
   h.schussPause = 0.28;
   h.schuss = 0.2;
@@ -180,6 +197,7 @@ export function angreifen(h, spiel) {
     spiel.pfeile.push({ x, y, vx: Math.cos(w) * 720 * h.blick, vy: Math.sin(w) * 720, w: 30, h: 8, leben: 0.85, gold: h.bogen === 2 });
   }
   spiel.klang('pfeil');
+  verbrauche(h, 'bogen', spiel.uhr());
 }
 
 /** Zwischen Schwert und Bogen wechseln (nur wenn beides da ist). */
@@ -336,16 +354,27 @@ function klingenFarbe(h, normal) {
   return `rgb(${normal.map((n, i) => Math.round(n + (rot[i] - n) * hitze))})`;
 }
 
-/** Drei kleine Punkte über dem Kopf: so viele Schwertschläge sind frei. */
+/** Bogen glüht nach 3 schnellen Schüssen ebenfalls rot und kühlt ab. */
+function bogenFarbe(h, B) {
+  const normal = B === 2 ? [242, 194, 48] : [169, 103, 46];
+  if (!(h.bogenPause > 0)) return `rgb(${normal})`;
+  const hitze = Math.min(1, h.bogenPause / SCHWERT.pause * 1.15);
+  return `rgb(${normal.map((n, i) => Math.round(n + ([235, 60, 40][i] - n) * hitze))})`;
+}
+
+/** Drei kleine Punkte über dem Kopf: so viele Schläge/Schüsse sind frei. */
 function zeichneSchwertEnergie(ctx, h, x, y, zeit) {
-  if (!h.ruestung || h.waffe !== 'schwert' || h.tot) return;
-  const frei = schwertEnergie(h, zeit);
-  if (frei === SCHWERT.schlaege && h.schwertPause <= 0) return;
+  if (h.tot || !SCHWERT.an) return;
+  const bogen = h.waffe === 'bogen';
+  if (bogen ? !h.bogen : !h.ruestung) return;
+  const pause = bogen ? h.bogenPause : h.schwertPause;
+  const frei = energie(h, zeit);
+  if (frei === SCHWERT.schlaege && pause <= 0) return;
   ctx.save();
   ctx.lineWidth = 2.5; ctx.strokeStyle = UMRISS;
-  if (h.schwertPause > 0) {
+  if (pause > 0) {
     // Balken lädt wieder auf
-    const anteil = 1 - h.schwertPause / SCHWERT.pause;
+    const anteil = 1 - pause / SCHWERT.pause;
     rundesRechteck(ctx, x - 22, y - 5, 44, 10, 5); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
     rundesRechteck(ctx, x - 20, y - 3, 40 * anteil, 6, 3); ctx.fillStyle = '#e8463b'; ctx.fill();
   } else {
@@ -390,7 +419,7 @@ export function zeichneJunge(ctx, h, p, zeit) {
     if (h.schuss <= 0) {
       ctx.lineWidth = 6; ctx.strokeStyle = UMRISS; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(-6, schulterY + 10, 16, -2.4, 0.2); ctx.stroke();
-      ctx.lineWidth = 3.5; ctx.strokeStyle = B === 2 ? '#f2c230' : '#a9672e';
+      ctx.lineWidth = 3.5; ctx.strokeStyle = bogenFarbe(h, B);
       ctx.beginPath(); ctx.arc(-6, schulterY + 10, 16, -2.4, 0.2); ctx.stroke();
     }
   }
@@ -466,7 +495,7 @@ export function zeichneJunge(ctx, h, p, zeit) {
   if (h.schuss > 0 && B >= 1) {
     ctx.lineWidth = 6; ctx.strokeStyle = UMRISS; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(av.hx - 10, av.hy, 17, -1.1, 1.1); ctx.stroke();
-    ctx.lineWidth = 3.5; ctx.strokeStyle = B === 2 ? '#f2c230' : '#a9672e';
+    ctx.lineWidth = 3.5; ctx.strokeStyle = bogenFarbe(h, B);
     ctx.beginPath(); ctx.arc(av.hx - 10, av.hy, 17, -1.1, 1.1); ctx.stroke();
   }
   kreis(ctx, av.hx, av.hy, 4, HAUT);
