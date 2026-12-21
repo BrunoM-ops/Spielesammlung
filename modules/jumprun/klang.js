@@ -92,6 +92,7 @@ const GERAEUSCHE = {
   buddel: () => ton({ freq: 300, dauer: 0.4, rauschen: true, laut: 0.25 }),
   bosstreffer: () => { ton({ freq: 200, bis: 60, dauer: 0.4, typ: 'sawtooth', laut: 0.12 }); ton({ freq: 800, dauer: 0.2, rauschen: true, laut: 0.15 }); },
   ziel: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => ton({ freq: f, dauer: 0.16, laut: 0.08, start: i * 0.11, typ: 'square' })),
+  quiek: () => { ton({ freq: 2200, bis: 3200, dauer: 0.07, typ: 'square', laut: 0.03 }); ton({ freq: 2400, bis: 3400, dauer: 0.07, typ: 'square', laut: 0.03, start: 0.1 }); },
   kraechz: () => { ton({ freq: 420, bis: 260, dauer: 0.18, typ: 'sawtooth', laut: 0.05 }); ton({ freq: 380, bis: 240, dauer: 0.16, typ: 'sawtooth', laut: 0.05, start: 0.2 }); },
   feder: () => ton({ freq: 180, bis: 900, dauer: 0.3, typ: 'sine', laut: 0.2 }),
   puste: () => { ton({ freq: 3000, dauer: 0.5, rauschen: true, laut: 0.12 }); ton({ freq: 600, bis: 1200, dauer: 0.4, typ: 'sine', laut: 0.08 }); },
@@ -139,6 +140,17 @@ export const STUECKE = {
       ['D5', 1], ['C5', 1], ['H4', 1], ['G4', 1], ['A4', 2], ['-', 2],
       ['E5', 1], ['G5', 1], ['A5', 2], ['G5', 1], ['E5', 1], ['D5', 2],
       ['C5', 1], ['H4', 1], ['C5', 1], ['E5', 1], ['A4', 3], ['-', 1],
+    ],
+  },
+  hoehle: {
+    tempo: 120, typ: 'triangle', laut: 0.1,
+    noten: [
+      ['D4', 1], ['F4', 1], ['A4', 2], ['G4', 1], ['F4', 1], ['E4', 2],
+      ['D4', 1], ['E4', 1], ['F4', 1], ['A4', 1], ['G4', 2], ['-', 2],
+      ['A4', 1], ['C5', 1], ['D5', 2], ['C5', 1], ['A4', 1], ['G4', 2],
+      ['F4', 1], ['G4', 1], ['A4', 1], ['E4', 1], ['D4', 2], ['-', 2],
+      ['D5', 1], ['-', 1], ['A4', 1], ['-', 1], ['F4', 1], ['-', 1], ['D4', 2],
+      ['E4', 1], ['F4', 1], ['G4', 1], ['C#4', 1], ['D4', 3], ['-', 1],
     ],
   },
   boss: {

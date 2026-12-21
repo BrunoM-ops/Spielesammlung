@@ -16,7 +16,7 @@ export const DISTEL_INFO = {
 const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U']);
 const GEGNER_ZEICHEN = {
   k: 'kaefer', r: 'frosch', i: 'biene', e: 'eichhorn', y: 'igel', R: 'ritter',
-  S: 'schnecke', p: 'pilzling', c: 'kraehe', M: 'maulwurf', O: 'eule',
+  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule',
 };
 const DEKO_ZEICHEN = { f: 'blumen', b: 'busch', g: 'gras', t: 'baum', T: 'tanne', h: 'pilze', w: 'farn', D: 'pilzhaus' };
 const FEDER_ZEICHEN = { u: 'pusteblume', n: 'sprungpilz' };
@@ -174,9 +174,10 @@ function kachelBild(schluessel, skala, maler) {
 const BODEN_FARBEN = {
   wiese: { erde: '#b4733f', dunkel: '#9c5f31', hell: '#c98a52', gras: '#5cc64a', grasHell: '#8be06a' },
   wald: { erde: '#7d5536', dunkel: '#5f3f27', hell: '#94694a', gras: '#3e9a52', grasHell: '#6cc46e' },
+  hoehle: { erde: '#6b5848', dunkel: '#54443a', hell: '#86705e', gras: '#8e8a9c', grasHell: '#b4b0c2' },
 };
 
-function malBoden(c, oben, links, rechts, sorte, thema = 'wiese') {
+function malBoden(c, oben, links, rechts, sorte, thema = 'wiese', unten = false) {
   const F = BODEN_FARBEN[thema] ?? BODEN_FARBEN.wiese;
   // Erde
   const r = 10;
@@ -202,6 +203,15 @@ function malBoden(c, oben, links, rechts, sorte, thema = 'wiese') {
   c.strokeStyle = UMRISS; c.lineWidth = 3; c.lineCap = 'round';
   if (links) { c.beginPath(); c.moveTo(0, oben ? 8 : 0); c.lineTo(0, T + 1); c.stroke(); }
   if (rechts) { c.beginPath(); c.moveTo(T, oben ? 8 : 0); c.lineTo(T, T + 1); c.stroke(); }
+  if (unten) {
+    // offene Unterseite (Höhlendecke): Kante und kleine Tropfsteine
+    c.strokeStyle = UMRISS; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(links ? 0 : -1, T); c.lineTo(rechts ? T : T + 1, T); c.stroke();
+    if (thema === 'hoehle') {
+      c.beginPath(); c.moveTo(10 + sorte * 14, T - 1); c.lineTo(15 + sorte * 14, T + 9); c.lineTo(20 + sorte * 14, T - 1); c.closePath();
+      c.fillStyle = F.erde; c.fill(); c.lineWidth = 2.5; c.stroke();
+    }
+  }
   if (oben) {
     // Grasdecke mit Wellenkante
     c.beginPath();
@@ -328,13 +338,14 @@ export function zeichneKacheln(ctx, welt, kamX, kamY, sichtB, sichtH, skala, zei
       let bild = null;
       if (c === '#') {
         const oben = !boden(fx, fy - 1), links = !boden(fx - 1, fy), rechts = !boden(fx + 1, fy);
+        const unten = fy + 1 < welt.hoehe && !boden(fx, fy + 1);
         const sorte = (fx * 7 + fy * 3) % 2;
-        bild = kachelBild(`#${thema}${+oben}${+links}${+rechts}${sorte}`, skala, (cc) => malBoden(cc, oben, links, rechts, sorte, thema));
+        bild = kachelBild(`#${thema}${+oben}${+links}${+rechts}${+unten}${sorte}`, skala, (cc) => malBoden(cc, oben, links, rechts, sorte, thema, unten));
       } else if (c === '?' || c === '!' || c === 'U') bild = kachelBild(c === 'U' ? 'U' : '?', skala, (cc) => malKiste(cc, c));
       else if (c === '=' || c === '%') bild = kachelBild('=', skala, malZiegel);
       else if (c === 'X') bild = kachelBild('X', skala, malStein);
       else if (c === '-') bild = kachelBild('-', skala, malBrett);
-      else if (c === '^') bild = kachelBild('^', skala, malDistel);
+      else if (c === '^') bild = thema === 'hoehle' ? kachelBild('^k', skala, malKristall) : kachelBild('^', skala, malDistel);
       if (!bild) continue;
       const stoss = welt.stoss.get(`${fx},${fy}`);
       const hoch = stoss ? Math.sin(Math.min(1, stoss / 0.18) * Math.PI) * 10 : 0;
@@ -503,9 +514,28 @@ export function zeichneFeder(ctx, f, zeit) {
   ctx.restore();
 }
 
+/** Kristallspitzen (Höhle): rote, spitze Kristalle – stechen wie Disteln. */
+export function malKristall(c) {
+  const by = T;
+  for (const [x, h, w, f] of [[10, 30, 9, '#e8463b'], [24, 42, 11, '#ff6f7d'], [38, 28, 9, '#e8463b']]) {
+    c.beginPath(); c.moveTo(x - w, by); c.lineTo(x - 2, by - h); c.lineTo(x + 2, by - h); c.lineTo(x + w, by); c.closePath();
+    fuelle(c, f, true, 2.5);
+    c.fillStyle = 'rgba(255,255,255,.55)';
+    c.beginPath(); c.moveTo(x - 3, by - 4); c.lineTo(x - 1, by - h + 6); c.lineTo(x + 1, by - 4); c.closePath(); c.fill();
+  }
+}
+
+export const KRISTALL_INFO = {
+  name: 'Kristallspitzen',
+  faehigkeit: 'Wachsen in der Höhle aus dem Boden und sind messerscharf.',
+  angriff: 'Wer hineinläuft oder darauf springt, wird gestochen.',
+  schwachstelle: 'Nicht zu besiegen – drüberspringen!',
+};
+
 /** Hintergrund je nach Welt. */
 export function zeichneHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit, thema = 'wiese') {
   if (thema === 'wald') return waldHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
+  if (thema === 'hoehle') return hoehlenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   wiesenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
 }
 
@@ -532,6 +562,46 @@ function waldHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
     const hell = 0.4 + 0.6 * Math.max(0, Math.sin(zeit * 2.2 + i * 1.7));
     ctx.fillStyle = `rgba(255, 245, 150, ${0.25 * hell})`; ctx.beginPath(); ctx.arc(gx, gy, 9, 0, 7); ctx.fill();
     ctx.fillStyle = `rgba(255, 250, 200, ${hell})`; ctx.beginPath(); ctx.arc(gx, gy, 2.6, 0, 7); ctx.fill();
+  }
+}
+
+/** Höhle: dunkle Felswand, Tropfsteine in zwei Ebenen, leuchtende Kristalle und Wurzeln. */
+function hoehlenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
+  const g = ctx.createLinearGradient(0, 0, 0, sichtH);
+  const tiefe = Math.min(1, kamY / 900);
+  g.addColorStop(0, tiefe > 0.5 ? '#2a2233' : '#3a2f3a');
+  g.addColorStop(1, '#1d1826');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, sichtB, sichtH);
+  // ferne Tropfsteine (0.25) und nahe (0.5), oben hängend und unten stehend
+  for (const [teil, farbe, gr, abst] of [[0.25, '#3d3245', 1, 170], [0.5, '#4a3d4d', 1.4, 230]]) {
+    const vx = kamX * teil, vy = kamY * teil;
+    ctx.fillStyle = farbe;
+    for (let i = Math.floor(vx / abst) - 1; i < (vx + sichtB) / abst + 1; i++) {
+      const x = i * abst - vx + ((i * 61) % 50);
+      const lang = (50 + ((i * 37) % 70)) * gr;
+      const yo = (((i * 113) % 300) - vy % 600 + 600) % 600 - 150;
+      ctx.beginPath(); ctx.moveTo(x - 16 * gr, yo); ctx.lineTo(x, yo + lang); ctx.lineTo(x + 16 * gr, yo); ctx.closePath(); ctx.fill();
+      const yu = yo + 420;
+      ctx.beginPath(); ctx.moveTo(x + 40 - 18 * gr, yu); ctx.lineTo(x + 40, yu - lang * 0.8); ctx.lineTo(x + 40 + 18 * gr, yu); ctx.closePath(); ctx.fill();
+    }
+  }
+  // Wurzeln von oben
+  ctx.strokeStyle = '#5a4234'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    const x = ((i * 290 - kamX * 0.35) % (sichtB + 300) + sichtB + 300) % (sichtB + 300) - 150;
+    ctx.beginPath(); ctx.moveTo(x, -10);
+    ctx.bezierCurveTo(x + 30, 60, x - 20, 120, x + 10 + Math.sin(zeit + i) * 4, 170 + (i % 3) * 30);
+    ctx.stroke();
+  }
+  // leuchtende Kristalle und Glühpilze
+  for (let i = 0; i < 16; i++) {
+    const x = ((i * 157 - kamX * 0.4) % (sichtB + 80) + sichtB + 80) % (sichtB + 80) - 40;
+    const y = ((i * 211 - kamY * 0.4) % (sichtH + 80) + sichtH + 80) % (sichtH + 80) - 40;
+    const hell = 0.5 + 0.5 * Math.sin(zeit * 1.5 + i * 2.1);
+    const f = i % 3 === 0 ? '120, 220, 255' : i % 3 === 1 ? '190, 140, 255' : '120, 255, 190';
+    ctx.fillStyle = `rgba(${f}, ${0.15 * hell})`; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill();
+    ctx.fillStyle = `rgba(${f}, ${0.5 + 0.4 * hell})`;
+    ctx.beginPath(); ctx.moveTo(x, y - 7); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 7); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.fill();
   }
 }
 
