@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v24';
+const VERSION = 'v27';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -137,6 +137,20 @@ const DATEIEN = [
   'modules/brainjogging/spiele/knobeln.js',
   'modules/brainjogging/spiele/sudoku.js',
   'modules/brainjogging/spiele/raten.js',
+  'modules/spanisch/index.html',
+  'modules/spanisch/spanisch.css',
+  'modules/spanisch/spiel.js',
+  'modules/spanisch/uebungen.js',
+  'modules/spanisch/woerter.js',
+  'modules/spanisch/klang.js',
+  'modules/spanisch/inhalte/ich.js',
+  'modules/spanisch/inhalte/zuhause.js',
+  'modules/spanisch/inhalte/schule.js',
+  'modules/spanisch/inhalte/essen.js',
+  'modules/spanisch/inhalte/tiere.js',
+  'modules/spanisch/inhalte/hobbys.js',
+  'modules/spanisch/inhalte/unterwegs.js',
+  'modules/spanisch/inhalte/feste.js',
 ];
 
 self.addEventListener('install', (e) => {

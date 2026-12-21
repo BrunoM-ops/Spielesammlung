@@ -37,3 +37,9 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 - [x] Modul mit 24 Spielen, Tagestraining, Kopf-Check und Fortschritt.
 - [ ] Auf dem iPad testen: Passen die Startstufen für die Kinder? Welche Spiele machen Spaß, welche können weg?
 - [ ] Ideen für später: Memory zu zweit, mehr Rätsel und Wörter (`modules/brainjogging/daten.js`).
+
+## Spanisch
+
+- [x] Modul mit 8 Bereichen, 34 Themen und der Übung „el oder la?“.
+- [ ] Auf dem iPad testen: Ist eine spanische Stimme da (Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Spanisch)?
+- [ ] Wörter und Sätze einmal von jemandem prüfen lassen, der gut Spanisch kann.
