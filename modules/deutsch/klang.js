@@ -5,6 +5,8 @@
 //  (funktioniert auch offline mit der deutschen Stimme).
 // ============================================================
 
+import { sprich } from '../../js/sprache.js';
+
 let ctx = null;
 let an = true;
 
@@ -52,12 +54,6 @@ window.speechSynthesis?.addEventListener?.('voiceschanged', () => { stimme = nul
 export const kannVorlesen = () => 'speechSynthesis' in window;
 
 export function vorlesen(text, { langsam = false } = {}) {
-  if (!kannVorlesen()) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'de-DE';
-  const v = deutscheStimme();
-  if (v) u.voice = v;
-  u.rate = langsam ? 0.6 : 0.85;
-  speechSynthesis.speak(u);
+  // gemeinsame Sprachausgabe: hält den Satz fest, damit Safari ihn nicht abschneidet
+  return sprich(text, { lang: 'de-DE', stimme: deutscheStimme(), rate: langsam ? 0.6 : 0.85 });
 }

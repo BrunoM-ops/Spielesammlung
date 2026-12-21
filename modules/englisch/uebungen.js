@@ -60,7 +60,7 @@ function auswahl(ctx, aufgabe, knoepfe, { beiRichtig } = {}) {
       k.classList.add('richtig');
       ctx.treffer(erster, aufgabe.w);
       beiRichtig?.();
-      setTimeout(() => ctx.weiter(), 1300);
+      ctx.weiterNachSprache(1300);
     } else {
       erster = false;
       k.classList.add('falsch');
@@ -193,7 +193,7 @@ export const UEBUNGEN = {
             ctx.buehne.querySelector('.luecken').classList.add('geschafft');
             ctx.treffer(fehlerfrei, w.en);
             ctx.sprich(w.en);
-            setTimeout(() => ctx.weiter(), 1500);
+            ctx.weiterNachSprache(1500);
           } else {
             // Fokus bleibt bei den Steinen (für Tastatur/Gamepad)
             ctx.buehne.querySelector('.stein:not(:disabled)')?.focus({ preventScroll: true });
@@ -255,7 +255,7 @@ export const UEBUNGEN = {
           ctx.ton('richtig');
           if (a.gefunden.length * 2 === a.karten.length) {
             ctx.runde.fehler = Math.max(0, a.versuche - a.gefunden.length);
-            setTimeout(() => ctx.weiter(), 1000);
+            ctx.weiterNachSprache(1000);
           }
         } else {
           setTimeout(() => { offen.forEach((o) => o.classList.remove('offen')); offen = []; }, 1100);
@@ -393,7 +393,7 @@ export const UEBUNGEN = {
             ctx.buehne.querySelector('#zeile').classList.add('geschafft');
             ctx.treffer(fehlerfrei, null);
             ctx.sprich(a.en);
-            setTimeout(() => ctx.weiter(), 2200);
+            ctx.weiterNachSprache(2200);
           } else ctx.buehne.querySelector('.stein:not(:disabled)')?.focus({ preventScroll: true });
         } else {
           fehlerfrei = false;
