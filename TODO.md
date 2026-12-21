@@ -19,3 +19,8 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 - [ ] Auf dem iPad testen: Ist die deutsche Stimme zum Vorlesen da (Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen)?
 - [ ] Wortlisten mit dem Grundwortschatz der Schule abgleichen und erweitern (`modules/deutsch/themen.js`).
 - [ ] Ideen für später: Diktat nur mit Vorlesen (ohne Wort zu sehen), das/dass, Wörter mit V/v, Silbentrennung, eigene Wortlisten von Eltern.
+
+## Ausbrecher (Breakout)
+
+- [ ] Auf dem iPad testen: Ist das Tempo in „Leicht“ gut für Kinder? Sind die Extras zu häufig oder zu selten?
+- [ ] Ideen für später: mehr Level, Endgegner-Level, eigener Level-Baukasten (Text-Karten in `modules/ausbrecher/level.js`).

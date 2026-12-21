@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v14';
+const VERSION = 'v15';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -95,6 +95,13 @@ const DATEIEN = [
   'modules/deutsch/aufgaben.js',
   'modules/deutsch/tastatur.js',
   'modules/deutsch/klang.js',
+  'modules/ausbrecher/index.html',
+  'modules/ausbrecher/ausbrecher.css',
+  'modules/ausbrecher/spiel.js',
+  'modules/ausbrecher/welt.js',
+  'modules/ausbrecher/level.js',
+  'modules/ausbrecher/optiken.js',
+  'modules/ausbrecher/klang.js',
 ];
 
 self.addEventListener('install', (e) => {
