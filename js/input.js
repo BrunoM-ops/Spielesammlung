@@ -11,6 +11,7 @@
 //    const steuerung = erstelleSteuerung();
 //    steuerung.bei('ok', () => springen());      // einmal pro Drücken
 //    if (steuerung.gedrueckt('links')) { ... }    // gehalten? (für Spiele-Schleifen)
+//    const { x, y } = steuerung.achse();          // Richtung -1…1, mit dem Stick auch halbe Kraft
 //    knopf.addEventListener('pointerdown', () => steuerung.druecke('links'));
 //    knopf.addEventListener('pointerup',   () => steuerung.loslassen('links'));
 //    steuerung.beenden();                         // beim Verlassen aufräumen
@@ -38,6 +39,7 @@ const TASTEN = {
 // 0 = A/Kreuz, 1 = B/Kreis, 2 = X/Quadrat, 3 = Y/Dreieck, 9 = Start/Menü
 const PAD_KNOEPFE = { 0: 'ok', 1: 'zurueck', 2: 'extra', 3: 'wechseln', 4: 'wechseln', 5: 'wechseln', 9: 'zurueck', 12: 'hoch', 13: 'runter', 14: 'links', 15: 'rechts' };
 const STICK_SCHWELLE = 0.5;
+const STICK_RUHE = 0.18;      // so weit darf ein Stick von allein danebenstehen
 
 export function erstelleSteuerung({ ziel = window, padBelegung = {}, tastenBelegung = {}, padNr = null } = {}) {
   const tasten = { ...TASTEN, ...tastenBelegung };
@@ -46,6 +48,7 @@ export function erstelleSteuerung({ ziel = window, padBelegung = {}, tastenBeleg
   const zuhoerer = new Map(AKTIONEN.map((a) => [a, new Set()]));
   let padVorher = new Set();
   let schleife = 0;
+  let stick = null;
 
   function druecke(aktion) {
     if (!zuhoerer.has(aktion) || gehalten.has(aktion)) return;
@@ -78,6 +81,7 @@ export function erstelleSteuerung({ ziel = window, padBelegung = {}, tastenBeleg
   // Gamepads müssen regelmäßig abgefragt werden
   function padAbfragen() {
     const jetzt = new Set();
+    stick = null;
     const pads = [...(navigator.getGamepads?.() ?? [])].filter(Boolean);
     for (const pad of padNr === null ? pads : pads.slice(padNr, padNr + 1)) {
       for (const [nr, aktion] of Object.entries(padKnoepfe)) {
@@ -85,6 +89,7 @@ export function erstelleSteuerung({ ziel = window, padBelegung = {}, tastenBeleg
         if (pad.buttons[nr]?.pressed) jetzt.add(aktion);
       }
       const [x = 0, y = 0] = pad.axes;
+      if (!stick && Math.hypot(x, y) > STICK_RUHE) stick = { x, y };
       if (x < -STICK_SCHWELLE) jetzt.add('links');
       if (x > STICK_SCHWELLE) jetzt.add('rechts');
       if (y < -STICK_SCHWELLE) jetzt.add('hoch');
@@ -107,6 +112,15 @@ export function erstelleSteuerung({ ziel = window, padBelegung = {}, tastenBeleg
       return () => zuhoerer.get(aktion)?.delete(fn);
     },
     gedrueckt: (aktion) => gehalten.has(aktion),
+    /** Richtung als { x, y } von -1 bis 1: Stick stufenlos, sonst Pfeiltasten/Steuerkreuz. */
+    achse() {
+      if (stick) {
+        const l = Math.hypot(stick.x, stick.y), k = Math.min(1, (l - STICK_RUHE) / (0.95 - STICK_RUHE)) / l;
+        return { x: stick.x * k, y: stick.y * k };
+      }
+      const g = (a) => (gehalten.has(a) ? 1 : 0);
+      return { x: g('rechts') - g('links'), y: g('runter') - g('hoch') };
+    },
     druecke,
     loslassen,
     beenden() {

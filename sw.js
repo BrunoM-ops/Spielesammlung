@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v30';
+const VERSION = 'v31';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -156,6 +156,7 @@ const DATEIEN = [
   'modules/darts/darts.css',
   'modules/darts/spiel.js',
   'modules/darts/regeln.js',
+  'modules/darts/zielen.js',
   'modules/darts/optiken.js',
   'modules/billard/index.html',
   'modules/billard/billard.css',
