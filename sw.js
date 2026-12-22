@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v24';
+const VERSION = 'v25';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -123,6 +123,12 @@ const DATEIEN = [
   'modules/snake/regeln.js',
   'modules/snake/optiken.js',
   'modules/snake/klang.js',
+  'modules/minensucher/index.html',
+  'modules/minensucher/minensucher.css',
+  'modules/minensucher/spiel.js',
+  'modules/minensucher/regeln.js',
+  'modules/minensucher/optiken.js',
+  'modules/minensucher/klang.js',
   'modules/brainjogging/index.html',
   'modules/brainjogging/brainjogging.css',
   'modules/brainjogging/app.js',

@@ -32,6 +32,11 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 - [ ] Auf dem iPad testen: Ist „Gemütlich“ langsam genug für Kinder? Klappt das Wischen gut, oder lieber die Pfeil-Knöpfe?
 - [ ] Ideen für später: mehr Labyrinthe, Zwei-Spieler-Modus (zwei Schlangen auf einem iPad).
 
+## Minensucher
+
+- [ ] Auf dem iPad testen: Sind die Kästchen bei „Profi“ groß genug? Ist die Zeit fürs lange Drücken (Fahne) angenehm?
+- [ ] Ideen für später: Rätsel des Tages, eigene Feldgröße.
+
 ## Brainjogging
 
 - [x] Modul mit 24 Spielen, Tagestraining, Kopf-Check und Fortschritt.
