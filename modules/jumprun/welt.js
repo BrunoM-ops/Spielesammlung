@@ -26,7 +26,7 @@ export const HELFER_INFO = {
     name: 'Riesen-Pusteblume',
     faehigkeit: 'Spring drauf: Sie schießt dich hoch in die Luft.',
     angriff: 'Keiner – sie hilft dir!',
-    schwachstelle: 'Danach schwebst du mit ihren Schirmchen langsam nach unten. Sie wächst nach ein paar Sekunden nach.',
+    schwachstelle: 'Sprungtaste gedrückt halten: Du fliegst besonders hoch und gleitest ganz langsam und weit – die Schirmchen tragen dich, bis du landest. Sie wächst nach 10 Sekunden nach.',
   },
   sprungpilz: {
     name: 'Sprungpilz',

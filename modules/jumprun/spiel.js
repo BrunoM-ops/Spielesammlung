@@ -131,6 +131,7 @@ const istTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in wi
 
 steuerung.bei('ok', () => {
   if (modus === 'spiel') spiel.held.sprungPuffer = 0.13;
+  else if (modus === 'lesen') weiterLesen();
   else if (modus === 'start') losGehts();
   else menueOk();
 });
@@ -151,6 +152,27 @@ for (const [a, r] of [['hoch', -1], ['links', -1], ['runter', 1], ['rechts', 1]]
   steuerung.bei(a, () => { if (!['spiel', 'sterben', 'ziel', 'start'].includes(modus)) menueFokus(r); });
 }
 addEventListener('pointerdown', () => klang.aufwecken(), { passive: true });
+leinwand.addEventListener('pointerdown', () => { if (modus === 'lesen') weiterLesen(); });
+
+// ---------- Hinweis-Schild lesen: Spiel hält an, bis man weiterdrückt ----------
+let lesenSeit = 0;
+function schilderPruefen() {
+  const held = spiel.held;
+  for (const s of spiel.welt.schilder ?? []) {
+    if (s.gelesen || !schildNah(s, held)) continue;
+    s.gelesen = true;
+    modus = 'lesen';
+    lesenSeit = zeit;
+    touch.alleLos();
+    klang.spiele('info');
+    return;
+  }
+}
+function weiterLesen() {
+  if (modus !== 'lesen' || zeit - lesenSeit < 0.5) return;   // kurz warten, damit man nicht aus Versehen wegdrückt
+  modus = 'spiel';
+}
+const schildNah = (s, held) => Math.abs(held.x + held.w / 2 - s.x) < 3.5 * T && Math.abs(held.y + held.h - s.y) < 3 * T;
 document.addEventListener('visibilitychange', () => { if (document.hidden && modus === 'spiel') zeigePause(); });
 document.getElementById('pause-knopf').addEventListener('click', () => { if (modus === 'spiel') zeigePause(); });
 document.getElementById('info-knopf').addEventListener('click', () => zeigeLexikon('spiel'));
@@ -344,7 +366,7 @@ function federnSchritt(dt) {
     f.druck = 0.25;
     if (f.art === 'pusteblume') {
       held.vy = -1250;
-      held.schweben = 3.6;
+      held.schweben = 99;                          // hält dich, bis du landest
       f.weg = 10;                                  // wächst in 10 s nach
       spiel.klang('puste');
       for (let i = 0; i < 16; i++) {
@@ -1104,8 +1126,8 @@ function schild(ctx, s, held) {
   ctx.font = '700 24px Fredoka, ui-rounded, system-ui, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff4d6';
   ctx.fillText('?', x, y - 56);
-  const nah = Math.abs(held.x + held.w / 2 - x) < 3.5 * T && Math.abs(held.y + held.h - y) < 3 * T;
-  if (!nah) return;
+  if (!schildNah(s, held)) return;
+  const lesen = modus === 'lesen';
   // Sprechblase mit Zeilenumbruch
   ctx.font = '600 17px Fredoka, ui-rounded, system-ui, sans-serif';
   const breite = 300, zeilen = [];
@@ -1117,13 +1139,17 @@ function schild(ctx, s, held) {
     }
     zeilen.push(zeile);
   }
-  const h = zeilen.length * 22 + 20, bx = x - breite / 2, by = y - 96 - h;
+  const h = (zeilen.length + (lesen ? 1.4 : 0)) * 22 + 20, bx = x - breite / 2, by = y - 96 - h;
   ctx.beginPath(); ctx.roundRect(bx, by, breite, h, 16);
   ctx.moveTo(x - 12, by + h); ctx.lineTo(x, by + h + 16); ctx.lineTo(x + 12, by + h);
   ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
   ctx.fillStyle = '#fff'; ctx.fillRect(x - 10, by + h - 3, 20, 5);
   ctx.fillStyle = UMRISS; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   zeilen.forEach((z, i) => ctx.fillText(z, bx + 14, by + 11 + i * 22));
+  if (lesen && Math.floor(zeit * 2) % 2 === 0) {
+    ctx.font = '700 16px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.fillStyle = '#e0832f'; ctx.textAlign = 'right';
+    ctx.fillText(istTouch ? '▶ Weiter: Tippen' : '▶ Weiter: Springen drücken', bx + breite - 14, by + 11 + (zeilen.length + 0.4) * 22);
+  }
 }
 
 /** Herzchen zum Einsammeln: pocht leicht und schwebt auf und ab. */
@@ -1356,6 +1382,7 @@ function schleife(jetzt) {
     while (rest >= SCHRITT) {
       schritt(SCHRITT);
       rest -= SCHRITT;
+      if (modus === 'spiel') schilderPruefen();
       if (!['spiel', 'sterben', 'ziel'].includes(modus)) { rest = 0; break; }
     }
   }
