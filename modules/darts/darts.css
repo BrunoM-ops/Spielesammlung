@@ -15,3 +15,22 @@
 .tafel th { font-size: 13px; color: var(--leise); overflow: hidden; text-overflow: ellipsis; max-width: 80px; white-space: nowrap; }
 .tafel td + td, .tafel th + th { border-left: 1px solid color-mix(in srgb, var(--text) 25%, transparent); }
 body.optik-comic #verlauf-tafel { background: #2f4a43; color: #fff; --leise: #b9d3ca; }
+
+/* Spielauswahl: sieben Spiele in mehreren Zeilen */
+.segment:has([data-einst="variante"]) { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
+
+/* Cricket: Striche an der Tafel */
+.tafel .cricket { line-height: 1.12; }
+.tafel .cricket th, .tafel .cricket td { padding: 1px 4px; font-size: 16px; }
+.tafel .cricket tr:first-child th { font-size: 13px; }
+.tafel .cricket tr + tr th { color: var(--text); }
+body.optik-comic .tafel .cricket tr + tr th { color: #fff; }
+.tafel .cricket tr.zu { opacity: .45; }
+
+/* Hochkant liegen die Tafeln unter der Scheibe und sind niedrig: alles etwas enger */
+@media (max-aspect-ratio: 5/4) {
+  .pfeil-zeile { font-size: 17px; padding: 1px 0; }
+  .summe { font-size: 18px; margin-top: 2px; padding-top: 3px; }
+  .tipp-zeile { margin-top: 5px; }
+  .tipp-zeile b { font-size: 16px; }
+}

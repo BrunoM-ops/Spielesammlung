@@ -118,7 +118,7 @@ export function zeichneScheibe(g, optik, s, mass) {
   g.drawImage(bild, -b / 2, -b / 2, b, b);
 }
 
-/** Gesuchte Zahl leuchten lassen (Rund um die Uhr, Tipp). faktor 0 = ganzes Feld. */
+/** Gesuchtes Feld leuchten lassen. zahl 0 = der ganze Ring, faktor 1 = ganzes Feld. */
 export function zeichneZiel(g, optik, zahl, faktor, uhr) {
   g.save();
   g.globalAlpha = optik === 'dos' ? (uhr % 0.8 < 0.5 ? 0.85 : 0.25) : 0.38 + 0.22 * Math.sin(uhr * 4);
@@ -128,9 +128,14 @@ export function zeichneZiel(g, optik, zahl, faktor, uhr) {
     g.beginPath(); g.arc(0, 0, faktor === 2 ? BULL : BULL_RING, 0, 7);
     g.lineWidth = 4; g.stroke(); g.globalAlpha *= 0.6; g.fill();
   } else {
-    const i = ZAHLEN.indexOf(zahl);
     const [a, b] = faktor === 3 ? DREI : faktor === 2 ? DOPPEL : [BULL_RING, DOPPEL[1]];
-    ringStueck(g, a, b, i);
+    if (zahl === 0) {
+      g.beginPath();
+      g.arc(0, 0, b, 0, 2 * Math.PI);
+      g.moveTo(a, 0);
+      g.arc(0, 0, a, 0, 2 * Math.PI, true);
+      g.lineWidth = 2;
+    } else ringStueck(g, a, b, ZAHLEN.indexOf(zahl));
     g.fill();
     g.globalAlpha = Math.min(1, g.globalAlpha * 1.7);
     g.stroke();
@@ -176,19 +181,33 @@ export function zeichnePfeil(g, optik, spieler, neigung = 0, gross = 1) {
   g.restore();
 }
 
-export function zeichneFadenkreuz(g, optik, ruhe) {
+/** Fadenkreuz mit Streukreis: Der Pfeil landet irgendwo im Kreis.
+ *  genau: Kreis ist ganz klein · ruhig: es wird noch nicht gehalten */
+export function zeichneFadenkreuz(g, optik, radius, { genau = false, ruhig = false } = {}) {
+  const f = genau ? { comic: '#12b76a', edel: '#7be08f', dos: '#55ff55' }[optik] : { comic: '#ff2f6d', edel: '#ffd98a', dos: '#ffff55' }[optik];
+  const unter = optik === 'comic' ? '#fff' : 'rgba(0,0,0,.75)';
   g.save();
-  const f = { comic: '#ff2f6d', edel: '#ffd98a', dos: '#ffff55' }[optik];
-  const r = 15 - 6 * ruhe;
-  for (const [farbe, breit] of [[optik === 'comic' ? '#fff' : 'rgba(0,0,0,.75)', 5.5], [f, 2.6]]) {
+  g.beginPath();
+  g.arc(0, 0, radius, 0, 7);
+  const alpha = g.globalAlpha;
+  g.globalAlpha = alpha * (ruhig ? 0.1 : 0.2);
+  g.fillStyle = f;
+  g.fill();
+  g.globalAlpha = alpha * (ruhig ? 0.6 : 1);
+  if (ruhig) g.setLineDash([9, 7]);
+  for (const [farbe, breit] of [[unter, 5], [f, 2.4]]) { g.strokeStyle = farbe; g.lineWidth = breit; g.stroke(); }
+  g.setLineDash([]);
+  g.globalAlpha = alpha;
+  // Kreuz in der Mitte, die Striche bleiben auch beim kleinsten Kreis sichtbar
+  const innen = Math.min(radius, 9) + 2;
+  for (const [farbe, breit] of [[unter, 5], [f, 2.4]]) {
     g.strokeStyle = farbe;
     g.lineWidth = breit;
     g.beginPath();
-    g.arc(0, 0, r, 0, 7);
-    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(x * (r - 3), y * (r - 3)); g.lineTo(x * (r + 8), y * (r + 8)); }
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(x * innen, y * innen); g.lineTo(x * (innen + 10), y * (innen + 10)); }
     g.stroke();
   }
   g.fillStyle = f;
-  g.beginPath(); g.arc(0, 0, 2, 0, 7); g.fill();
+  g.beginPath(); g.arc(0, 0, 1.8, 0, 7); g.fill();
   g.restore();
 }
