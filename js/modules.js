@@ -19,7 +19,7 @@ export const MODULE = [
   { id: 'muehle',      name: 'Mühle',          beschreibung: 'Brettspiel zu zweit', kategorie: 'spiel',  icon: 'muehle',      farbe: '#b9773c', modi: ['solo', 'zuzweit'], bereit: true },
   { id: 'schach',      name: 'Schach',         beschreibung: 'Gegen Tiere oder zu zweit', kategorie: 'spiel',  icon: 'schach',      farbe: '#5b6577', modi: ['solo', 'zuzweit'], bereit: true },
   { id: 'mensch',      name: 'Mensch ärgere dich nicht', beschreibung: '2–4 Spieler, auch gegen Computer', kategorie: 'spiel',  icon: 'mensch',      farbe: '#c62828', modi: ['solo', 'zuzweit'], bereit: true },
-  { id: 'minensucher', name: 'Minensucher',    beschreibung: 'Finde alle Minen',    kategorie: 'spiel',  icon: 'minensucher', farbe: '#7a5bc4', modi: ['solo'],            bereit: false },
+  { id: 'minensucher', name: 'Minensucher',    beschreibung: 'Knobeln ohne Raten, 4 Größen', kategorie: 'spiel',  icon: 'minensucher', farbe: '#7a5bc4', modi: ['solo'],            bereit: true },
   { id: 'blockfall',   name: 'Blockfall',      beschreibung: 'Steine stapeln',      kategorie: 'spiel',  icon: 'blockfall',   farbe: '#e0662f', modi: ['solo'],            bereit: true },
   { id: 'ausbrecher',  name: 'Ausbrecher',     beschreibung: 'Ball und Balken, 8 Level', kategorie: 'spiel',  icon: 'ausbrecher',  farbe: '#2f8fd8', modi: ['solo'],            bereit: true },
   { id: 'snake',       name: 'Snake',          beschreibung: 'Schlange lenken, Futter sammeln', kategorie: 'spiel',  icon: 'snake',       farbe: '#4a9e3a', modi: ['solo'],            bereit: true },

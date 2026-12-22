@@ -1,0 +1,128 @@
+/* ============================================================
+   STATISTIK – Ansicht im Mantel (js/statistikansicht.js)
+   ============================================================ */
+.statistik-knopf {
+  display: grid; place-items: center;
+  width: 48px; height: 48px; padding: 0;
+  border: 0; border-radius: 14px;
+  background: var(--knopf-bg);
+  cursor: pointer;
+}
+.statistik-knopf svg { width: 24px; height: 24px; }
+
+body.statistik-offen { overflow: hidden; }
+
+.statistik {
+  --st-spiel: #e0662f;
+  --st-lernen: #2f6fd8;
+  --st-karte: #fff;
+  --st-leise: #6b6676;
+  --st-linie: #e7e1d6;
+  --st-ecke: 4px;
+  position: fixed; inset: 0; z-index: 40;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+  background: var(--hintergrund);
+  color: var(--text);
+}
+.st-karte { max-width: 760px; margin: 0 auto; }
+.st-kopf { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.st-kopf h2 { margin: 0; font-size: 26px; font-weight: 800; }
+.st-zu {
+  min-height: 44px; padding: 0 20px;
+  border: 0; border-radius: 12px;
+  background: #2f6fd8; color: #fff;
+  font-weight: 800; cursor: pointer;
+}
+.statistik button:focus { outline: none; }
+.statistik button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
+
+.st-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.st-wahl {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 4px 14px;
+  border: 2px solid transparent; border-radius: 12px;
+  background: var(--knopf-bg); color: var(--text);
+  font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.st-wahl .avatar { margin-left: -6px; }
+.st-wahl[aria-pressed="true"] { background: var(--st-karte); border-color: var(--text); }
+
+.st-summen { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+.st-summe { padding: 14px 18px; border-radius: 18px; background: var(--st-karte); box-shadow: var(--schatten); }
+.st-summe span { display: flex; align-items: center; gap: 8px; color: var(--st-leise); font-weight: 700; font-size: 15px; }
+.st-summe b { display: block; margin-top: 2px; font-size: 26px; font-weight: 800; }
+.st-punkt { flex: none; width: 12px; height: 12px; border-radius: 4px; }
+.st-punkt.spiel, .st-balken .spiel, .st-stapel .spiel { background: var(--st-spiel); }
+.st-punkt.lernen, .st-balken .lernen, .st-stapel .lernen { background: var(--st-lernen); }
+
+.st-leer { padding: 32px 16px; text-align: center; color: var(--st-leise); font-size: 17px; }
+.statistik h3 { margin: 24px 4px 8px; font-size: 17px; font-weight: 800; }
+
+/* ---------- Säulen ---------- */
+.st-diagramm { padding: 14px 18px; border-radius: 18px; background: var(--st-karte); box-shadow: var(--schatten); }
+.st-legende { display: flex; gap: 18px; margin-bottom: 14px; font-size: 14px; color: var(--st-leise); }
+.st-legende span { display: flex; align-items: center; gap: 6px; }
+.st-flaeche { display: flex; gap: 10px; }
+.st-achse {
+  display: flex; flex-direction: column; justify-content: space-between; flex: none;
+  height: 176px; margin: -8px 0;
+  font-size: 13px; line-height: 16px; text-align: right; color: var(--st-leise);
+}
+.st-saeulen {
+  display: flex; flex: 1; min-width: 0;
+  background: linear-gradient(var(--st-linie), var(--st-linie)) 0 0 / 100% 1px no-repeat,
+              linear-gradient(var(--st-linie), var(--st-linie)) 0 80px / 100% 1px no-repeat,
+              linear-gradient(var(--st-linie), var(--st-linie)) 0 160px / 100% 1px no-repeat;
+}
+.st-saeule {
+  flex: 1; min-width: 0; padding: 0;
+  border: 0; border-radius: 6px; background: none; color: var(--st-leise);
+  cursor: pointer;
+}
+.st-stapel { display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; height: 160px; }
+.st-stapel i { width: min(24px, 70%); min-height: 2px; }
+.st-stapel i:last-child { border-radius: var(--st-ecke) var(--st-ecke) 0 0; }
+.st-saeule.aktiv { background: rgba(120, 110, 90, .13); }
+.st-kurz { display: flex; justify-content: center; height: 24px; align-items: end; font-size: 13px; white-space: nowrap; }
+.st-saeule.aktiv .st-kurz { color: var(--text); font-weight: 800; }
+.st-detail { margin: 10px 0 0; min-height: 1.4em; font-weight: 700; font-size: 15px; }
+
+/* ---------- Listen ---------- */
+.st-liste { list-style: none; margin: 0; padding: 0 18px; border-radius: 18px; background: var(--st-karte); box-shadow: var(--schatten); }
+.st-liste li { display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 6px 12px; padding: 12px 0; }
+.st-liste li + li { border-top: 1px solid var(--st-linie); }
+.st-liste .icon { width: 38px; height: 38px; border-radius: 10px; }
+.st-liste .avatar { width: 38px; height: 38px; font-size: 22px; }
+.st-name { font-weight: 800; font-size: 16px; min-width: 0; overflow-wrap: anywhere; }
+.st-name small { display: block; font-weight: 500; font-size: 14px; color: var(--st-leise); }
+.st-zeit { font-weight: 800; font-size: 16px; }
+.st-balken { grid-column: 2 / -1; display: flex; gap: 2px; height: 8px; }
+.st-balken i { min-width: 2px; }
+.st-balken i:last-child { border-radius: 0 var(--st-ecke) var(--st-ecke) 0; }
+
+/* ---------- DOS ---------- */
+body.dos .statistik-knopf { width: 34px; height: 34px; border-radius: 0; border: 2px solid #555; color: #c0c0c0; }
+body.dos .statistik-knopf svg { width: 18px; height: 18px; }
+body.dos .statistik {
+  --st-spiel: #d95926;
+  --st-lernen: #3987e5;
+  --st-karte: #000;
+  --st-leise: #a8a8a8;
+  --st-linie: #444;
+  --st-ecke: 0;
+  --akzent: #ffff55;
+  font-family: var(--dos-schrift);
+}
+body.dos .statistik :is(.st-summe, .st-diagramm, .st-liste) { border: 2px solid #555; border-radius: 0; box-shadow: none; }
+body.dos .statistik :is(.st-wahl, .st-zu, .icon, .avatar, .st-punkt) { border-radius: 0; }
+body.dos .st-wahl { border-color: #555; }
+body.dos .st-wahl[aria-pressed="true"], body.dos .st-zu { background: #c0c0c0; color: #000; border-color: #c0c0c0; }
+body.dos .st-saeule.aktiv { background: #2a2a2a; }
+
+@media (max-width: 560px) {
+  .kopf { flex-wrap: wrap; gap: 10px; }
+  .kopf-rechts { flex: 1; justify-content: flex-end; }
+  .st-summe b { font-size: 20px; }
+}
