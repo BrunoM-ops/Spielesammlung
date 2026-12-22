@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v28';
+const VERSION = 'v29';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -147,6 +147,25 @@ const DATEIEN = [
   'modules/minensucher/regeln.js',
   'modules/minensucher/optiken.js',
   'modules/minensucher/klang.js',
+  // ---- Gemeinsamer Rahmen für Darts, Billard, Kicker ----
+  'js/minispiele/minispiele.css',
+  'js/minispiele/rahmen.js',
+  'js/minispiele/klang.js',
+  'modules/darts/index.html',
+  'modules/darts/darts.css',
+  'modules/darts/spiel.js',
+  'modules/darts/regeln.js',
+  'modules/darts/optiken.js',
+  'modules/billard/index.html',
+  'modules/billard/billard.css',
+  'modules/billard/spiel.js',
+  'modules/billard/regeln.js',
+  'modules/billard/physik.js',
+  'modules/billard/optiken.js',
+  'modules/kicker/index.html',
+  'modules/kicker/spiel.js',
+  'modules/kicker/physik.js',
+  'modules/kicker/optiken.js',
   'modules/brainjogging/index.html',
   'modules/brainjogging/brainjogging.css',
   'modules/brainjogging/app.js',
