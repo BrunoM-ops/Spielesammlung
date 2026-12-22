@@ -11,6 +11,7 @@ import { ladeEinstellungen, speichereEinstellungen } from './storage.js';
 import { erstelleSteuerung } from './input.js';
 import { aktivesProfil } from './profile.js';
 import { oeffneProfilwahl, profilwahlOffen, profilwahlEbene, avatarHtml } from './profilwahl.js';
+import { oeffneStatistik, schliesseStatistik, statistikOffen, statistikEbene } from './statistikansicht.js';
 
 const inhalt = document.getElementById('inhalt');
 const hinweis = document.getElementById('hinweis');
@@ -60,6 +61,7 @@ function waehleSpieler() {
 }
 
 werSpieltKnopf.addEventListener('click', waehleSpieler);
+document.getElementById('statistik').addEventListener('click', () => oeffneStatistik(spieler.id));
 
 // ---------- Kacheln & Liste ----------
 const PFEIL = '<svg class="pfeil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 l7 7 l-7 7"/></svg>';
@@ -199,10 +201,13 @@ function naechstesElement(aktuell, alle, richtung) {
 }
 
 function bewege(richtung) {
-  if (profilwahlOffen()) {
-    const alle = [...profilwahlEbene().querySelectorAll('button')];
+  const ebene = profilwahlEbene() ?? statistikEbene();
+  if (ebene) {
+    const alle = [...ebene.querySelectorAll('button')];
     const aktuell = alle.includes(document.activeElement) ? document.activeElement : null;
-    (aktuell ? naechstesElement(aktuell, alle, richtung) : alle[0])?.focus();
+    const ziel = aktuell ? naechstesElement(aktuell, alle, richtung) : alle[0];
+    if (ziel) ziel.focus();
+    else if (statistikOffen()) ebene.scrollBy({ top: { hoch: -160, runter: 160 }[richtung] ?? 0 });
     return;
   }
   if (ansicht === 'dos') {
@@ -225,12 +230,15 @@ const steuerung = erstelleSteuerung();
 steuerung.bei('ok', () => {
   if (profilwahlOffen()) {
     if (document.activeElement?.matches('.profilwahl button')) document.activeElement.click();
+  } else if (statistikOffen()) {
+    if (document.activeElement?.matches('.statistik button')) document.activeElement.click();
   } else if (ansicht === 'dos') {
     dosDateien()[dosAuswahl]?.click();
-  } else if (document.activeElement?.matches('.eintrag, [data-ansicht]')) {
+  } else if (document.activeElement?.matches('.eintrag, [data-ansicht], .statistik-knopf')) {
     document.activeElement.click();
   }
 });
+steuerung.bei('zurueck', () => { if (statistikOffen()) schliesseStatistik(); });
 
 zeichne();
 zeigeSpieler();

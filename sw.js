@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v25';
+const VERSION = 'v29';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -16,6 +16,7 @@ const DATEIEN = [
   'index.html',
   'manifest.webmanifest',
   'css/mantel.css',
+  'css/statistik.css',
   'js/app.js',
   'js/modules.js',
   'js/icons.js',
@@ -26,6 +27,9 @@ const DATEIEN = [
   'js/profilwahl.js',
   'js/vollbild.js',
   'js/hausknopf.js',
+  'js/zeiterfassung.js',
+  'js/statistik.js',
+  'js/statistikansicht.js',
   'js/sprache.js',
   'icons/icon-180.png',
   'icons/icon-192.png',
@@ -87,6 +91,20 @@ const DATEIEN = [
   'modules/englisch/inhalte/hobbys.js',
   'modules/englisch/inhalte/unterwegs.js',
   'modules/englisch/inhalte/feste.js',
+  'modules/niederlaendisch/index.html',
+  'modules/niederlaendisch/niederlaendisch.css',
+  'modules/niederlaendisch/spiel.js',
+  'modules/niederlaendisch/uebungen.js',
+  'modules/niederlaendisch/woerter.js',
+  'modules/niederlaendisch/klang.js',
+  'modules/niederlaendisch/inhalte/ich.js',
+  'modules/niederlaendisch/inhalte/zuhause.js',
+  'modules/niederlaendisch/inhalte/schule.js',
+  'modules/niederlaendisch/inhalte/essen.js',
+  'modules/niederlaendisch/inhalte/tiere.js',
+  'modules/niederlaendisch/inhalte/hobbys.js',
+  'modules/niederlaendisch/inhalte/unterwegs.js',
+  'modules/niederlaendisch/inhalte/feste.js',
   'modules/blockfall/index.html',
   'modules/blockfall/blockfall.css',
   'modules/blockfall/spiel.js',
@@ -123,6 +141,12 @@ const DATEIEN = [
   'modules/snake/regeln.js',
   'modules/snake/optiken.js',
   'modules/snake/klang.js',
+  'modules/minensucher/index.html',
+  'modules/minensucher/minensucher.css',
+  'modules/minensucher/spiel.js',
+  'modules/minensucher/regeln.js',
+  'modules/minensucher/optiken.js',
+  'modules/minensucher/klang.js',
   // ---- Gemeinsamer Rahmen für Darts, Billard, Kicker ----
   'js/minispiele/minispiele.css',
   'js/minispiele/rahmen.js',
@@ -156,6 +180,20 @@ const DATEIEN = [
   'modules/brainjogging/spiele/knobeln.js',
   'modules/brainjogging/spiele/sudoku.js',
   'modules/brainjogging/spiele/raten.js',
+  'modules/spanisch/index.html',
+  'modules/spanisch/spanisch.css',
+  'modules/spanisch/spiel.js',
+  'modules/spanisch/uebungen.js',
+  'modules/spanisch/woerter.js',
+  'modules/spanisch/klang.js',
+  'modules/spanisch/inhalte/ich.js',
+  'modules/spanisch/inhalte/zuhause.js',
+  'modules/spanisch/inhalte/schule.js',
+  'modules/spanisch/inhalte/essen.js',
+  'modules/spanisch/inhalte/tiere.js',
+  'modules/spanisch/inhalte/hobbys.js',
+  'modules/spanisch/inhalte/unterwegs.js',
+  'modules/spanisch/inhalte/feste.js',
 ];
 
 self.addEventListener('install', (e) => {

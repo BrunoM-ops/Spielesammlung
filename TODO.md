@@ -32,11 +32,27 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 - [ ] Auf dem iPad testen: Ist „Gemütlich“ langsam genug für Kinder? Klappt das Wischen gut, oder lieber die Pfeil-Knöpfe?
 - [ ] Ideen für später: mehr Labyrinthe, Zwei-Spieler-Modus (zwei Schlangen auf einem iPad).
 
+## Minensucher
+
+- [ ] Auf dem iPad testen: Sind die Kästchen bei „Profi“ groß genug? Ist die Zeit fürs lange Drücken (Fahne) angenehm?
+- [ ] Ideen für später: Rätsel des Tages, eigene Feldgröße.
+
 ## Brainjogging
 
 - [x] Modul mit 24 Spielen, Tagestraining, Kopf-Check und Fortschritt.
 - [ ] Auf dem iPad testen: Passen die Startstufen für die Kinder? Welche Spiele machen Spaß, welche können weg?
 - [ ] Ideen für später: Memory zu zweit, mehr Rätsel und Wörter (`modules/brainjogging/daten.js`).
+
+## Niederländisch
+
+- [ ] Auf dem iPad testen: Ist die niederländische Stimme da (Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Niederländisch)? Fehlt sie, zeigt das Modul einen Hinweis.
+- [ ] Wörter und Sätze einmal von jemandem gegenlesen lassen, der gut Niederländisch kann.
+
+## Spanisch
+
+- [x] Modul mit 8 Bereichen, 34 Themen und der Übung „el oder la?“.
+- [ ] Auf dem iPad testen: Ist eine spanische Stimme da (Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Spanisch)?
+- [ ] Wörter und Sätze einmal von jemandem prüfen lassen, der gut Spanisch kann.
 
 ## Darts, Billard, Kicker
 
