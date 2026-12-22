@@ -24,6 +24,7 @@ Offlinefähige Spiel- und Lernsammlung für das iPad. Reines HTML, CSS und JavaS
 | `modules/blockfall/` | Blockfall (Fallblock-Spiel): Klassisch, Ruhig, Sprint (20 Reihen); Halten, Vorschau, Landeplatz; drei Optiken (Comic-Baustelle, Edel, DOS); Wischen/Tippen oder Touch-Knöpfe |
 | `modules/mensch/` | Mensch ärgere dich nicht: 2–4 Spieler/Computer, drei Optiken (Klassisch, Comic, DOS), drei Ansichten (Eine Seite, Brett dreht sich, Tisch) |
 | `js/hausknopf.js` | Haus-Knopf ⌂ für alle Module: immer sichtbar oben links, merkt die laufende Partie und führt zur Spielesammlung |
+| `js/zeiterfassung.js`, `js/statistik.js`, `js/statistikansicht.js` | **Statistik:** misst automatisch Spiel- und Lernzeit für jedes Modul mit Haus-Knopf, wertet sie aus und zeigt sie im Mantel (Säulen-Knopf oben) |
 | `js/vollbild.js` | Vollbild-Knopf für alle Module (bleibt „fixiert“, bis man ihn wieder ausschaltet) |
 | `modules/deutsch/` | Deutsch „Richtig schreiben“ (Grundschule): 8 Rechtschreib-Themen (i/ie, groß/klein, Dehnungs-h, doppelte Mitlaute, ck/tz, d/t-b/p-g/k, ä/äu, s/ss/ß) mit 5 Übungen (Lückenwort, Buchstaben tippen, Merken & schreiben, Wort-Blitz, Fehler-Detektiv), Fehlerwörter, Vorlesen. Wörter und Regeln stehen in `themen.js`. Zweiter Bereich **Texte schreiben** (`texte.js`, `werkstatt.js`, `stadtplan.js`): Satzanfänge, treffende Wörter, Geschichten, Vergangenheit, wörtliche Rede, Anleitungen, Wegbeschreibung mit Stadtplan, Briefe, Beschreiben/Rätsel und eine Schreib-Werkstatt mit Checkliste und Schreibheft |
 | `modules/jumprun/` | Jump & Run „Theo und der geklaute Riesenkürbis“ (Entwurf: Level 1 mit Endgegner). Level sind Text-Karten in `level/` |
@@ -61,6 +62,14 @@ Module speichern Ergebnisse pro Profil in `fortschritt.spieler[<profil-id>]`.
 { "version": 1, "gameId": "schach", "player": "p…", "gespeichert": "…", "daten": { } }
 ```
 Jedes Modul hat oben links den Haus-Knopf (`richteHausknopfEin`). Beim Verlassen (Haus-Knopf, App-Wechsel, Bildschirm aus) speichert das Modul seine Partie als Zwischenstand. Beim nächsten Öffnen fragt es „Weiterspielen?“. Ist die Partie zu Ende, wird der Zwischenstand gelöscht.
+
+**Statistik** (Schlüssel `spielesammlung.v1._statistik`, wird automatisch gefüllt):
+```json
+{ "version": 1,
+  "spieler": { "p…": { "name": "Lea", "tage": { "2026-12-21": { "mathe": { "sekunden": 640, "starts": 2 } } } } },
+  "sitzungen": [ { "id": "s…", "spieler": "p…", "modul": "mathe", "beginn": "…", "sekunden": 640, "modus": "solo", "schwierigkeit": 1 } ] }
+```
+Module müssen dafür nichts tun, `richteHausknopfEin` startet die Messung. Ob es als Spielen oder Lernen zählt, bestimmt `kategorie` in `js/modules.js`. Die Uhr steht im Hintergrund und nach 3 Minuten ohne Eingabe. Auswerten: `auswertung({ spieler, von, bis })` aus `js/statistik.js`. `sitzungen` enthält nur die letzten 500, die Tageswerte bleiben vollständig.
 
 **Steuerung:** Module fragen nur Aktionen ab: `hoch`, `runter`, `links`, `rechts`, `ok`, `zurueck`, `extra` (zweite Aktionstaste, z. B. Schießen), `wechseln` (z. B. Waffe wechseln; Tasten C/Q/Tab, Gamepad Y/LB/RB). Ein Modul darf Gamepad-Knöpfe umbelegen: `erstelleSteuerung({ padBelegung: { 1: 'extra' } })`.
 
