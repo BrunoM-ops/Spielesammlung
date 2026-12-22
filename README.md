@@ -37,7 +37,7 @@ Offlinefähige Spiel- und Lernsammlung für das iPad. Reines HTML, CSS und JavaS
 | `modules/ausbrecher/` | Ausbrecher (Breakout): 8 Level, 12 Extras (gute und fiese), drei Optiken (Edel, DOS, Space-Comic), Hardcore-Modus nach Level 8. Level sind Text-Karten in `level.js` |
 | `modules/snake/` | Snake: Spielfeld ohne Rand, mit Rand oder Labyrinth; drei Tempos; Bonus nach jedem 5. Futter; drei Optiken (Comic-Luftschlange mit Party-Sachen, Edel-Dschungel mit Früchten, DOS als altes Handy mit Pixel-Display); Wischen oder Pfeil-Knöpfe |
 | `modules/minensucher/` | Minensucher: vier Feldgrößen (9×6 bis 20×13), Gemütlich (3 Herzen) oder Klassisch; jedes Feld ist ohne Raten lösbar; Tipp-Knopf mit Erklärung; drei Optiken (Comic-Blumenwiese, Edel-Seekarte, DOS). Regeln und Löser in `regeln.js` |
-| `modules/darts/` | Darts: Punktejagd, Auszählen (101/301/501 mit Rechen-Tipp) und Rund um die Uhr; allein, gegen den Computer oder zu zweit. Zielen mit dem Finger, die Hand wackelt je nach Stufe |
+| `modules/darts/` | Darts mit sieben Spielen: Punktejagd, Auszählen (101 bis 701, mit Double In, Double Out oder Master Out und Rechen-Tipp), Cricket, Rund um die Uhr (auch nur Doppel/Dreifach), Shanghai, Halbieren, Bobs 27; allein, gegen den Computer oder zu zweit. Halten = zielen: Der Kreis wird kleiner, aber das Fadenkreuz pendelt weiter und schneller. Schwierigkeit in `zielen.js` (Tabelle `HAND`) |
 | `modules/billard/` | Billard mit eigener Kugel-Physik: Abräumen (allein), Kugeljagd und 8-Ball (Computer oder zu zweit). Zielhilfe und Computer in 3 Stufen |
 | `modules/kicker/` | Kicker (Tischfußball): gegen den Computer oder zu zweit gleichzeitig an einem iPad (hochkant sitzt man sich gegenüber). Schuss von allein oder per Tippen |
 | `js/minispiele/` | **Gemeinsamer Rahmen für kleine Spiele** (Darts, Billard, Kicker): Startmenü, Mitspieler, Pause, Weiterspielen, Ergebnis, Speichern, Klang und die drei Optiken. Ein neues Minispiel liefert nur Regeln und Bilder (Format oben in `rahmen.js`) |
@@ -77,7 +77,7 @@ Jedes Modul hat oben links den Haus-Knopf (`richteHausknopfEin`). Beim Verlassen
 ```
 Module müssen dafür nichts tun, `richteHausknopfEin` startet die Messung. Ob es als Spielen oder Lernen zählt, bestimmt `kategorie` in `js/modules.js`. Die Uhr steht im Hintergrund und nach 3 Minuten ohne Eingabe. Auswerten: `auswertung({ spieler, von, bis })` aus `js/statistik.js`. `sitzungen` enthält nur die letzten 500, die Tageswerte bleiben vollständig.
 
-**Steuerung:** Module fragen nur Aktionen ab: `hoch`, `runter`, `links`, `rechts`, `ok`, `zurueck`, `extra` (zweite Aktionstaste, z. B. Schießen), `wechseln` (z. B. Waffe wechseln; Tasten C/Q/Tab, Gamepad Y/LB/RB). Ein Modul darf Gamepad-Knöpfe umbelegen: `erstelleSteuerung({ padBelegung: { 1: 'extra' } })`.
+**Steuerung:** `achse()` liefert die Richtung stufenlos (Stick) oder aus den Pfeiltasten. Sonst fragen Module nur Aktionen ab: `hoch`, `runter`, `links`, `rechts`, `ok`, `zurueck`, `extra` (zweite Aktionstaste, z. B. Schießen), `wechseln` (z. B. Waffe wechseln; Tasten C/Q/Tab, Gamepad Y/LB/RB). Ein Modul darf Gamepad-Knöpfe umbelegen: `erstelleSteuerung({ padBelegung: { 1: 'extra' } })`.
 
 ## Neues Modul hinzufügen
 
