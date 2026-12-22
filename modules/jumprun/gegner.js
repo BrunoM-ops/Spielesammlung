@@ -9,7 +9,7 @@
 //    zeichne()   Comic-Zeichnung (Füße bei 0,0, Blick nach rechts)
 // ============================================================
 
-import { T, bewege, kanteVoraus, malDistel, zeichneFeder, HELFER_INFO } from './welt.js';
+import { T, bewege, kanteVoraus, malDistel, malKristall, zeichneFeder, HELFER_INFO } from './welt.js';
 import { UMRISS, fuelle, kreis, ellipse, rundesRechteck, glied, auge, bodenSchatten } from './zeichnen.js';
 
 const SCHWERKRAFT = 2200;
@@ -392,6 +392,72 @@ export const GEGNER = {
       ctx.beginPath(); ctx.moveTo(2, -16); ctx.quadraticCurveTo(-4, -36 - flap * 18, -20, -32 - flap * 20); ctx.quadraticCurveTo(-8, -14, 4, -10); ctx.closePath();
       fuelle(ctx, '#4a4366');
       glied(ctx, -2, -3, -4, 2, 2.5, '#f2b234'); glied(ctx, 4, -3, 4, 2, 2.5, '#f2b234');
+    },
+  },
+  // ---------------- ab Level 5 (Höhle) ----------------
+  fledermaus: {
+    info: {
+      name: 'Flatter-Fledermaus',
+      faehigkeit: 'Hängt kopfüber an der Höhlendecke und schläft – bis du drunter durchläufst.',
+      angriff: 'Stürzt sich im Bogen auf dich und flattert dann wieder hoch.',
+      schwachstelle: 'Draufspringen, Schwert oder Pfeil. Tipp: Kurz warten, bis sie wieder oben hängt.',
+    },
+    groesse: [40, 30], stampfbar: true, punkte: 200, fliegt: true,
+    bewege(g, welt, dt, spiel) {
+      if (g.heimY === undefined) { g.heimX = g.x; g.heimY = Math.floor(g.y / T) * T; g.y = g.heimY; g.zustand = 'haengt'; g.uhr = 0; }
+      g.uhr -= dt;
+      const h = spiel.held;
+      const dx = h.x + h.w / 2 - (g.x + g.w / 2), dy = h.y - g.y;
+      if (g.zustand === 'haengt') {
+        g.vx = 0;
+        if (g.uhr <= 0 && Math.abs(dx) < 230 && dy > 40 && dy < 360 && !h.tot) {
+          g.zustand = 'sturz'; g.uhr = 1.1; g.blick = Math.sign(dx) || 1;
+          g.zielX = h.x + h.w / 2; g.zielY = h.y + 20; g.startX = g.x; g.startY = g.y; g.t = 0;
+          spiel.klang('quiek', g);
+        }
+      } else if (g.zustand === 'sturz') {
+        // Bogenflug durch den Punkt, wo der Held war, und darüber hinaus
+        g.t += dt / 1.1;
+        const t = Math.min(1, g.t);
+        const zx = g.zielX - g.w / 2 + g.blick * 160;
+        g.x = g.startX + (zx - g.startX) * t;
+        g.y = g.startY + (g.zielY - g.startY) * Math.sin(t * Math.PI) - g.h / 2 * Math.sin(t * Math.PI);
+        if (t >= 1) { g.zustand = 'zurueck'; }
+      } else {
+        const zx = g.heimX - g.x, zy = g.heimY - g.y, d = Math.hypot(zx, zy);
+        if (d < 4) { g.x = g.heimX; g.y = g.heimY; g.zustand = 'haengt'; g.uhr = 1.6; }
+        else { g.x += (zx / d) * 220 * dt; g.y += (zy / d) * 220 * dt; g.blick = Math.sign(zx) || g.blick; }
+      }
+    },
+    zeichne(ctx, g, zeit) {
+      if (g.zustand === 'haengt' || g.zustand === undefined) {
+        // kopfüber, Flügel eingewickelt
+        ctx.save(); ctx.translate(0, -30);
+        glied(ctx, -4, 0, -4, 4, 2.5, UMRISS); glied(ctx, 4, 0, 4, 4, 2.5, UMRISS);
+        ellipse(ctx, 0, 16, 13, 14, '#6a4f8a');
+        ctx.beginPath(); ctx.moveTo(-13, 12); ctx.quadraticCurveTo(0, 34, 13, 12); fuelle(ctx, '#57406f', true, 2.5);
+        kreis(ctx, 0, 30, 9, '#7d62a0');
+        ctx.strokeStyle = UMRISS; ctx.lineWidth = 2;
+        for (const ax of [-4, 4]) { ctx.beginPath(); ctx.arc(ax, 30, 2.4, Math.PI, 0); ctx.stroke(); }   // schläft
+        ctx.restore();
+        if (Math.sin(zeit * 1.5 + g.lauf) > 0.4) {
+          ctx.font = '700 14px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.fillStyle = '#d9d3e0'; ctx.textAlign = 'center';
+          ctx.fillText('z', 16, -2 - ((zeit * 10) % 10));
+        }
+        return;
+      }
+      const flap = Math.sin(zeit * 22);
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(s * 6, -16);
+        ctx.quadraticCurveTo(s * 20, -34 - flap * 12, s * 30, -22 - flap * 14);
+        ctx.quadraticCurveTo(s * 24, -16, s * 26, -10); ctx.quadraticCurveTo(s * 16, -14, s * 6, -8); ctx.closePath();
+        fuelle(ctx, '#57406f', true, 2.5);
+      }
+      ellipse(ctx, 0, -14, 12, 11, '#6a4f8a');
+      ctx.beginPath(); ctx.moveTo(-8, -22); ctx.lineTo(-10, -32); ctx.lineTo(-2, -24); ctx.closePath(); fuelle(ctx, '#6a4f8a', true, 2);
+      ctx.beginPath(); ctx.moveTo(8, -22); ctx.lineTo(10, -32); ctx.lineTo(2, -24); ctx.closePath(); fuelle(ctx, '#6a4f8a', true, 2);
+      auge(ctx, -4, -16, 3, 3.6, 1, 0.3); auge(ctx, 5, -16, 3, 3.6, 1, 0.3);
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-3, -9); ctx.lineTo(-1, -5); ctx.lineTo(1, -9); ctx.fill();
     },
   },
 };
@@ -797,9 +863,9 @@ export function zeichneVorschau(canvas, art, zeit = 0) {
     ctx.restore();
     return;
   }
-  if (art === 'distel') {
+  if (art === 'distel' || art === 'kristall') {
     const s = Math.min(2, (h - 6) / 50);
-    ctx.save(); ctx.translate(w / 2 - 24 * s, h - 4 - 48 * s); ctx.scale(s, s); malDistel(ctx); ctx.restore();
+    ctx.save(); ctx.translate(w / 2 - 24 * s, h - 4 - 48 * s); ctx.scale(s, s); (art === 'kristall' ? malKristall : malDistel)(ctx); ctx.restore();
     return;
   }
   const typ = GEGNER[art];

@@ -17,7 +17,7 @@ import { richteHausknopfEin } from '../../js/hausknopf.js';
 import { erstelleSteuerung } from '../../js/input.js';
 import { profil } from '../../js/profile.js';
 import { richteVollbildEin } from '../../js/vollbild.js';
-import { T, DISTEL_INFO, HELFER_INFO, FEDER_HOEHE, zeichneFeder, ladeLevel, feld, istFest, zeichneKacheln, zeichneHintergrund, zeichneDeko, zeichneZiel, zeichneHecke } from './welt.js';
+import { T, DISTEL_INFO, KRISTALL_INFO, HELFER_INFO, FEDER_HOEHE, zeichneFeder, ladeLevel, feld, istFest, zeichneKacheln, zeichneHintergrund, zeichneDeko, zeichneZiel, zeichneHecke } from './welt.js';
 import { abkuehlungAn, neuerHeld, bewegeHeld, angreifen, schwertBereich, zeichneHeld, zeichneJunge, zeichnePfeil, HELD_TIPPS, STUFEN,
   ausStufe, stufeVon, wechseln, verliereAusruestung, naechsteAusruestung, nimmAusruestung } from './held.js';
 import { GEGNER, BOSS_INFOS, neuerBoss, bewegeBoss, bossOben, bossKoerper, bossGefaehrlich, bossGetroffen, zeichneBoss, zeichneGeschoss, zeichneVorschau, stern } from './gegner.js';
@@ -28,6 +28,7 @@ import LEVEL_1 from './level/level-1.js';
 import LEVEL_2 from './level/level-2.js';
 import LEVEL_3 from './level/level-3.js';
 import LEVEL_4 from './level/level-4.js';
+import LEVEL_5 from './level/level-5.js';
 
 const HELD_NAME = 'Theo';             // Name des Jungen – hier änderbar
 const SCHRITT = 1 / 120;              // Physik rechnet 120-mal pro Sekunde
@@ -39,7 +40,7 @@ const LEVELS = [
   { nummer: 2, welt: 'Wiese', name: 'Pusteblumen-Hügel', farbe: '#d9f5b0', def: LEVEL_2 },
   { nummer: 3, welt: 'Wald', name: 'Der Flüsterwald', farbe: '#9fd6a0', def: LEVEL_3 },
   { nummer: 4, welt: 'Wald', name: 'Pilzdorf', farbe: '#c7e6a3', def: LEVEL_4 },
-  { nummer: 5, welt: 'Untergrund', name: 'Die Wurzelhöhlen', farbe: '#c9b7a3' },
+  { nummer: 5, welt: 'Untergrund', name: 'Die Wurzelhöhlen', farbe: '#c9b7a3', def: LEVEL_5 },
   { nummer: 6, welt: 'Strand', name: 'Sandburg-Strand', farbe: '#ffe7a8' },
   { nummer: 7, welt: 'Strand', name: 'Die Kokos-Küste', farbe: '#ffd98a' },
   { nummer: 8, welt: 'Unterwasser', name: 'Das Blubbermeer', farbe: '#a8dcf5' },
@@ -190,7 +191,7 @@ function starteLevel(nr, ausruestung = {}, neuerVersuch = false, zwischen = null
   gegner = welt.gegner.map((g) => machGegner(g.art, g.x, g.y));
   // Hinweis-Schilder (tipps in der Level-Datei): stehen auf dem Boden der Spalte
   welt.schilder = (eintrag.def.tipps ?? []).map((t) => {
-    let fy = 0;
+    let fy = t.y !== undefined ? t.y + 1 : 0;          // in Höhlen: Zeile angeben (Decke!)
     while (fy < welt.hoehe && !istFest(feld(welt, t.x, fy))) fy++;
     return { x: t.x * T + T / 2, y: fy * T, text: t.text };
   });
@@ -201,6 +202,7 @@ function starteLevel(nr, ausruestung = {}, neuerVersuch = false, zwischen = null
   arenaAktiv = false; bossWeg = false; zielUhr = 0;
   if (zwischen) setzeFort(zwischen);
   kam.x = 0;
+  kam.y = spiel.held.y + spiel.held.h / 2 - SICHT_H * 0.72;
   kameraFolgen(1);
   hudAktualisieren(true);
   document.getElementById('hud').hidden = false;
@@ -293,11 +295,12 @@ function schritt(dt) {
     const fest = (x) => { const c = feld(welt, Math.floor(x / T), fy); return istFest(c) || c === '-'; };
     if (fest(held.x - 20) && fest(held.x + held.w + 20)) sicher = { x: held.x, y: held.y };
   }
-  if (!gesehen.has('distel') && modus === 'spiel') {
+  const stachelArt = welt.def.welt === 'hoehle' ? 'kristall' : 'distel';
+  if (!gesehen.has(stachelArt) && modus === 'spiel') {
     const x0 = Math.floor((kam.x + 60) / T), x1 = Math.floor((kam.x + sichtB - 60) / T);
     for (let fx = x0; fx <= x1; fx++) {
       for (let fy = 0; fy < welt.hoehe; fy++) {
-        if (welt.karte[fy][fx] === '^') { entdeckt('distel', fx * T + T / 2, fy * T); fx = x1 + 1; break; }
+        if (welt.karte[fy][fx] === '^') { entdeckt(stachelArt, fx * T + T / 2, fy * T); fx = x1 + 1; break; }
       }
     }
   }
@@ -747,7 +750,15 @@ function kameraFolgen(dt) {
     if (max < min) min = max = (welt.arena.von + welt.arena.bis - sichtB) / 2;
   }
   kam.x = Math.max(min, Math.min(max, kam.x));
-  kam.y = welt.pxHoehe - SICHT_H;
+  // Hoch und runter: Bei hohen Karten (z. B. Höhlen) läuft die Kamera mit.
+  const unten = Math.max(0, welt.pxHoehe - SICHT_H);
+  // Ruhezone: Die Kamera bewegt sich erst, wenn Theo zu weit oben oder unten im Bild ist.
+  const mitteY = held.y + held.h / 2;
+  let zielY = kam.y;
+  if (mitteY - kam.y > SICHT_H * 0.72) zielY = mitteY - SICHT_H * 0.72;
+  else if (mitteY - kam.y < SICHT_H * 0.35) zielY = mitteY - SICHT_H * 0.35;
+  kam.y += (zielY - kam.y) * Math.min(1, dt * 6);
+  kam.y = Math.max(0, Math.min(unten, kam.y));
 }
 
 // ============================================================
@@ -1093,7 +1104,7 @@ function schild(ctx, s, held) {
   ctx.font = '700 24px Fredoka, ui-rounded, system-ui, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff4d6';
   ctx.fillText('?', x, y - 56);
-  const nah = Math.abs(held.x + held.w / 2 - x) < 3.5 * T;
+  const nah = Math.abs(held.x + held.w / 2 - x) < 3.5 * T && Math.abs(held.y + held.h - y) < 3 * T;
   if (!nah) return;
   // Sprechblase mit Zeilenumbruch
   ctx.font = '600 17px Fredoka, ui-rounded, system-ui, sans-serif';
@@ -1147,7 +1158,7 @@ function schirmchen(ctx, x, y, zeit) {
 const LEXIKON = [
   { art: 'stufe1', gruppe: 'Ausrüstung' }, { art: 'stufe2', gruppe: 'Ausrüstung' }, { art: 'stufe3', gruppe: 'Ausrüstung' },
   ...Object.keys(GEGNER).map((art) => ({ art, gruppe: 'Gegner' })),
-  { art: 'distel', gruppe: 'Gefahren' },
+  { art: 'distel', gruppe: 'Gefahren' }, { art: 'kristall', gruppe: 'Gefahren' },
   { art: 'pusteblume', gruppe: 'Helfer' }, { art: 'sprungpilz', gruppe: 'Helfer' },
   { art: 'maulwurf', gruppe: 'Endgegner' }, { art: 'eule', gruppe: 'Endgegner' },
 ];
@@ -1158,7 +1169,7 @@ function eintragText(art) {
     return { titel: t.titel, html: `<p>${t.text}</p>` };
   }
   const helfer = !!HELFER_INFO[art];
-  const info = BOSS_INFOS[art] ? BOSS_INFOS[art] : art === 'distel' ? DISTEL_INFO : HELFER_INFO[art] ?? GEGNER[art].info;
+  const info = BOSS_INFOS[art] ? BOSS_INFOS[art] : art === 'distel' ? DISTEL_INFO : art === 'kristall' ? KRISTALL_INFO : HELFER_INFO[art] ?? GEGNER[art].info;
   return {
     titel: info.name,
     html: `<dl>
@@ -1368,6 +1379,6 @@ requestAnimationFrame(schleife);
 window.jumprun = {
   spiel, starteLevel,
   get modus() { return modus; }, get kam() { return kam; }, get boss() { return boss; },
-  allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'eule', 'distel', 'pusteblume', 'sprungpilz', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
+  allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'eule', 'distel', 'kristall', 'pusteblume', 'sprungpilz', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
   get herzen() { return herzen; }, get gegner() { return gegner; }, set herzen(v) { herzen = v; },
 };
