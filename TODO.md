@@ -47,3 +47,9 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 
 - [ ] Auf dem iPad testen: Ist die niederländische Stimme da (Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Niederländisch)? Fehlt sie, zeigt das Modul einen Hinweis.
 - [ ] Wörter und Sätze einmal von jemandem gegenlesen lassen, der gut Niederländisch kann.
+
+## Spanisch
+
+- [x] Modul mit 8 Bereichen, 34 Themen und der Übung „el oder la?“.
+- [ ] Auf dem iPad testen: Ist eine spanische Stimme da (Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Spanisch)?
+- [ ] Wörter und Sätze einmal von jemandem prüfen lassen, der gut Spanisch kann.
