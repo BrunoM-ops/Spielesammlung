@@ -56,5 +56,5 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 
 ## Darts, Billard, Kicker
 
-- [ ] Auf dem iPad testen: Wackelt die Hand beim Darts in „Leicht“ wenig genug? Ist der Kraft-Regler beim Billard gut zu treffen? Ist der Kicker-Computer in „Leicht“ schlagbar?
-- [ ] Ideen für später: Billard mit angesagtem Loch, Kicker-Turnier, Darts mit selbst ausrechnen statt Anzeige.
+- [ ] Auf dem iPad testen: Wackelt die Hand beim Darts in „Leicht“ wenig genug? Lässt sich der Queue beim Billard gut greifen und zurückziehen, auch am Snooker-Tisch? Passen die sechs Billard-Gegner in ihrer Stärke? Ist der Kicker-Computer in „Leicht“ schlagbar?
+- [ ] Ideen für später: Billard mit Effet (Weiße seitlich anspielen) und 14/1 endlos, Kicker-Turnier, Darts mit selbst ausrechnen statt Anzeige.

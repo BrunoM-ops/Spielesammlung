@@ -1,13 +1,17 @@
 // ============================================================
-//  BILLARD – Ablauf und Bedienung
+//  BILLARD – Ablauf und Bedienung (Pool und Snooker)
 //
 //  Start- und Speicherformat: siehe js/minispiele/rahmen.js
-//    eigene Einstellungen: { spiel: 'jagd' | 'acht', anzahl: 6 | 10 | 15 }
-//    bestes: raeumen-6 / raeumen-10 / raeumen-15 (Stöße, je weniger desto besser)
+//    eigene Einstellungen: { tisch: 'pool' | 'snooker', spiel: 'jagd' | 'acht' | 'neun', anzahl: 6 | 10 | 15,
+//      rote: 6 | 10 | 15, regelnAcht, regelnNeun, regelnSnooker: 'einfach' | 'kneipe' | 'turnier',
+//      computer: Gegner aus computer.js, hilfeWeg, hilfeAbprall: true | false }
+//    bestes: raeumen-6 / raeumen-10 / raeumen-15 (Stöße, je weniger desto besser), snooker-serie (Punkte)
 //
-//  Bedienung: auf den Tisch zeigen = zielen, Kraft-Regler ziehen und loslassen = stoßen.
-//  Darf man die weiße Kugel verschieben, zieht man sie mit dem Finger.
-//  Tastatur/Gamepad: links/rechts zielen, hoch/runter Kraft, ok stößt.
+//  Bedienung: zielen, dann den Queue zurückziehen und loslassen.
+//    Finger: auf den Tisch zeigen = zielen, Queue anfassen und ziehen (oder den Queue neben dem Tisch)
+//    Maus:   bewegen = zielen, drücken und zurückziehen, Mausrad = fein zielen
+//    Tastatur/Gamepad: links/rechts zielen, hoch/runter fein, ok halten = zurückziehen, loslassen = stoßen,
+//                      extra = weiße Kugel verschieben, wechseln = Loch für die 8 ansagen
 // ============================================================
 
 import { erstelleRahmen } from '../../js/minispiele/rahmen.js';
@@ -15,50 +19,78 @@ import { ton, rauschen } from '../../js/minispiele/klang.js';
 import * as P from './physik.js';
 import * as G from './regeln.js';
 import * as O from './optiken.js';
+import { GEGNER, computerStoss, computerWahl, vorschlagLoch } from './computer.js';
+import { hilfeSeiten } from './erklaerung.js';
 
 const $ = (id) => document.getElementById(id);
+const ZUG = 42;               // so weit (Tisch-Maß) zieht man den Queue für volle Kraft zurück
+const AB = 0.04;              // darunter ist es kein Stoß, sondern Abbrechen
 
 let p = null;                 // laufende Partie
-let phase = 'zielen';         // zielen | queue (stößt zu) | rollt | pause | computer
+let phase = 'zielen';         // zielen | queue (stößt zu) | rollt | pause | computer | wahl
 let winkel = 0, kraft = 0;    // Zielrichtung, Kraft 0…1
-let tastenKraft = 0.4, dreht = 0;
+let dreht = 0;
 let stoss = null, vorher = [];
 let phaseZeit = 0;
 let computer = null;          // geplanter Stoß des Computers
-let finger = null;            // { id, art: 'zielen' | 'weisse' }
+let finger = null;            // { id, art: 'zielen' | 'weisse' | 'ziehen', ab }
+let taste = null;             // Sekunden, die „ok“ schon gehalten wird
+let schiebt = false;          // weiße Kugel mit den Pfeiltasten verschieben
+let mausRuhe = null;          // nach dem Feinzielen erst wieder folgen, wenn die Maus sich richtig bewegt
+let zuletztGerechnet = 0, laeuftSeit = 0;
 let faellt = [];              // Kugeln, die gerade ins Loch fallen
 let letzterKlang = 0;
 let mitte = { x: 0, y: 0 }, s = 1, hoch = false;
 const bilder = new Map();     // Kugelnummer → { c, m, neu }
+
+const mitRegeln = { acht: 'regelnAcht', neun: 'regelnNeun', snooker: 'regelnSnooker' };
+const artVon = (e) => (e.tisch === 'snooker' ? 'snooker' : e.gegner === 'allein' ? 'raeumen' : e.spiel);
+const REGELTEXT = {
+  acht: { einfach: 'Erst alle Vollen oder Halben, dann die 8 in irgendein Loch.', kneipe: 'Die 8 muss ins gegenüberliegende Loch. Nach einem Foul: zwei Stöße.', turnier: 'Loch für die 8 ansagen, und eine Kugel muss an die Bande.' },
+  neun: { einfach: 'Immer zuerst die kleinste Zahl treffen. Wer die 9 versenkt, gewinnt.', turnier: 'Dazu: Eine Kugel muss an die Bande, drei Fouls hintereinander verlieren.' },
+  snooker: { einfach: 'Rot, Farbe, Rot, Farbe … Fouls bringen dem anderen Punkte.', turnier: 'Dazu: Nach einem Foul darf der andere nochmal stoßen oder zurücklegen.' },
+};
+const regelZeile = (art, namen) => ({
+  id: mitRegeln[art], titel: 'Regeln', wenn: (e) => artVon(e) === art && e.gegner !== 'allein',
+  optionen: () => namen, text: (e) => REGELTEXT[art][e[mitRegeln[art]]],
+});
+const EINFACH = ['einfach', 'Einfach'], TURNIER = ['turnier', 'Turnier'];
 
 const r = erstelleRahmen({
   gameId: 'billard',
   name: 'Billard',
   untertitel: { comic: 'Kugeln, Löcher, Queue', edel: 'Der grüne Tisch', dos: 'BILLARD.EXE' },
   gegner: ['allein', 'computer', 'zuzweit'],
-  stufeImmer: true,
-  stufenText: (e) => (e.gegner === 'computer' ? 'So viel Zielhilfe bekommst du – und so gut spielt der Computer.' : 'Leicht: lange Ziellinie. Schwer: fast keine Hilfe.'),
-  standard: { spiel: 'jagd', anzahl: 10 },
+  ohneStufe: true,
+  computer: (e) => GEGNER[e.computer] ?? GEGNER.mia,
+  siegSterne: (e) => (GEGNER[e.computer] ?? GEGNER.mia).sterne,
+  standard: { tisch: 'pool', spiel: 'acht', anzahl: 10, rote: 6, regelnAcht: 'einfach', regelnNeun: 'einfach', regelnSnooker: 'einfach', computer: 'mia', hilfeWeg: true, hilfeAbprall: true },
   menue: [
     {
-      id: 'spiel', titel: 'Spiel', wenn: (e) => e.gegner !== 'allein',
-      optionen: () => [['jagd', 'Kugeljagd'], ['acht', '8-Ball']],
-      text: (e) => (e.spiel === 'jagd' ? 'Jede versenkte Kugel zählt einen Punkt.' : 'Erst alle Vollen oder Halben, dann die schwarze 8.'),
+      id: 'computer', titel: 'Wer?', wenn: (e) => e.gegner === 'computer',
+      optionen: () => Object.entries(GEGNER).map(([id, g]) => [id, `${g.symbol} ${g.name}`, '★'.repeat(g.sterne)]),
+      text: (e) => GEGNER[e.computer]?.text,
+    },
+    { id: 'tisch', titel: 'Tisch', optionen: () => [['pool', 'Pool-Billard'], ['snooker', 'Snooker']] },
+    { id: 'spiel', titel: 'Spiel', wenn: (e) => e.tisch === 'pool' && e.gegner !== 'allein', optionen: () => [['jagd', 'Kugeljagd'], ['acht', '8-Ball'], ['neun', '9-Ball']] },
+    regelZeile('acht', [EINFACH, ['kneipe', 'Kneipe'], TURNIER]),
+    regelZeile('neun', [EINFACH, TURNIER]),
+    regelZeile('snooker', [EINFACH, TURNIER]),
+    {
+      id: 'anzahl', titel: 'Kugeln', wenn: (e) => ['raeumen', 'jagd'].includes(artVon(e)),
+      optionen: () => [[6, '6'], [10, '10'], [15, '15']],
+      text: (e) => (e.gegner === 'allein' ? 'Räum den Tisch mit möglichst wenig Stößen leer.' : 'Jede versenkte Kugel zählt einen Punkt.'),
     },
     {
-      id: 'anzahl', titel: 'Kugeln', wenn: (e) => e.gegner === 'allein' || e.spiel === 'jagd',
-      optionen: () => [[6, '6'], [10, '10'], [15, '15']],
-      text: (e) => (e.gegner === 'allein' ? 'Räum den Tisch mit möglichst wenig Stößen leer.' : ''),
+      id: 'rote', titel: 'Rote', wenn: (e) => e.tisch === 'snooker',
+      optionen: () => [[6, '6', 'kurz'], [10, '10', 'mittel'], [15, '15', 'wie die Profis']],
+      text: (e) => (e.gegner === 'allein' ? 'Räum ab und schaff eine möglichst hohe Serie.' : ''),
     },
+    { id: 'hilfe', titel: 'Hilfen', schalter: [['hilfeWeg', 'Weiße Kugel'], ['hilfeAbprall', 'Abprallen']] },
   ],
-  anleitung: () => [
-    '<b>Zielen:</b> Zeig mit dem Finger auf den Tisch. Die Linie zeigt, wohin die weiße Kugel rollt. Je weiter weg der Finger, desto genauer. Mit den Dreh-Knöpfen geht es ganz fein.',
-    '<b>Stoßen:</b> Zieh den Kraft-Regler auf und lass los. Schiebst du ihn ganz zurück, passiert nichts.',
-    '<b>Nochmal dran:</b> Versenkst du eine richtige Kugel, darfst du weiterspielen.',
-    '<b>Foul:</b> Fällt die weiße Kugel ins Loch oder triffst du zuerst die falsche (oder gar keine), darf der andere die Weiße mit dem Finger hinlegen, wo er will.',
-    '<b>8-Ball:</b> Die erste versenkte Kugel nach dem Anstoß bestimmt, wer die Vollen (1–7) und wer die Halben (mit Streifen) hat. Die schwarze 8 kommt ganz zum Schluss. Fällt sie zu früh, hast du verloren!',
-  ],
-  bestes: [['raeumen-6', 'Abräumen, 6 Kugeln (Stöße)'], ['raeumen-10', 'Abräumen, 10 Kugeln (Stöße)'], ['raeumen-15', 'Abräumen, 15 Kugeln (Stöße)']],
+  anleitung: () => [],
+  hilfeSeiten,
+  bestes: [['raeumen-6', 'Abräumen, 6 Kugeln (Stöße)'], ['raeumen-10', 'Abräumen, 10 Kugeln (Stöße)'], ['raeumen-15', 'Abräumen, 15 Kugeln (Stöße)'], ['snooker-serie', 'Snooker allein, höchste Serie (Punkte)']],
   klang(art, optik, v = 1) {
     const dos = optik === 'dos';
     if (art === 'kugel') { if (dos) ton({ freq: 1500, dauer: 0.025, typ: 'square', laut: 0.02 + 0.05 * v }); else { ton({ freq: 2100, bis: 1500, dauer: 0.035, laut: 0.03 + 0.18 * v }); rauschen({ freq: 3600, dauer: 0.02, laut: 0.03 + 0.16 * v }); } }
@@ -68,21 +100,30 @@ const r = erstelleRahmen({
     else if (art === 'foul') ton({ freq: 200, bis: 120, dauer: 0.35, typ: dos ? 'square' : 'sawtooth', laut: 0.06 });
   },
   vorschau() {
-    p = G.neuePartie({ art: 'acht', spieler: 2 });
+    const art = r.einst.tisch === 'snooker' ? 'snooker' : r.einst.spiel === 'neun' && r.einst.gegner !== 'allein' ? 'neun' : 'acht';
+    p = G.neuePartie({ art, spieler: 2, rote: 15 });
     bilder.clear();
     faellt = [];
     phase = 'pause';
-    $('kraft').hidden = true;
+    $('kraft').hidden = $('wahl').hidden = true;
   },
   neu() {
-    const art = r.einst.gegner === 'allein' ? 'raeumen' : r.einst.spiel;
-    p = G.neuePartie({ art, anzahl: r.einst.anzahl, spieler: r.spieler.length });
+    const e = r.einst, art = artVon(e);
+    p = G.neuePartie({ art, regeln: r.spieler.length > 1 ? e[mitRegeln[art]] : 'einfach', anzahl: e.anzahl, rote: e.rote, spieler: r.spieler.length });
     beginne();
-    r.melde(r.spieler.length > 1 ? `${r.name(0)} beginnt` : 'Anstoß!', 'Die weiße Kugel darfst du vorher verschieben.', 1.8);
+    r.melde(r.spieler.length > 1 ? `${r.name(0)} beginnt` : 'Anstoß!', 'Zielen, Queue zurückziehen, loslassen. Die Weiße darfst du vorher verschieben.', 2.6);
   },
-  merke: () => (p && !p.ende && phase !== 'rollt' && phase !== 'queue' ? p : null),
-  setzeFort(d) { p = d; beginne(); },
-  kurz: (d) => (d.art === 'raeumen' ? `Abräumen · ${d.stoesse} Stöße` : d.art === 'jagd' ? `Kugeljagd · ${d.punkte.join(' : ')}` : '8-Ball'),
+  merke: () => (p && !p.ende && phase !== 'rollt' && phase !== 'queue' && phase !== 'pause' ? p : null),
+  setzeFort(d) {
+    p = d;
+    // Partien aus der ersten Fassung kennen die neuen Felder noch nicht
+    p.regeln ??= 'einfach';
+    p.wahl ??= null;
+    if (p.art === 'acht') { p.letztesLoch ??= [null, null]; p.extra ??= 0; p.ansage ??= null; }
+    P.setzeTisch(G.tischFuer(p.art));
+    beginne();
+  },
+  kurz: (d) => ({ raeumen: `Abräumen · ${d.stoesse} Stöße`, jagd: `Kugeljagd · ${d.punkte.join(' : ')}`, acht: '8-Ball', neun: '9-Ball', snooker: `Snooker · ${d.punkte.join(' : ')}` }[d.art]),
   rechne,
   zeichne,
   groesse,
@@ -91,7 +132,7 @@ const r = erstelleRahmen({
 function beginne() {
   bilder.clear();
   faellt = [];
-  finger = computer = null;
+  finger = regler = taste = computer = null;
   setzeKraft(0);
   $('kraft').hidden = false;
   naechsterStoss();
@@ -99,8 +140,11 @@ function beginne() {
 
 function naechsterStoss() {
   phaseZeit = 0;
-  phase = r.istComputer(p.amZug) ? 'computer' : 'zielen';
   computer = null;
+  taste = null;
+  schiebt = false;
+  phase = p.wahl ? 'wahl' : r.istComputer(p.amZug) ? 'computer' : 'zielen';
+  if (phase === 'zielen' && G.aufAcht(p) && p.regeln === 'turnier') p.ansage ??= vorschlagLoch(p);
   const w = G.weisse(p);
   // Vorschlag: auf die nächste erlaubte Kugel zielen
   const ziele = G.erlaubte(p);
@@ -109,19 +153,66 @@ function naechsterStoss() {
     const n = ziele.reduce((a, b) => (Math.hypot(b.x - w.x, b.y - w.y) < Math.hypot(a.x - w.x, a.y - w.y) ? b : a));
     winkel = Math.atan2(n.y - w.y, n.x - w.x);
   }
+  zeigeWahl();
   zeigeStand();
 }
 
 function zeigeStand() {
   $('kraft').classList.toggle('aus', phase !== 'zielen');
+  const punkt = (n) => `<i style="background:${n > 8 && n < 16 ? `linear-gradient(#fff 25%, ${O.kugelFarbe(n)} 25% 75%, #fff 75%)` : O.kugelFarbe(n)}"></i>`;
   if (p.art === 'raeumen') { r.zeigeStand([{ wert: p.stoesse, klein: 'Stöße' }]); return; }
   r.zeigeStand(p.punkte.map((x, i) => {
+    const dran = i === p.amZug;
     if (p.art === 'jagd') return { wert: x, klein: x === 1 ? 'Kugel' : 'Kugeln' };
+    if (p.art === 'neun') {
+      const n = G.erlaubte(p)[0]?.n;
+      return { wert: dran && n ? `Zuerst ${n}` : '', klein: p.regeln === 'turnier' && p.fouls[i] ? `${p.fouls[i]}. Foul` : '', bild: dran && n ? `<span class="kugeln immer">${punkt(n)}</span>` : '' };
+    }
+    if (p.art === 'snooker') {
+      const farben = p.freiball ? [31, 22, 23, 24, 25, 26, 27] : p.dran === 'rot' ? [31] : p.dran === 'farbe' ? [22, 23, 24, 25, 26, 27] : [20 + p.dran];
+      const text = p.freiball ? 'Freiball' : p.dran === 'rot' ? 'Rot' : p.dran === 'farbe' ? 'Farbe' : G.FARBNAMEN[p.dran] ?? '';
+      return { wert: x, klein: dran && !p.ende ? text + (p.serie ? ` · Serie ${p.serie}` : '') : '', bild: dran && !p.ende ? `<span class="kugeln immer">${farben.map(punkt).join('')}</span>` : '' };
+    }
     const rest = G.restVon(p, i), g = p.gruppen[i];
-    const punkt = (n) => `<i style="background:${n > 8 ? `linear-gradient(#fff 25%, ${O.kugelFarbe(n)} 25% 75%, #fff 75%)` : O.kugelFarbe(n)}"></i>`;
     return { wert: g ? rest.length || '8' : '–', klein: !g ? '' : !rest.length ? 'jetzt die 8!' : g === 'voll' ? 'Volle' : 'Halbe', bild: `<span class="kugeln">${rest.map((k) => punkt(k.n)).join('')}</span>` };
-  }), p.amZug);
+  }), p.punkte.length > 1 ? p.amZug : -1);
 }
+
+// ---------- Entscheidung nach einem Foul ----------
+const WAHLTEXT = {
+  selbst: () => 'Selbst spielen',
+  nochmal: () => `${r.name(1 - p.amZug)} nochmal`,
+  zurueck: () => 'Zurücklegen, nochmal',
+  neu: () => 'Neu aufbauen',
+};
+let wahlNr = 0;
+function zeigeWahl() {
+  const an = phase === 'wahl' && !r.istComputer(p.amZug);
+  $('wahl').hidden = !an;
+  if (!an) return;
+  wahlNr = 0;
+  $('wahl').innerHTML = '<span></span>' + p.wahl.optionen.map((o) => `<button type="button" data-wahl="${o}"></button>`).join('');
+  $('wahl').firstChild.textContent = `${r.name(p.amZug)}, was möchtest du?`;
+  $('wahl').querySelectorAll('button').forEach((b) => { b.textContent = WAHLTEXT[b.dataset.wahl](); });
+  markiereWahl(0);
+}
+function markiereWahl(schritt) {
+  const alle = [...$('wahl').querySelectorAll('button')];
+  wahlNr = (wahlNr + schritt + alle.length) % alle.length;
+  alle.forEach((b, i) => b.classList.toggle('gewaehlt', i === wahlNr));
+}
+function waehle(was) {
+  const wer = r.name(p.amZug), pc = r.istComputer(p.amZug);
+  if (pc && was !== 'selbst') r.melde({ nochmal: `${wer}: „Du nochmal!“`, zurueck: `${wer}: „Zurücklegen, bitte!“`, neu: `${wer} baut neu auf` }[was], was === 'zurueck' ? 'Du versuchst denselben Stoß noch einmal.' : '', 2.2);
+  G.entscheide(p, was);
+  if (was === 'neu') bilder.clear();
+  naechsterStoss();
+  r.merke();
+}
+$('wahl').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-wahl]');
+  if (b && phase === 'wahl' && r.modus === 'spiel') waehle(b.dataset.wahl);
+});
 
 // ============================================================
 //  AUFTEILUNG: im Hochformat steht der Tisch senkrecht
@@ -151,57 +242,106 @@ function zumSchirm(x, y) {
 //  BEDIENUNG
 // ============================================================
 const bereit = () => r.modus === 'spiel' && phase === 'zielen' && p && !p.ende;
+const nah = (t, x, y, d) => Math.hypot(t.x - x, t.y - y) < d;
+
+/** Liegt der Punkt auf dem Queue (hinter der weißen Kugel)? */
+function amQueue(t) {
+  const w = G.weisse(p), dx = t.x - w.x, dy = t.y - w.y;
+  const hinten = -(dx * Math.cos(winkel) + dy * Math.sin(winkel)), quer = Math.abs(dx * Math.sin(winkel) - dy * Math.cos(winkel));
+  return nah(t, w.x, w.y, 6) || (hinten > 0 && quer < 8);
+}
+function artDesGriffs(t, maus) {
+  const w = G.weisse(p);
+  if (p.frei && nah(t, w.x, w.y, maus ? P.R * 1.3 : 7)) return 'weisse';
+  if (G.aufAcht(p) && p.regeln === 'turnier') {
+    const i = P.LOECHER.findIndex((l) => nah(t, l.x, l.y, 9));
+    if (i >= 0) { p.ansage = i; r.klinge('klick'); r.merke(); return 'loch'; }
+  }
+  return maus || amQueue(t) ? 'ziehen' : 'zielen';
+}
 
 r.leinwand.addEventListener('pointerdown', (e) => {
-  if (!bereit() || finger) return;
-  const t = zumTisch(e.clientX, e.clientY), w = G.weisse(p);
-  finger = { id: e.pointerId, art: p.frei && Math.hypot(t.x - w.x, t.y - w.y) < 7 ? 'weisse' : 'zielen' };
+  const maus = e.pointerType === 'mouse';
+  document.body.classList.toggle('mit-maus', maus);
+  if (!bereit() || finger || regler || taste !== null) return;
+  if (maus && e.button !== 0) return;
+  const t = zumTisch(e.clientX, e.clientY);
+  const art = artDesGriffs(t, maus);
+  finger = { id: e.pointerId, art, ab: t };
   try { r.leinwand.setPointerCapture(e.pointerId); } catch { /* egal */ }
-  bewege(t);
+  if (art === 'zielen') bewege(t);
 });
 r.leinwand.addEventListener('pointermove', (e) => {
-  if (finger?.id === e.pointerId && bereit()) bewege(zumTisch(e.clientX, e.clientY));
+  if (!bereit()) return;
+  const t = zumTisch(e.clientX, e.clientY);
+  if (finger?.id === e.pointerId) bewege(t);
+  else if (e.pointerType === 'mouse' && !finger && !regler && taste === null && !e.buttons) {
+    document.body.classList.add('mit-maus');
+    if (mausRuhe && Math.hypot(e.clientX - mausRuhe.x, e.clientY - mausRuhe.y) < 12) return;
+    mausRuhe = null;
+    ziele(t);
+  }
 });
-for (const art of ['pointerup', 'pointercancel']) {
-  r.leinwand.addEventListener(art, (e) => {
-    if (finger?.id !== e.pointerId) return;
-    if (finger.art === 'weisse') r.merke();
-    finger = null;
-  });
+r.leinwand.addEventListener('pointerup', (e) => {
+  if (finger?.id !== e.pointerId) return;
+  const { art } = finger;
+  finger = null;
+  if (art === 'weisse') r.merke();
+  else if (art === 'ziehen') loslassen();
+});
+r.leinwand.addEventListener('pointercancel', (e) => {
+  if (finger?.id !== e.pointerId) return;
+  finger = null;
+  setzeKraft(0);
+});
+r.leinwand.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (!bereit() || finger) return;
+  mausRuhe = { x: e.clientX, y: e.clientY };
+  winkel += Math.sign(e.deltaY || e.deltaX) * 0.0025;
+}, { passive: false });
+
+function ziele(t) {
+  const w = G.weisse(p);
+  if (!nah(t, w.x, w.y, 5)) winkel = Math.atan2(t.y - w.y, t.x - w.x);
 }
 function bewege(t) {
   const w = G.weisse(p);
   if (finger.art === 'weisse') {
     if (G.platzFrei(p, t.x, t.y)) { w.x = t.x; w.y = t.y; }
-  } else if (Math.hypot(t.x - w.x, t.y - w.y) > 5) winkel = Math.atan2(t.y - w.y, t.x - w.x);
+  } else if (finger.art === 'zielen') ziele(t);
+  else if (finger.art === 'ziehen') setzeKraft(((finger.ab.x - t.x) * Math.cos(winkel) + (finger.ab.y - t.y) * Math.sin(winkel)) / ZUG);
+}
+/** Queue losgelassen: stoßen, oder abbrechen, wenn er kaum zurückgezogen ist. */
+function loslassen(mindestens = AB) {
+  if (bereit() && kraft > mindestens) stosse(); else setzeKraft(0);
 }
 
-// Kraft-Regler: ziehen und loslassen
+// Der Queue neben dem Tisch: ziehen und loslassen
 let regler = null;
 function setzeKraft(k) {
   kraft = Math.max(0, Math.min(1, k));
-  const voll = `${Math.round(kraft * 100)}%`, weg = `calc(${kraft} * (100% - 26px) + 2px)`;
+  const voll = `${Math.round(kraft * 100)}%`;
   $('schiene').style.setProperty('--lang', `${hoch ? $('schiene').clientWidth : $('schiene').clientHeight}px`);
+  $('schiene').style.setProperty('--kraft', kraft);
   $('fuellung').style[hoch ? 'width' : 'height'] = voll;
   $('fuellung').style[hoch ? 'height' : 'width'] = '100%';
-  $('griff').style[hoch ? 'left' : 'top'] = weg;
-  $('griff').style[hoch ? 'top' : 'left'] = '4px';
-  $('kraft-text').textContent = kraft > 0.03 ? voll : 'Kraft';
+  $('kraft-text').textContent = kraft > 0.03 ? voll : 'Ziehen';
 }
 $('schiene').addEventListener('pointerdown', (e) => {
-  if (!bereit() || regler) return;
+  if (!bereit() || regler || finger || taste !== null) return;
   regler = { id: e.pointerId, ab: hoch ? e.clientX : e.clientY };
   try { $('schiene').setPointerCapture(e.pointerId); } catch { /* egal */ }
 });
 $('schiene').addEventListener('pointermove', (e) => {
   if (regler?.id !== e.pointerId || !bereit()) return;
   const b = $('schiene').getBoundingClientRect();
-  setzeKraft(((hoch ? e.clientX : e.clientY) - regler.ab) / ((hoch ? b.width : b.height) * 0.8));
+  setzeKraft(((hoch ? e.clientX : e.clientY) - regler.ab) / ((hoch ? b.width : b.height) * 0.7));
 });
 $('schiene').addEventListener('pointerup', (e) => {
   if (regler?.id !== e.pointerId) return;
   regler = null;
-  if (bereit() && kraft > 0.03) stosse(); else setzeKraft(0);
+  loslassen();
 });
 $('schiene').addEventListener('pointercancel', () => { regler = null; setzeKraft(0); });
 
@@ -211,18 +351,54 @@ document.querySelectorAll('[data-dreh]').forEach((k) => {
   k.addEventListener('pointerdown', () => { gehalten[k.dataset.dreh] = true; });
   for (const a of ['pointerup', 'pointercancel', 'pointerleave']) k.addEventListener(a, () => { gehalten[k.dataset.dreh] = false; });
 });
+
+// Tastatur und Gamepad. laeuftSeit: „ok“ aus dem Menü soll nicht gleich den Queue ziehen.
+const frisch = () => performance.now() - laeuftSeit < 350 || !laeuftSeit;
 r.steuerung.bei('ok', () => {
-  if (!bereit() || regler) return;
-  if (kraft < 0.03) setzeKraft(tastenKraft);        // erst zeigen, beim zweiten Mal stoßen
-  else { tastenKraft = kraft; stosse(); }
+  if (r.modus !== 'spiel' || frisch()) return;
+  if (phase === 'wahl' && !r.istComputer(p.amZug)) { waehle(p.wahl.optionen[wahlNr]); return; }
+  if (!bereit() || regler || finger) return;
+  schiebt = false;
+  taste = 0;
 });
+r.steuerung.bei('extra', () => { if (bereit() && p.frei && taste === null) { schiebt = !schiebt; r.klinge('klick'); if (!schiebt) r.merke(); } });
+r.steuerung.bei('wechseln', () => {
+  if (!bereit() || !G.aufAcht(p) || p.regeln !== 'turnier') return;
+  p.ansage = [1, 2, 5, 0, 3, 4][p.ansage ?? 0];   // einmal rundherum
+  r.klinge('klick');
+});
+for (const [a, v] of [['links', -1], ['rechts', 1]]) r.steuerung.bei(a, () => { if (r.modus === 'spiel' && phase === 'wahl' && !r.istComputer(p.amZug)) markiereWahl(v); });
+
+/** Pfeiltasten, solange man zielt. */
+function tastenZielen(dt) {
+  const g = r.steuerung.gedrueckt;
+  const quer = g('rechts') - g('links'), laengs = g('runter') - g('hoch');
+  if (schiebt) {
+    const w = G.weisse(p), v = dt * 28;
+    const [x, y] = hoch ? [-laengs * v, quer * v] : [quer * v, laengs * v];
+    if (G.platzFrei(p, w.x + x, w.y + y)) { w.x += x; w.y += y; }
+    return;
+  }
+  const dreh = Math.sign(quer + gehalten.rechts - gehalten.links);
+  dreht = dreh ? Math.min(1, dreht + dt / 1.4) : 0;
+  winkel += dreh * dt * (0.03 + 1.1 * dreht * dreht) + laengs * dt * 0.02;
+  if (taste !== null) {
+    taste += dt;
+    // Ganz hinten angekommen, geht der Queue langsam wieder vor – so kann man die Kraft wählen
+    const t = (taste / 1.6) % 2;
+    if (g('ok')) setzeKraft(t < 1 ? t : 2 - t);
+    else { const kurz = taste < 0.15; taste = null; loslassen(kurz ? 1 : AB); }
+  }
+}
 
 function stosse() {
   phase = 'queue';
   phaseZeit = 0;
   vorher = G.erlaubte(p).map((k) => k.n);
-  stoss = { erste: null, versenkt: [] };
-  finger = null;
+  G.vorDemStoss(p);
+  stoss = G.neuerStoss();
+  finger = regler = taste = null;
+  schiebt = false;
   zeigeStand();
 }
 
@@ -230,18 +406,20 @@ function stosse() {
 //  ABLAUF
 // ============================================================
 function rechne(dt) {
+  const jetzt = performance.now();
+  if (jetzt - zuletztGerechnet > 250) {
+    // Neu gestartet oder aus der Pause zurück: angefangenes Ziehen vergessen
+    laeuftSeit = jetzt;
+    if (phase === 'zielen') { finger = regler = taste = null; setzeKraft(0); }
+  }
+  zuletztGerechnet = jetzt;
   phaseZeit += dt;
   faellt = faellt.filter((f) => (f.t += dt / 0.28) < 1);
   // Liegen alle Kugeln still, drehen sie sich so, dass man die Zahlen lesen kann
   if (phase !== 'rollt') for (const [n, b] of bilder) if (n && !b.lesbar) { b.lesbar = O.zeigeZahl(b.m, n, dt); b.neu = true; }
-  if (phase === 'zielen') {
-    const g = r.steuerung.gedrueckt;
-    const dreh = (g('rechts') || gehalten.rechts ? 1 : 0) - (g('links') || gehalten.links ? 1 : 0);
-    dreht = dreh ? Math.min(1, dreht + dt / 1.4) : 0;
-    winkel += dreh * dt * (0.03 + 1.1 * dreht * dreht);
-    const mehr = g('hoch') - g('runter');
-    if (mehr) setzeKraft(Math.max(0.05, (kraft || tastenKraft) + mehr * dt * 0.55));
-  } else if (phase === 'computer') computerDenkt();
+  if (phase === 'zielen') tastenZielen(dt);
+  else if (phase === 'computer') computerDenkt();
+  else if (phase === 'wahl') { if (r.istComputer(p.amZug) && phaseZeit > 1.8) waehle(computerWahl(p)); }
   else if (phase === 'queue' && phaseZeit > 0.09) {
     const w = G.weisse(p), v = P.tempo(kraft);
     w.vx = Math.cos(winkel) * v;
@@ -265,12 +443,11 @@ function rechne(dt) {
 }
 
 function melde(art, a, b, v) {
+  G.schreibeMit(stoss, art, a, b);
   if (art === 'stoss') {
-    if (stoss.erste === null && (a.n === 0 || b.n === 0)) stoss.erste = a.n || b.n;
     if (v > 6 && performance.now() - letzterKlang > 22) { letzterKlang = performance.now(); r.klinge('kugel', Math.min(1, v / 260)); }
   } else if (art === 'bande') { if (b > 12) r.klinge('bande', Math.min(1, b / 220)); }
   else {
-    stoss.versenkt.push(a.n);
     faellt.push({ n: a.n, x: a.x, y: a.y, loch: P.LOECHER[b], t: 0 });
     r.klinge('loch');
   }
@@ -282,17 +459,22 @@ function auswerten() {
   if (p.ende) { ende(); return; }
   if (erg.foul) r.klinge('foul');
   const wechsel = p.amZug !== alterSpieler;
-  const jetzt = r.istComputer(p.amZug) ? 'Der Computer ist dran' : `${r.name(p.amZug)} ist dran`;
-  const hinlegen = p.frei && !r.istComputer(p.amZug) ? 'Du darfst die weiße Kugel verschieben.' : '';
-  if (erg.text) r.melde(erg.text, [erg.klein, wechsel ? `${jetzt}.` : '', hinlegen].filter(Boolean).join(' '), 2.4);
+  const dran = `${r.name(p.amZug)} ist dran`;
+  const mensch = !r.istComputer(p.amZug);
+  const hinlegen = p.frei && mensch ? 'Du darfst die weiße Kugel verschieben.' : '';
+  if (erg.text) r.melde(erg.text, [erg.klein, wechsel ? `${dran}.` : '', hinlegen].filter(Boolean).join(' '), 2.8);
   else if (erg.neueGruppe) r.melde(`${r.name(alterSpieler)}: die ${erg.neueGruppe === 'voll' ? 'Vollen (1–7)' : 'Halben (9–15)'}`, 'Diese Kugeln musst du versenken, dann die 8.', 2.4);
-  else if (wechsel) { r.melde(jetzt, '', 1); r.klinge('wechsel'); }
+  else if (wechsel) { r.melde(dran, '', 1); r.klinge('wechsel'); }
+  else if (erg.plus) r.melde(`+${erg.plus}`, p.serie > erg.plus ? `Serie: ${p.serie}` : '', 0.9);
+  if (mensch && !erg.foul && G.aufAcht(p) && p.regeln !== 'einfach' && G.erlaubte(p).length) {
+    r.melde('Jetzt die 8!', p.regeln === 'turnier' ? 'Tipp das Loch an, in das sie soll.' : G.achtLoch(p) === null ? '' : 'Sie muss in das leuchtende Loch.', 2.4);
+  }
   naechsterStoss();
   r.merke();
 }
 
 function ende() {
-  $('kraft').hidden = true;
+  $('kraft').hidden = $('wahl').hidden = true;
   zeigeStand();
   if (p.art === 'raeumen') {
     const n = p.kugeln.length - 1, schnitt = p.stoesse / n;
@@ -303,10 +485,19 @@ function ende() {
       bestes: { art: `raeumen-${n}`, wert: p.stoesse, kleinerIstBesser: true },
       punkte: Math.round((n * 100) / p.stoesse),
     });
+  } else if (p.art === 'snooker' && p.punkte.length === 1) {
+    const voll = (p.kugeln.length - 7) * 8 + 27, anteil = p.punkte[0] / voll;
+    r.ende({
+      sterne: anteil > 0.6 ? 3 : anteil > 0.3 ? 2 : 1,
+      titel: 'Tisch leer!',
+      zahlen: [[p.punkte[0], 'Punkte'], [p.beste[0], 'höchste Serie'], [p.stoesse, 'Stöße']],
+      bestes: { art: 'snooker-serie', wert: p.beste[0] },
+      punkte: p.punkte[0],
+    });
   } else {
     r.ende({
       sieger: p.ende.sieger, text: p.ende.grund ?? '',
-      zahlen: p.art === 'jagd' ? p.punkte.map((x, i) => [x, r.name(i)]) : p.punkte.map((_, i) => [G.restVon(p, i).length, `Rest ${r.name(i)}`]),
+      zahlen: p.art === 'neun' ? [[p.stoesse, 'Stöße']] : p.art !== 'acht' ? p.punkte.map((x, i) => [x, r.name(i)]) : p.punkte.map((_, i) => [G.restVon(p, i).length, `Rest ${r.name(i)}`]),
     });
   }
 }
@@ -316,8 +507,9 @@ function computerDenkt() {
   if (phaseZeit < 0.7) return;
   const w = G.weisse(p);
   if (!computer) {
-    computer = { ...G.computerStoss(p, r.einst.stufe), ab: winkel };
-    if (p.frei && !computer.anstoss) { w.x = computer.x; w.y = computer.y; } else if (computer.anstoss) w.y = computer.y;
+    computer = { ...computerStoss(p, r.einst.computer), ab: winkel };
+    if (p.frei) { w.x = computer.x; w.y = computer.y; }
+    if (computer.loch !== undefined && p.regeln === 'turnier') p.ansage = computer.loch;
     phaseZeit = 0.7;
     return;
   }
@@ -359,7 +551,7 @@ function zeichne(g, { optik, bw, bh, uhr }) {
   g.restore();
 
   const w = G.weisse(p);
-  const zielt = r.modus !== 'menue' && (phase === 'zielen' || phase === 'queue' || (phase === 'computer' && computer));
+  const zielt = r.modus !== 'menue' && r.modus !== 'ende' && (phase === 'zielen' || phase === 'queue' || (phase === 'computer' && computer));
   const da = p.kugeln.filter((k) => !k.weg);
   const rad = P.R * s;
   if (optik !== 'dos') {
@@ -369,9 +561,11 @@ function zeichne(g, { optik, bw, bh, uhr }) {
   if (zielt && phase === 'zielen') {
     aufTisch();
     const treff = P.strahl(p.kugeln, w.x, w.y, winkel);
-    O.zeichneZielhilfe(g, optik, w, treff, winkel, r.einst.stufe, !treff.kugel || G.erlaubte(p).includes(treff.kugel));
+    O.zeichneZielhilfe(g, optik, w, treff, winkel, { weg: r.einst.hilfeWeg, abprall: r.einst.hilfeAbprall }, !treff.kugel || G.erlaubte(p).includes(treff.kugel));
     g.restore();
   }
+  const loch = zielt ? G.achtLoch(p) : null;
+  if (loch !== null) { aufTisch(); O.zeichneLochMarke(g, optik, P.LOECHER[loch], uhr); g.restore(); }
   for (const f of faellt) {
     const t = f.t, q = zumSchirm(f.x + (f.loch.x - f.x) * t, f.y + (f.loch.y - f.y) * t), d = rad * (1 - 0.45 * t);
     g.globalAlpha = 1 - t * t;
@@ -384,7 +578,7 @@ function zeichne(g, { optik, bw, bh, uhr }) {
   }
   if (p.frei && phase === 'zielen' && r.modus === 'spiel') {
     // Die Weiße darf verschoben werden: kleine Pfeile rundherum
-    const q = zumSchirm(w.x, w.y), a = rad * (1.75 + 0.18 * Math.sin(uhr * 5));
+    const q = zumSchirm(w.x, w.y), a = rad * (1.75 + 0.18 * Math.sin(uhr * (schiebt ? 14 : 5)));
     g.fillStyle = { comic: '#ffe95c', edel: '#ffd98a', dos: '#ffff55' }[optik];
     for (let i = 0; i < 4; i++) {
       g.save(); g.translate(q.x, q.y); g.rotate((i * Math.PI) / 2);
@@ -394,7 +588,7 @@ function zeichne(g, { optik, bw, bh, uhr }) {
   if (zielt) {
     aufTisch();
     const zu = phase === 'queue' ? Math.max(0, 1 - phaseZeit / 0.09) : 1;
-    O.zeichneQueue(g, optik, w.x, w.y, winkel, kraft * 26 * zu);
+    O.zeichneQueue(g, optik, w.x, w.y, winkel, kraft * ZUG * zu);
     g.restore();
   }
 }

@@ -8,12 +8,19 @@
 // ============================================================
 
 import { merkBild, holz } from '../../js/minispiele/rahmen.js';
-import { B, H, R, LOECHER, BANDEN } from './physik.js';
+import { B, H, R, E, M, TISCH as ART, LOECHER } from './physik.js';
+import { BAULK, D_RADIUS, PUNKTE } from './regeln.js';
 
 export const RAND = 11;       // Holzrahmen um das Spielfeld
 export const KUGELFARBEN = ['#ffffff', '#ffc91f', '#2257c9', '#e0322c', '#7a3fb0', '#ff7a1a', '#1f8f4d', '#8c2331', '#1d1d22'];
 const DOSFARBEN = ['#ffffff', '#ffff55', '#5555ff', '#ff5555', '#ff55ff', '#aa5500', '#00aa00', '#aa0000', '#000000'];
-export const kugelFarbe = (n, optik = 'edel') => (optik === 'dos' ? DOSFARBEN : KUGELFARBEN)[n > 8 ? n - 8 : n];
+// Snooker: Index = Wert der Kugel (0 = weiß, 1 = rot … 7 = schwarz)
+const SNOOKERFARBEN = ['#ffffff', '#c8202a', '#ffd21f', '#128a4a', '#8a4b22', '#2460d0', '#ff8fb5', '#1d1d22'];
+const SNOOKERDOS = ['#ffffff', '#ff5555', '#ffff55', '#005a00', '#aa5500', '#5555ff', '#ff55ff', '#000000'];
+export const kugelFarbe = (n, optik = 'edel') => (n > 20
+  ? (optik === 'dos' ? SNOOKERDOS : SNOOKERFARBEN)[n > 30 ? 1 : n - 20]
+  : (optik === 'dos' ? DOSFARBEN : KUGELFARBEN)[n > 8 ? n - 8 : n]);
+const istSchwarz = (n) => n === 8 || n === 27;
 
 const TISCH = {
   comic: { filz: '#25b9b0', bande: '#1a938f', rahmen: '#ff9f43', linie: '#2b1d4a', loch: '#2b1d4a', punkt: '#fff3d1', breit: 1.1 },
@@ -49,7 +56,8 @@ export function zeichneRaum(g, optik, bw, bh) {
 /** Der Tisch im Feld-Maß (0…200 × 0…100). mass = Bildpunkte pro Einheit. */
 export function zeichneTisch(g, optik, mass) {
   const w = B + 2 * RAND + 8, h = H + 2 * RAND + 8;
-  const bild = tisch(`${optik}|${mass}`, w, h, mass, (c) => {
+  const snooker = ART === 'snooker', loch = E - 2.5 + (snooker ? 0.9 : 0);
+  const bild = tisch(`${optik}|${ART}|${mass}`, w, h, mass, (c) => {
     const f = TISCH[optik];
     c.translate(RAND + 4, RAND + 4);
     const kasten = (x, y, b, t, r) => { c.beginPath(); if (optik !== 'dos' && c.roundRect) c.roundRect(x, y, b, t, r); else c.rect(x, y, b, t); };
@@ -88,15 +96,17 @@ export function zeichneTisch(g, optik, mass) {
     // Kopflinie und Fußpunkt
     c.strokeStyle = 'rgba(255,255,255,.28)';
     c.lineWidth = 0.4;
-    c.beginPath(); c.moveTo(50, 0); c.lineTo(50, H); c.stroke();
+    if (snooker) c.strokeStyle = 'rgba(255,255,255,.5)';
+    const linie = snooker ? BAULK : 50;
+    c.beginPath(); c.moveTo(linie, 0); c.lineTo(linie, H); c.stroke();
+    if (snooker) { c.beginPath(); c.arc(BAULK, H / 2, D_RADIUS, Math.PI / 2, Math.PI * 1.5); c.stroke(); }
     c.fillStyle = 'rgba(255,255,255,.45)';
-    for (const x of [50, 146]) { c.beginPath(); c.arc(x, H / 2, 0.8, 0, 7); c.fill(); }
+    for (const o of snooker ? Object.values(PUNKTE) : [{ x: 50, y: H / 2 }, { x: 146, y: H / 2 }]) { c.beginPath(); c.arc(o.x, o.y, snooker ? 0.6 : 0.8, 0, 7); c.fill(); }
     // Banden-Kissen
     c.fillStyle = f.bande;
     c.strokeStyle = f.linie;
     c.lineWidth = f.breit * 0.7;
     c.lineJoin = 'round';
-    const E = 8.2, M = 6.6;
     const kissen = [
       [[E, 0], [B / 2 - M, 0], [B / 2 - M + 1.2, -D], [E - 4.6, -D]], [[B / 2 + M, 0], [B - E, 0], [B - E + 4.6, -D], [B / 2 + M - 1.2, -D]],
       [[0, E], [0, H - E], [-D, H - E + 4.6], [-D, E - 4.6]],
@@ -115,19 +125,19 @@ export function zeichneTisch(g, optik, mass) {
       const mitteLoch = l.x === B / 2;
       const x = mitteLoch ? l.x : l.x + Math.sign(l.x - 100) * 1.6, y = mitteLoch ? l.y - Math.sign(50 - l.y) * 1 : l.y + Math.sign(l.y - 50) * 1.6;
       c.beginPath();
-      c.arc(x, y, 5.7, 0, 7);
+      c.arc(x, y, loch, 0, 7);
       c.fillStyle = f.loch;
       c.fill();
       c.strokeStyle = optik === 'edel' ? '#c49a50' : optik === 'comic' ? '#fff3d1' : '#aaaaaa';
       c.lineWidth = optik === 'edel' ? 0.7 : 1;
       c.stroke();
-      if (optik === 'comic') { c.beginPath(); c.arc(x, y, 6.3, 0, 7); c.strokeStyle = f.linie; c.lineWidth = 0.7; c.stroke(); }
+      if (optik === 'comic') { c.beginPath(); c.arc(x, y, loch + 0.6, 0, 7); c.strokeStyle = f.linie; c.lineWidth = 0.7; c.stroke(); }
     }
     // Zielpunkte auf dem Rahmen
     c.fillStyle = f.punkt;
     const punkt = (x, y) => { c.beginPath(); c.moveTo(x, y - 1.2); c.lineTo(x + 1.2, y); c.lineTo(x, y + 1.2); c.lineTo(x - 1.2, y); c.fill(); };
-    for (const x of [25, 50, 75, 125, 150, 175]) { punkt(x, -RAND + 3.1); punkt(x, H + RAND - 3.1); }
-    for (const y of [25, 50, 75]) { punkt(-RAND + 3.1, y); punkt(B + RAND - 3.1, y); }
+    if (!snooker) for (const x of [25, 50, 75, 125, 150, 175]) { punkt(x, -RAND + 3.1); punkt(x, H + RAND - 3.1); }
+    if (!snooker) for (const y of [25, 50, 75]) { punkt(-RAND + 3.1, y); punkt(B + RAND - 3.1, y); }
   });
   g.drawImage(bild, -RAND - 4, -RAND - 4, w, h);
 }
@@ -194,7 +204,7 @@ export function maleKugel(c, n, m, optik) {
   const bild = g.createImageData(d, d);
   const p = bild.data;
   const farbe = hex(kugelFarbe(n, optik)), weiss = optik === 'edel' ? [246, 240, 222] : [255, 255, 255];
-  const zahl = n ? ziffer(n) : null;
+  const zahl = n && n <= 15 ? ziffer(n) : null;
   const comic = optik === 'comic', dos = optik === 'dos';
   const rand = comic ? 0.87 : dos ? 0.86 : 1;
   for (let py = 0; py < d; py++) {
@@ -203,14 +213,14 @@ export function maleKugel(c, n, m, optik) {
       if (q > 1) continue;
       const l = Math.sqrt(q), i = (py * d + px) * 4;
       let f;
-      if (l > rand && !(dos && n === 8)) f = comic ? [43, 29, 74] : dos ? [0, 0, 0] : weiss;
-      if (l > rand && dos && n === 8) f = [170, 170, 170];
+      if (l > rand && !(dos && istSchwarz(n))) f = comic ? [43, 29, 74] : dos ? [0, 0, 0] : n > 20 ? farbe : weiss;
+      if (l > rand && dos && istSchwarz(n)) f = [170, 170, 170];
       if (!f) {
         const z = Math.sqrt(1 - q / (rand * rand));
         const X = x / rand, Y = y / rand;
         const bx = m[0] * X + m[3] * Y + m[6] * z, by = m[1] * X + m[4] * Y + m[7] * z, bz = m[2] * X + m[5] * Y + m[8] * z;
-        f = n === 0 ? weiss : n > 8 && Math.abs(by) > 0.55 ? weiss : farbe;
-        if (n && Math.abs(bz) > 0.83) {
+        f = n === 0 ? weiss : n > 8 && n <= 15 && Math.abs(by) > 0.55 ? weiss : farbe;
+        if (zahl && Math.abs(bz) > 0.83) {
           const u = Math.floor(16 + (bx * Math.sign(bz) / 0.55) * 14), v = Math.floor(16 + (by / 0.55) * 14);
           const tinte = u >= 0 && u < 32 && v >= 0 && v < 32 ? zahl[v * 32 + u] / 255 : 0;
           f = weiss.map((w) => w * (1 - tinte) + 20 * tinte);
@@ -244,7 +254,7 @@ export function zeichneQueue(g, optik, x, y, winkel, abstand) {
     g.beginPath(); g.moveTo(a, 1.6); g.lineTo(a - lang, 1); g.lineTo(a - lang, 4.4); g.lineTo(a, 2.8); g.fill();
   }
   const teil = (von, bis, farbe) => {
-    const br = (t) => 0.62 + 1.1 * t;
+    const br = (t) => (0.62 + 1.1 * t) * (ART === 'snooker' ? 0.8 : 1);
     g.beginPath();
     g.moveTo(a - lang * von, -br(von)); g.lineTo(a - lang * bis, -br(bis)); g.lineTo(a - lang * bis, br(bis)); g.lineTo(a - lang * von, br(von));
     g.closePath();
@@ -260,30 +270,57 @@ export function zeichneQueue(g, optik, x, y, winkel, abstand) {
   g.restore();
 }
 
-export function zeichneZielhilfe(g, optik, von, treff, winkel, stufe, gut) {
+/**
+ * Die zwei Hilfen, einzeln schaltbar:
+ *   weg     Projektion der weißen Kugel: Linie und Umriss dort, wo sie zuerst trifft
+ *   abprall wohin die getroffene Kugel rollt (dick) und wohin die weiße abprallt (dünn)
+ */
+export function zeichneZielhilfe(g, optik, von, treff, winkel, { weg, abprall }, gut) {
   const f = optik === 'dos' ? '#ffffff' : 'rgba(255,255,255,.85)';
   g.save();
   g.strokeStyle = f;
-  g.lineWidth = optik === 'dos' ? 0.8 : 0.55;
-  g.setLineDash([2.4, 1.8]);
-  g.beginPath(); g.moveTo(von.x + Math.cos(winkel) * R, von.y + Math.sin(winkel) * R); g.lineTo(treff.x, treff.y); g.stroke();
-  g.setLineDash([]);
-  g.beginPath(); g.arc(treff.x, treff.y, R - 0.2, 0, 7); g.stroke();
-  if (treff.kugel) {
-    if (!gut) {
+  g.lineWidth = optik === 'dos' ? 0.8 : 0.5;
+  if (weg) {
+    g.setLineDash([2.4, 1.8]);
+    if (Math.hypot(treff.x - von.x, treff.y - von.y) > R) { g.beginPath(); g.moveTo(von.x + Math.cos(winkel) * R, von.y + Math.sin(winkel) * R); g.lineTo(treff.x, treff.y); g.stroke(); }
+    g.setLineDash([]);
+    g.beginPath(); g.arc(treff.x, treff.y, R - 0.2, 0, 7); g.stroke();
+    if (treff.kugel && !gut) {
       // falsche Kugel: ein Kreuz im Kreis
+      const k = R * 0.58;
       g.strokeStyle = optik === 'dos' ? '#ff5555' : '#ff4a4a';
       g.lineWidth = 0.9;
-      g.beginPath(); g.moveTo(treff.x - 1.8, treff.y - 1.8); g.lineTo(treff.x + 1.8, treff.y + 1.8); g.moveTo(treff.x + 1.8, treff.y - 1.8); g.lineTo(treff.x - 1.8, treff.y + 1.8); g.stroke();
-    } else if (stufe < 3) {
-      const k = treff.kugel, dx = (k.x - treff.x) / (2 * R), dy = (k.y - treff.y) / (2 * R), hilfe = stufe === 1 ? 55 : 20;
-      // höchstens bis zur Bande
-      const bis = (o, d, max) => (d > 1e-6 ? (max - o) / d : d < -1e-6 ? -o / d : Infinity);
-      const lang = Math.max(0, Math.min(hilfe, bis(k.x, dx, B), bis(k.y, dy, H)));
-      g.strokeStyle = { comic: '#ffe95c', edel: '#ffd98a', dos: '#ffff55' }[optik];
-      g.lineWidth = 0.8;
-      g.beginPath(); g.moveTo(k.x, k.y); g.lineTo(k.x + dx * lang, k.y + dy * lang); g.stroke();
+      g.beginPath(); g.moveTo(treff.x - k, treff.y - k); g.lineTo(treff.x + k, treff.y + k); g.moveTo(treff.x + k, treff.y - k); g.lineTo(treff.x - k, treff.y + k); g.stroke();
     }
   }
+  if (abprall && treff.kugel) {
+    const k = treff.kugel, dx = (k.x - treff.x) / (2 * R), dy = (k.y - treff.y) / (2 * R);
+    // höchstens bis zur Bande
+    const bis = (o, d, max) => (d > 1e-6 ? (max - o) / d : d < -1e-6 ? -o / d : Infinity);
+    const pfeil = (x, y, ax, ay, lang, dick, spitze) => {
+      const l = Math.max(0, Math.min(lang, bis(x, ax, B), bis(y, ay, H)));
+      if (l < 1) return;
+      const ex = x + ax * l, ey = y + ay * l;
+      g.lineWidth = dick;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey);
+      if (l > spitze) { g.moveTo(ex - (ax * 0.8 + ay * 0.6) * spitze, ey - (ay * 0.8 - ax * 0.6) * spitze); g.lineTo(ex, ey); g.lineTo(ex - (ax * 0.8 - ay * 0.6) * spitze, ey - (ay * 0.8 + ax * 0.6) * spitze); }
+      g.stroke();
+    };
+    const wx = Math.cos(winkel), wy = Math.sin(winkel), voll = wx * dx + wy * dy;   // 1 = ganz gerade getroffen
+    g.strokeStyle = { comic: '#ffe95c', edel: '#ffd98a', dos: '#ffff55' }[optik];
+    pfeil(k.x, k.y, dx, dy, 12 + 38 * voll, 0.8, 2.6);
+    const qx = wx - voll * dx, qy = wy - voll * dy, q = Math.hypot(qx, qy);
+    g.strokeStyle = f;
+    if (q > 0.05) pfeil(treff.x, treff.y, qx / q, qy / q, 30 * q, 0.45, 1.8);
+  }
+  g.restore();
+}
+
+/** Angesagtes Loch für die 8: ein leuchtender Ring. */
+export function zeichneLochMarke(g, optik, loch, uhr) {
+  g.save();
+  g.strokeStyle = { comic: '#ffe95c', edel: '#ffd98a', dos: '#ffff55' }[optik];
+  g.lineWidth = 1.3;
+  g.beginPath(); g.arc(loch.x, loch.y, E - 0.4 + 0.6 * Math.sin(uhr * 5), 0, 7); g.stroke();
   g.restore();
 }
