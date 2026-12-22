@@ -42,3 +42,8 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 - [x] Modul mit 24 Spielen, Tagestraining, Kopf-Check und Fortschritt.
 - [ ] Auf dem iPad testen: Passen die Startstufen für die Kinder? Welche Spiele machen Spaß, welche können weg?
 - [ ] Ideen für später: Memory zu zweit, mehr Rätsel und Wörter (`modules/brainjogging/daten.js`).
+
+## Niederländisch
+
+- [ ] Auf dem iPad testen: Ist die niederländische Stimme da (Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Niederländisch)? Fehlt sie, zeigt das Modul einen Hinweis.
+- [ ] Wörter und Sätze einmal von jemandem gegenlesen lassen, der gut Niederländisch kann.
