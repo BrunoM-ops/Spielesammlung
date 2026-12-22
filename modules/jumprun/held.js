@@ -194,7 +194,7 @@ export function angreifen(h, spiel) {
   const x = h.x + h.w / 2 + h.blick * 20, y = h.y + 26;
   const winkel = h.bogen === 2 ? [0, -0.26, 0.26] : [0];
   for (const w of winkel) {
-    spiel.pfeile.push({ x, y, vx: Math.cos(w) * 720 * h.blick, vy: Math.sin(w) * 720, w: 30, h: 8, leben: 0.85, gold: h.bogen === 2 });
+    spiel.pfeile.push({ x, y, vx: Math.cos(w) * 720 * h.blick, vy: Math.sin(w) * 720, w: 30, h: 8, leben: 1.25, gold: h.bogen === 2 });
   }
   spiel.klang('pfeil');
   verbrauche(h, 'bogen', spiel.uhr());

@@ -20,7 +20,7 @@ export default {
   untertitel: 'Welt 1 – Level 2',
   musik: 'wiese',
   tipps: [
-    { x: 235, text: 'Das Tal ist zu breit zum Springen! Spring auf die Pusteblume und halte dann die Sprungtaste gedrückt – so schwebst du ganz langsam. Mit → treibst du nach rechts.' },
+    { x: 235, text: 'Das Tal ist zu breit zum Springen! So geht es: Lauf auf die Pusteblume zu, spring drauf und halte die Sprungtaste die ganze Zeit gedrückt. Dann fliegst du besonders hoch und gleitest ganz langsam. Halte dabei → gedrückt, um nach rechts zu treiben. Die Pusteblume trägt dich, bis du landest.' },
   ],
   karte: [
     '',
