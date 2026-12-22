@@ -24,14 +24,19 @@ Offlinefähige Spiel- und Lernsammlung für das iPad. Reines HTML, CSS und JavaS
 | `modules/blockfall/` | Blockfall (Fallblock-Spiel): Klassisch, Ruhig, Sprint (20 Reihen); Halten, Vorschau, Landeplatz; drei Optiken (Comic-Baustelle, Edel, DOS); Wischen/Tippen oder Touch-Knöpfe |
 | `modules/mensch/` | Mensch ärgere dich nicht: 2–4 Spieler/Computer, drei Optiken (Klassisch, Comic, DOS), drei Ansichten (Eine Seite, Brett dreht sich, Tisch) |
 | `js/hausknopf.js` | Haus-Knopf ⌂ für alle Module: immer sichtbar oben links, merkt die laufende Partie und führt zur Spielesammlung |
+| `js/zeiterfassung.js`, `js/statistik.js`, `js/statistikansicht.js` | **Statistik:** misst automatisch Spiel- und Lernzeit für jedes Modul mit Haus-Knopf, wertet sie aus und zeigt sie im Mantel (Säulen-Knopf oben) |
 | `js/vollbild.js` | Vollbild-Knopf für alle Module (bleibt „fixiert“, bis man ihn wieder ausschaltet) |
 | `modules/deutsch/` | Deutsch „Richtig schreiben“ (Grundschule): 8 Rechtschreib-Themen (i/ie, groß/klein, Dehnungs-h, doppelte Mitlaute, ck/tz, d/t-b/p-g/k, ä/äu, s/ss/ß) mit 5 Übungen (Lückenwort, Buchstaben tippen, Merken & schreiben, Wort-Blitz, Fehler-Detektiv), Fehlerwörter, Vorlesen. Wörter und Regeln stehen in `themen.js`. Zweiter Bereich **Texte schreiben** (`texte.js`, `werkstatt.js`, `stadtplan.js`): Satzanfänge, treffende Wörter, Geschichten, Vergangenheit, wörtliche Rede, Anleitungen, Wegbeschreibung mit Stadtplan, Briefe, Beschreiben/Rätsel und eine Schreib-Werkstatt mit Checkliste und Schreibheft |
 | `modules/jumprun/` | Jump & Run „Theo und der geklaute Riesenkürbis“ (Entwurf: Level 1 mit Endgegner). Level sind Text-Karten in `level/` |
 | `modules/englisch/` | Englisch ab Klasse 3: 8 Bereiche mit 38 Themen (u. a. Hobbys mit Fußball/Reiten/Handball/Turnen, Schulfächer, Küche, Restaurant, Wegbeschreibung, Urlaub). Stufe 1 Wörter (Karten, Hören, Bild benennen, Buchstaben legen, Memory, Blitz-Runde), Stufe 2 Sätze (Satz-Puzzle, Lückensatz, Satz hören, Gespräche, Weg finden). Inhalte in `inhalte/<bereich>.js`, Format in `woerter.js` |
-| `modules/mathe/` | Mathe: 1×1-Übungsreihe (Entdecken → Üben mit Tipps → Blitzrunde), Tempo-Spiele, „Meine 1×1-Tafel“ mit Lernkartei. Auch Plus/Minus bis 20/100 |
+| `modules/niederlaendisch/` | Niederländisch für Einsteiger ab Klasse 3: 8 Bereiche mit 40 Themen, aufgebaut wie Englisch (gleiche Übungen und Stufen). Zusätzlich die Übung **de oder het?**, Aussprache-Tipps auf den Karten und niederländische Themen (Typisch Nederlands, Sinterklaas, Koningsdag). Hauptwörter stehen in `inhalte/<bereich>.js` immer mit Artikel (`'de kat'`, `'het huis'`) |
+| `modules/spanisch/` | Spanisch für Anfänger, aufgebaut wie Englisch: 8 Bereiche mit 34 Themen, Hauptwörter immer mit Begleiter (el/la). Alle Übungen aus Englisch plus **el oder la?**. Inhalte in `inhalte/<bereich>.js`, Format in `woerter.js`; Listen prüfen mit `node werkzeuge/pruefe-spanisch.mjs` |
+| `modules/mathe/` | Mathe in drei Bereichen: **Kopfrechnen** (kleines 1×1 mit Übungsreihe, großes 1×1 bis 20·20 mit Malkreuz, Plus/Minus bis 20/100/1000, Verdoppeln/Halbieren, Tempo-Spiele), **Logik & Rätsel** (Wer wohnt wo?, Wer lügt?, Logische Schlüsse, Zahlenmauern, Zahlenfolgen – zufällig erzeugt und eindeutig lösbar, 3 Stufen), **Meine Erfolge** (1×1-Tafeln 10×10 und 20×20) |
+| `modules/brainjogging/` | Brainjogging: 24 Spiele in 5 Bereichen (Merken, Konzentration, Tempo, Knobeln mit Sudoku, Raten & Wörter), je 10 Stufen, die sich anpassen. Dazu Tagestraining mit Stempelkarte, Kopf-Check und Fortschritt pro Kind. Spiel-Format in `kontext.js`, Wörter und Rätsel in `daten.js` |
 | `js/lernspiele/` | **Spielformen für alle Lernmodule** (Blitzrunde, Aufgaben-Regen, Stimmt's?, Duell, Übung), Zahlenfeld, Geräusche und die drei Optiken Comic/Edel/DOS. Ein Fach liefert nur eine „Aufgaben-Quelle“ (Format oben in `formate.js`) |
 | `modules/ausbrecher/` | Ausbrecher (Breakout): 8 Level, 12 Extras (gute und fiese), drei Optiken (Edel, DOS, Space-Comic), Hardcore-Modus nach Level 8. Level sind Text-Karten in `level.js` |
 | `modules/snake/` | Snake: Spielfeld ohne Rand, mit Rand oder Labyrinth; drei Tempos; Bonus nach jedem 5. Futter; drei Optiken (Comic-Luftschlange mit Party-Sachen, Edel-Dschungel mit Früchten, DOS als altes Handy mit Pixel-Display); Wischen oder Pfeil-Knöpfe |
+| `modules/minensucher/` | Minensucher: vier Feldgrößen (9×6 bis 20×13), Gemütlich (3 Herzen) oder Klassisch; jedes Feld ist ohne Raten lösbar; Tipp-Knopf mit Erklärung; drei Optiken (Comic-Blumenwiese, Edel-Seekarte, DOS). Regeln und Löser in `regeln.js` |
 | `sw.js`, `manifest.webmanifest` | Offline-Modus und Home-Bildschirm-App |
 | `modules/_vorlage/` | Vorlage für ein neues Modul |
 
@@ -59,6 +64,14 @@ Module speichern Ergebnisse pro Profil in `fortschritt.spieler[<profil-id>]`.
 { "version": 1, "gameId": "schach", "player": "p…", "gespeichert": "…", "daten": { } }
 ```
 Jedes Modul hat oben links den Haus-Knopf (`richteHausknopfEin`). Beim Verlassen (Haus-Knopf, App-Wechsel, Bildschirm aus) speichert das Modul seine Partie als Zwischenstand. Beim nächsten Öffnen fragt es „Weiterspielen?“. Ist die Partie zu Ende, wird der Zwischenstand gelöscht.
+
+**Statistik** (Schlüssel `spielesammlung.v1._statistik`, wird automatisch gefüllt):
+```json
+{ "version": 1,
+  "spieler": { "p…": { "name": "Lea", "tage": { "2026-12-21": { "mathe": { "sekunden": 640, "starts": 2 } } } } },
+  "sitzungen": [ { "id": "s…", "spieler": "p…", "modul": "mathe", "beginn": "…", "sekunden": 640, "modus": "solo", "schwierigkeit": 1 } ] }
+```
+Module müssen dafür nichts tun, `richteHausknopfEin` startet die Messung. Ob es als Spielen oder Lernen zählt, bestimmt `kategorie` in `js/modules.js`. Die Uhr steht im Hintergrund und nach 3 Minuten ohne Eingabe. Auswerten: `auswertung({ spieler, von, bis })` aus `js/statistik.js`. `sitzungen` enthält nur die letzten 500, die Tageswerte bleiben vollständig.
 
 **Steuerung:** Module fragen nur Aktionen ab: `hoch`, `runter`, `links`, `rechts`, `ok`, `zurueck`, `extra` (zweite Aktionstaste, z. B. Schießen), `wechseln` (z. B. Waffe wechseln; Tasten C/Q/Tab, Gamepad Y/LB/RB). Ein Modul darf Gamepad-Knöpfe umbelegen: `erstelleSteuerung({ padBelegung: { 1: 'extra' } })`.
 

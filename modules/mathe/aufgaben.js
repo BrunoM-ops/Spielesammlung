@@ -19,13 +19,17 @@ import { mischen } from '../../js/lernspiele/werkzeuge.js';
 //  reihen: welche Einmaleins-Reihen (n · reihe)
 //  faktoren: welche Malnehmer (Standard 1–10)
 export const REIHEN_FOLGE = [2, 10, 5, 'kern', 4, 8, 3, 6, 9, 7, 'alle', 'geteilt'];
+// Großes 1×1: erst 11, 12, 15, 20 (leicht über 10 + …), dann der Rest
+export const REIHEN_GROSS = [11, 12, 15, 20, 13, 14, 16, 17, 18, 19, 'gross', 'quadrat', 'gross20'];
+export const PLUSMINUS = ['plus20', 'plus100', 'plus1000', 'doppelhalb'];
 
 const ALLE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const ELF_BIS_20 = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 
 export function thema(id) {
   if (typeof id === 'number' || /^\d+$/.test(id)) {
     const r = Number(id);
-    return { id: String(r), titel: `${r}er-Reihe`, art: 'mal', reihen: [r], faktoren: ALLE, symbol: String(r) };
+    return { id: String(r), titel: `${r}er-Reihe`, art: 'mal', reihen: [r], faktoren: ALLE, symbol: String(r), gross: r > 10 };
   }
   return THEMEN[id] ?? THEMEN.alle;
 }
@@ -35,8 +39,13 @@ export const THEMEN = {
   alle: { id: 'alle', titel: 'Ganzes 1×1', untertitel: 'alle Reihen gemischt', art: 'mal', reihen: ALLE, faktoren: ALLE, symbol: '×' },
   geteilt: { id: 'geteilt', titel: 'Geteilt', untertitel: 'Umkehraufgaben, z. B. 56 : 8', art: 'geteilt', reihen: ALLE, faktoren: ALLE, symbol: ':' },
   malgeteilt: { id: 'malgeteilt', titel: 'Mal & Geteilt', untertitel: 'alles gemischt', art: 'malgeteilt', reihen: ALLE, faktoren: ALLE, symbol: '×:' },
+  gross: { id: 'gross', titel: 'Großes 1×1 gemischt', untertitel: '11er- bis 20er-Reihe, mal 1 bis 10', art: 'mal', reihen: ELF_BIS_20, faktoren: ALLE, symbol: '×', gross: true },
+  quadrat: { id: 'quadrat', titel: 'Quadratzahlen', untertitel: '11 · 11 bis 20 · 20', art: 'mal', reihen: ELF_BIS_20, faktoren: ELF_BIS_20, quadrat: true, symbol: 'n²', gross: true },
+  gross20: { id: 'gross20', titel: 'Profi: bis 20 · 20', untertitel: 'z. B. 17 · 13 – für Rechen-Profis', art: 'mal', reihen: ELF_BIS_20, faktoren: ELF_BIS_20, symbol: '20²', gross: true },
   plus20: { id: 'plus20', titel: 'Plus & Minus bis 20', untertitel: 'mit Zehnerübergang', art: 'plusminus', bis: 20, symbol: '±' },
-  plus100: { id: 'plus100', titel: 'Plus & Minus bis 100', untertitel: 'Kopfrechnen', art: 'plusminus', bis: 100, symbol: '±' },
+  plus100: { id: 'plus100', titel: 'Plus & Minus bis 100', untertitel: 'Zehner und Einer', art: 'plusminus', bis: 100, symbol: '±' },
+  plus1000: { id: 'plus1000', titel: 'Plus & Minus bis 1000', untertitel: 'Hunderter, Zehner, Einer', art: 'plusminus', bis: 1000, symbol: '±' },
+  doppelhalb: { id: 'doppelhalb', titel: 'Verdoppeln & Halbieren', untertitel: 'z. B. das Doppelte von 36', art: 'doppelhalb', symbol: '½' },
 };
 
 /** Welches Thema passt zur Klassenstufe (difficulty 1–5)? */
@@ -79,6 +88,20 @@ export function malTipp(a, b) {
   }
 }
 
+// ---------- Großes 1×1: Malkreuz (zerlegen in Zehner und Einer) ----------
+//  13 · 7 → 10 · 7 + 3 · 7 = 70 + 21.  Das ist der Rechenweg aus der Grundschule.
+export function malkreuz(a, b) {
+  const teile = (x) => (x > 10 ? [10, x - 10] : [x]);
+  const za = teile(a), zb = teile(b);
+  let kopf = '<tr><th>·</th>' + zb.map((y) => `<th>${y}</th>`).join('') + '</tr>';
+  let zeilen = za.map((x) => `<tr><th>${x}</th>${zb.map((y) => `<td>${x * y}</td>`).join('')}</tr>`).join('');
+  const summanden = za.flatMap((x) => zb.map((y) => x * y));
+  return {
+    html: `<table class="malkreuz">${kopf}${zeilen}</table>`,
+    text: `Zerlege in Zehner und Einer (Malkreuz) und zähle die Teile zusammen: <b>${summanden.join(' + ')} = ?</b>`,
+  };
+}
+
 // ---------- falsche Antworten, die „typisch“ aussehen ----------
 function ablenker(richtig, kandidaten, anzahl = 3) {
   const gut = [...new Set(kandidaten.filter((k) => Number.isInteger(k) && k >= 0 && k !== richtig))];
@@ -95,6 +118,18 @@ function ablenker(richtig, kandidaten, anzahl = 3) {
 // ---------- einzelne Aufgaben ----------
 export function malAufgabe(a, b) {
   const c = a * b;
+  if (a > 10 || b > 10) {
+    const k = malkreuz(a, b);
+    const dreherG = Number(String(c).split('').reverse().join(''));
+    return {
+      id: `${a}x${b}`,
+      frage: `${a} · ${b} = ?`,
+      antwort: String(c),
+      optionen: ablenker(c, [(a + 1) * b, (a - 1) * b, a * (b + 1), a * (b - 1), c + 10, c - 10, c + 1, c - 1, dreherG]),
+      hilfe: `Tipp: ${k.text}`,
+      bild: k.html,
+    };
+  }
   const tipp = malTipp(a, b);
   // Leichter über die Tauschaufgabe? (z. B. 7 · 2 → 2 · 7)
   const tausch = [1, 2, 5, 10].includes(b) && ![1, 2, 5, 10].includes(a)
@@ -130,16 +165,26 @@ export function plusMinusAufgabe(bis) {
     x = 2 + Math.floor(Math.random() * 9);       // 2–10
     y = 2 + Math.floor(Math.random() * 9);
     if (x + y > 20) y = 20 - x;
-  } else {
+  } else if (bis <= 100) {
     x = 10 + Math.floor(Math.random() * 80);
     y = 2 + Math.floor(Math.random() * Math.min(48, bis - x - 1));
+  } else {
+    // bis 1000: mal ganze Hunderter, mal Zehner, mal Einer, mal alles
+    x = 100 + Math.floor(Math.random() * 750);
+    const art = Math.floor(Math.random() * 4);
+    const platz = bis - x;
+    y = art === 0 ? 100 * (1 + Math.floor(Math.random() * Math.max(1, Math.floor(platz / 100))))
+      : art === 1 ? 10 * (1 + Math.floor(Math.random() * 9))
+      : art === 2 ? 2 + Math.floor(Math.random() * 8)
+      : 11 + Math.floor(Math.random() * Math.max(1, platz - 12));
+    if (x + y > bis) y = Math.max(2, bis - x);
   }
   const summe = x + y;
   if (plus) {
     const bis10 = Math.ceil(x / 10) * 10 - x;
     const hilfe = bis10 > 0 && bis10 < y
       ? `Tipp: Erst bis zur ${x + bis10}: <b>${x} + ${bis10} = ${x + bis10}</b>, dann noch ${y - bis10} dazu.`
-      : `Tipp: Erst die Zehner, dann die Einer.`;
+      : bis > 100 ? 'Tipp: Erst die Hunderter, dann die Zehner, dann die Einer.' : 'Tipp: Erst die Zehner, dann die Einer.';
     return { id: `${x}+${y}`, frage: `${x} + ${y} = ?`, antwort: String(summe), optionen: ablenker(summe, [summe + 1, summe - 1, summe + 10, summe - 10, summe + 2]), hilfe };
   }
   const diff = x;
@@ -150,8 +195,23 @@ export function plusMinusAufgabe(bis) {
   return { id: `${summe}-${y}`, frage: `${summe} − ${y} = ?`, antwort: String(diff), optionen: ablenker(diff, [diff + 1, diff - 1, diff + 10, diff - 10, diff + 2]), hilfe };
 }
 
+export function doppelHalbAufgabe(gross = false) {
+  const max = gross ? 500 : 50;
+  if (Math.random() < 0.5) {
+    const n = 2 + Math.floor(Math.random() * (max - 1));
+    const d = 2 * n;
+    return { id: `d${n}`, frage: `Das Doppelte von ${n} = ?`, antwort: String(d), optionen: ablenker(d, [d + 1, d - 1, d + 10, d - 10, n + 2]),
+      hilfe: `Tipp: Verdopple Zehner und Einer einzeln: ${Math.floor(n / 10) * 10} + ${Math.floor(n / 10) * 10} und ${n % 10} + ${n % 10}.` };
+  }
+  const h = 1 + Math.floor(Math.random() * max);
+  const n = 2 * h;
+  return { id: `h${n}`, frage: `Die Hälfte von ${n} = ?`, antwort: String(h), optionen: ablenker(h, [h + 1, h - 1, h + 5, h - 5, n - 2]),
+    hilfe: `Tipp: Teile die Zahl auf: ${Math.floor(n / 10) * 10} und ${n % 10}. Halbiere beide Teile und zähle zusammen.` };
+}
+
 /** Alle (a, b)-Paare eines Themas. */
 function paare(t) {
+  if (t.quadrat) return t.reihen.map((r) => [r, r]);
   const p = [];
   for (const b of t.reihen ?? []) for (const a of t.faktoren ?? ALLE) p.push([a, b]);
   return p;
@@ -160,6 +220,7 @@ function paare(t) {
 /** Eine feste Übungsliste (z. B. 10 Aufgaben einer Reihe, gemischt). */
 export function uebungsListe(t, anzahl = 10) {
   if (t.art === 'plusminus') return Array.from({ length: anzahl }, () => plusMinusAufgabe(t.bis));
+  if (t.art === 'doppelhalb') return Array.from({ length: anzahl }, () => doppelHalbAufgabe());
   let liste = mischen(paare(t));
   // Bei einer einzelnen Reihe: alle 10 – 1· nur selten, dafür die schweren doppelt
   if (t.reihen.length === 1) liste = mischen(liste.filter(([a]) => a !== 1).concat(liste.filter(([a]) => a >= 6).slice(0, 1)));
@@ -193,6 +254,7 @@ export function erstelleQuelle(t, lernstand = null) {
     titel: t.titel,
     aufgabe() {
       if (t.art === 'plusminus') return plusMinusAufgabe(t.bis);
+      if (t.art === 'doppelhalb') return doppelHalbAufgabe();
       const [a, b] = waehle();
       letzte.push(`${a}x${b}`);
       if (letzte.length > Math.min(4, pool.length - 1)) letzte.shift();

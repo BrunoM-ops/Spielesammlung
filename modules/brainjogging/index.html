@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Brainjogging</title>
+  <link rel="stylesheet" href="../../js/lernspiele/lernspiele.css">
+  <link rel="stylesheet" href="brainjogging.css">
+</head>
+<body class="optik-comic">
+  <header class="leiste">
+    <button type="button" class="knopf haus" id="haus" title="Zur Spielesammlung"></button>
+    <button type="button" class="knopf" id="zurueck" title="Zurück" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 l-7 7 l7 7"/></svg><span>Zurück</span>
+    </button>
+    <h1 class="titel" id="titel">Brainjogging</h1>
+    <div class="werkzeuge">
+      <span class="sterne-zahl" id="sterne" title="Gesammelte Sterne">0</span>
+      <button type="button" class="knopf" id="klang" title="Ton an/aus" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 h4 l5 -4 v14 l-5 -4 h-4 z"/><path class="welle" d="M16.5 8.5 a5 5 0 0 1 0 7 M19 6 a8.5 8.5 0 0 1 0 12"/></svg>
+      </button>
+      <button type="button" class="knopf" id="vollbild" title="Vollbild" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 V4 h5 M15 4 h5 v5 M20 15 v5 h-5 M9 20 H4 v-5"/></svg>
+      </button>
+      <nav class="optik-wahl" aria-label="Optik wählen">
+        <button type="button" data-optik="comic">Comic</button>
+        <button type="button" data-optik="edel">Edel</button>
+        <button type="button" data-optik="dos">DOS</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="buehne" id="buehne"></main>
+
+  <div class="ebene" id="ebene" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

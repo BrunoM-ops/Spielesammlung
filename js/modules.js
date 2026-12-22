@@ -19,7 +19,7 @@ export const MODULE = [
   { id: 'muehle',      name: 'Mühle',          beschreibung: 'Brettspiel zu zweit', kategorie: 'spiel',  icon: 'muehle',      farbe: '#b9773c', modi: ['solo', 'zuzweit'], bereit: true },
   { id: 'schach',      name: 'Schach',         beschreibung: 'Gegen Tiere oder zu zweit', kategorie: 'spiel',  icon: 'schach',      farbe: '#5b6577', modi: ['solo', 'zuzweit'], bereit: true },
   { id: 'mensch',      name: 'Mensch ärgere dich nicht', beschreibung: '2–4 Spieler, auch gegen Computer', kategorie: 'spiel',  icon: 'mensch',      farbe: '#c62828', modi: ['solo', 'zuzweit'], bereit: true },
-  { id: 'minensucher', name: 'Minensucher',    beschreibung: 'Finde alle Minen',    kategorie: 'spiel',  icon: 'minensucher', farbe: '#7a5bc4', modi: ['solo'],            bereit: false },
+  { id: 'minensucher', name: 'Minensucher',    beschreibung: 'Knobeln ohne Raten, 4 Größen', kategorie: 'spiel',  icon: 'minensucher', farbe: '#7a5bc4', modi: ['solo'],            bereit: true },
   { id: 'blockfall',   name: 'Blockfall',      beschreibung: 'Steine stapeln',      kategorie: 'spiel',  icon: 'blockfall',   farbe: '#e0662f', modi: ['solo'],            bereit: true },
   { id: 'ausbrecher',  name: 'Ausbrecher',     beschreibung: 'Ball und Balken, 8 Level', kategorie: 'spiel',  icon: 'ausbrecher',  farbe: '#2f8fd8', modi: ['solo'],            bereit: true },
   { id: 'snake',       name: 'Snake',          beschreibung: 'Schlange lenken, Futter sammeln', kategorie: 'spiel',  icon: 'snake',       farbe: '#4a9e3a', modi: ['solo'],            bereit: true },
@@ -29,8 +29,9 @@ export const MODULE = [
   { id: 'mathe',          name: 'Mathe',          beschreibung: '1×1 und Tempo-Spiele', kategorie: 'lernen', icon: 'mathe',   farbe: '#1f9e9a', modi: ['solo'], bereit: true },
   { id: 'deutsch',        name: 'Deutsch',        beschreibung: 'Richtig schreiben', kategorie: 'lernen', icon: 'deutsch', farbe: '#c9a227', modi: ['solo'], bereit: true },
   { id: 'englisch',       name: 'Englisch',       beschreibung: 'Ab Klasse 3: Wörter, Hören, Schreiben', kategorie: 'lernen', icon: 'sprache', kuerzel: 'EN', farbe: '#3d6fd1', modi: ['solo'], bereit: true },
-  { id: 'niederlaendisch', name: 'Niederländisch', beschreibung: 'Wörter lernen',    kategorie: 'lernen', icon: 'sprache', kuerzel: 'NL', farbe: '#e07b28', modi: ['solo'], bereit: false },
-  { id: 'spanisch',       name: 'Spanisch',       beschreibung: 'Wörter lernen',     kategorie: 'lernen', icon: 'sprache', kuerzel: 'ES', farbe: '#c93f3f', modi: ['solo'], bereit: false },
+  { id: 'brainjogging',   name: 'Brainjogging',   beschreibung: 'Merken, Knobeln, Sudoku und mehr', kategorie: 'lernen', icon: 'brainjogging', farbe: '#a8518f', modi: ['solo'], bereit: true },
+  { id: 'niederlaendisch', name: 'Niederländisch', beschreibung: 'Wörter, Hören, Sätze, de oder het', kategorie: 'lernen', icon: 'sprache', kuerzel: 'NL', farbe: '#e07b28', modi: ['solo'], bereit: true },
+  { id: 'spanisch',       name: 'Spanisch',       beschreibung: 'Für Anfänger: Wörter, Hören, Sätze', kategorie: 'lernen', icon: 'sprache', kuerzel: 'ES', farbe: '#c93f3f', modi: ['solo'], bereit: true },
 ];
 
 export const KATEGORIEN = [

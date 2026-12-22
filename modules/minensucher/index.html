@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Minensucher</title>
+  <link rel="stylesheet" href="minensucher.css">
+</head>
+<body class="optik-comic">
+  <canvas id="leinwand" aria-label="Spielfeld"></canvas>
+
+  <!-- Anzeige oben (liegt immer über den Menüs, damit man auch dort die Optik wechseln kann) -->
+  <header class="hud" id="hud">
+    <button type="button" class="knopf rund haus" id="haus"></button>
+    <button type="button" class="knopf rund" id="pause-knopf" aria-label="Pause" title="Pause">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 v14 M16 5 v14"/></svg>
+    </button>
+    <div class="feld" id="hud-titel">Minensucher</div>
+    <div class="feld" id="hud-minen-feld" title="Minen, die noch keine Fahne haben"><span class="leise">Minen</span> <b id="hud-minen">0</b></div>
+    <div class="feld" id="hud-zeit-feld"><span class="leise">Zeit</span> <b id="hud-zeit">0:00</b></div>
+    <div class="feld herzen" id="hud-herzen" role="img"></div>
+    <div class="luecke"></div>
+    <div class="optik-wahl" role="group" aria-label="Optik">
+      <button type="button" data-optik="comic">Comic</button>
+      <button type="button" data-optik="edel">Edel</button>
+      <button type="button" data-optik="dos">DOS</button>
+    </div>
+    <button type="button" class="knopf rund" id="ton-knopf" title="Ton aus" aria-label="Ton" aria-pressed="true">
+      <svg class="an" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 h4 l5 -4 v14 l-5 -4 H4 z M16 9 q2 3 0 6 M18.5 6.5 q4.5 5.5 0 11"/></svg>
+      <svg class="aus" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 h4 l5 -4 v14 l-5 -4 H4 z M16 9 l5 6 M21 9 l-5 6"/></svg>
+    </button>
+    <button type="button" class="knopf rund" id="vollbild" title="Vollbild" aria-label="Vollbild" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 V4 h5 M15 4 h5 v5 M20 15 v5 h-5 M9 20 H4 v-5"/></svg>
+    </button>
+  </header>
+
+  <!-- Hinweis und Erklärung zum Tipp -->
+  <div class="hinweis" id="hinweis" role="status" hidden></div>
+
+  <!-- Werkzeuge: Was macht ein Tipp auf ein Feld? -->
+  <div class="werkzeuge" id="werkzeuge">
+    <button type="button" class="wz" data-werkzeug="graben" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 v10 M9 3 h6 M7.5 13 h9 v3.5 q0 3 -4.5 5 q-4.5 -2 -4.5 -5 z"/></svg><span>Graben</span></button>
+    <button type="button" class="wz" data-werkzeug="fahne" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21 V3.5 l11 4.5 l-11 5"/></svg><span>Fahne</span></button>
+    <button type="button" class="wz tipp" id="tipp-knopf">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5 h6 M10 21 h4 M9 17 q0 -2 -1.7 -3.6 a6 6 0 1 1 9.4 0 q-1.7 1.6 -1.7 3.6"/></svg><span>Tipp</span></button>
+  </div>
+
+  <!-- Menüs, Pause, Ergebnis -->
+  <div class="ebene" id="ebene" hidden></div>
+
+  <script type="module" src="spiel.js"></script>
+</body>
+</html>
