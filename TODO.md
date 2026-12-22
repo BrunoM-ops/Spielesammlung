@@ -53,3 +53,8 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 - [x] Modul mit 8 Bereichen, 34 Themen und der Übung „el oder la?“.
 - [ ] Auf dem iPad testen: Ist eine spanische Stimme da (Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Spanisch)?
 - [ ] Wörter und Sätze einmal von jemandem prüfen lassen, der gut Spanisch kann.
+
+## Darts, Billard, Kicker
+
+- [ ] Auf dem iPad testen: Wackelt die Hand beim Darts in „Leicht“ wenig genug? Ist der Kraft-Regler beim Billard gut zu treffen? Ist der Kicker-Computer in „Leicht“ schlagbar?
+- [ ] Ideen für später: Billard mit angesagtem Loch, Kicker-Turnier, Darts mit selbst ausrechnen statt Anzeige.
