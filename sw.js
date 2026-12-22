@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v31';
+const VERSION = 'v32';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -162,6 +162,8 @@ const DATEIEN = [
   'modules/billard/billard.css',
   'modules/billard/spiel.js',
   'modules/billard/regeln.js',
+  'modules/billard/computer.js',
+  'modules/billard/erklaerung.js',
   'modules/billard/physik.js',
   'modules/billard/optiken.js',
   'modules/kicker/index.html',

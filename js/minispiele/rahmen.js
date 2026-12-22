@@ -19,7 +19,13 @@
 //      rechne(dt) {},            // läuft nur, während gespielt wird
 //      zeichne(g, { optik, bw, bh, flaeche, uhr }) {},
 //      groesse() {},             // optional: Bildschirm gedreht o. Ä.
+//      // Alles Weitere ist freiwillig:
+//      computer: (einst) => ({ name, symbol, farbe }),   // eigener Computergegner statt „Computer“
+//      siegSterne: (einst) => 1,                         // Sterne für einen Sieg gegen ihn (sonst die Stufe)
+//      ohneStufe: true,                                  // keine Zeile „Leicht/Mittel/Schwer“
+//      hilfeSeiten: (einst) => [{ id, titel, inhalt: ['<b>…</b> …'], aktiv }],   // „So geht’s“ mit mehreren Seiten
 //    });
+//    Ein menue-Eintrag { id, titel, schalter: [[einstellung, text]] } zeigt An/Aus-Schalter, auch in der Pause.
 //    r.starte();
 //
 //  Gemeinsames Format (wie alle Module):
@@ -119,11 +125,12 @@ export function erstelleRahmen(def) {
     const doppelt = r.spieler.length === 2 && r.spieler[0].id === r.spieler[1].id;
     return doppelt ? `Spieler ${i + 1}` : p.name;
   };
-  r.istComputer = (i) => r.spieler[i] === COMPUTER;
+  r.istComputer = (i) => r.spieler[i]?.id === COMPUTER.id;
+  const derComputer = () => ({ ...COMPUTER, ...(def.computer?.(einst) ?? {}) });
 
   function baueSpieler() {
     if (einst.gegner === 'allein') r.spieler = [ich];
-    else if (einst.gegner === 'computer') r.spieler = [ich, COMPUTER];
+    else if (einst.gegner === 'computer') r.spieler = [ich, derComputer()];
     else {
       const b = profil(einst.mitspieler);
       r.spieler = [ich, b.id === ich.id ? GAST : b];
@@ -211,6 +218,12 @@ export function erstelleRahmen(def) {
         <button type="button" data-einst="${id}" data-wert="${html(wert)}" aria-pressed="${String(wert) === String(aktiv)}">${text}${klein ? `<small>${klein}</small>` : ''}</button>`).join('')}</div>
     </div>`;
 
+  const schalter = (m) => `
+    <div class="wahl"><span class="wahl-titel">${m.titel}</span>
+      <div class="segment">${m.schalter.map(([id, text]) => `
+        <button type="button" data-schalter="${id}" aria-pressed="${!!einst[id]}">${einst[id] ? '✓ ' : ''}${text}<small>${einst[id] ? 'an' : 'aus'}</small></button>`).join('')}</div>
+    </div>`;
+
   const offenePartie = () => {
     const z = ladeZwischenstand(GAME_ID);
     return z?.player === ich.id && z.daten?.partie ? z : null;
@@ -226,9 +239,10 @@ export function erstelleRahmen(def) {
       const mit = leute.some((p) => p.id === einst.mitspieler) ? einst.mitspieler : 'gast';
       const zeilen = def.menue.filter((m) => m.wenn?.(einst) ?? true).map((m) => {
         const text = m.text?.(einst);
+        if (m.schalter) return schalter(m);
         return reihe(m.id, m.titel, m.optionen(einst), einst[m.id]) + (text ? `<p class="erklaerung">${html(text)}</p>` : '');
       }).join('');
-      const mitStufe = einst.gegner === 'computer' || def.stufeImmer;
+      const mitStufe = !def.ohneStufe && (einst.gegner === 'computer' || def.stufeImmer);
       return `
       <div class="karte">
         <h1>${html(def.name)}</h1>
@@ -250,13 +264,20 @@ export function erstelleRahmen(def) {
     });
   }
 
+  let hilfeSeite = null;
   function zeigeAnleitung() {
-    zeigeEbene(() => `
+    hilfeSeite = null;
+    zeigeEbene(() => {
+      const seiten = def.hilfeSeiten?.(einst) ?? null;
+      const seite = seiten?.find((s) => (hilfeSeite ? s.id === hilfeSeite : s.aktiv)) ?? seiten?.[0];
+      return `
       <div class="karte">
         <h2>So geht’s</h2>
-        <ul class="anleitung">${def.anleitung(einst).map((t) => `<li>${t}</li>`).join('')}</ul>
+        ${seiten ? `<div class="segment leute">${seiten.map((s) => `<button type="button" data-seite="${s.id}" aria-pressed="${s === seite}">${s.titel}</button>`).join('')}</div>` : ''}
+        <ul class="anleitung">${(seite?.inhalt ?? def.anleitung(einst)).map((t) => `<li>${t}</li>`).join('')}</ul>
         <div class="reihe"><button type="button" class="gross haupt" data-aktion="${r.modus === 'pause' ? 'pause' : 'titel'}" data-standard>Zurück</button></div>
-      </div>`);
+      </div>`;
+    });
   }
 
   function zeigeErfolge() {
@@ -285,6 +306,7 @@ export function erstelleRahmen(def) {
       <div class="karte">
         <h2>Pause</h2>
         <div class="reihe"><button type="button" class="gross haupt" data-aktion="weiter" data-standard>▶ Weiter</button></div>
+        ${(def.menue ?? []).filter((m) => m.schalter && (m.wenn?.(einst) ?? true)).map(schalter).join('')}
         <div class="reihe">
           <button type="button" class="gross klein" data-aktion="los">Neu starten</button>
           <button type="button" class="gross klein" data-aktion="anleitung">So geht’s</button>
@@ -322,7 +344,7 @@ export function erstelleRahmen(def) {
     const z = offenePartie();
     if (!z) { zeigeTitel(); return; }
     Object.assign(einst, z.daten.einst, { klang: einst.klang });
-    r.spieler = z.daten.spieler.map((p) => (p.id === COMPUTER.id ? COMPUTER : alleProfile().find((x) => x.id === p.id) ?? { ...GAST, ...p }));
+    r.spieler = z.daten.spieler.map((p) => (p.id === COMPUTER.id ? derComputer() : alleProfile().find((x) => x.id === p.id) ?? { ...GAST, ...p }));
     schilderAlt = '';
     weiter();
     def.setzeFort(z.daten.partie);
@@ -336,11 +358,11 @@ export function erstelleRahmen(def) {
   r.ende = ({ sieger = null, sterne = 0, titel = '', text = '', zahlen = [], bestes = null, punkte = 0 }) => {
     loescheZwischenstand(GAME_ID);
     setzeModus('ende');
-    const gegenComputer = r.spieler[1] === COMPUTER;
-    if (gegenComputer && sieger === 0) sterne = einst.stufe;
+    const gegenComputer = r.istComputer(1);
+    if (gegenComputer && sieger === 0) sterne = def.siegSterne?.(einst) ?? einst.stufe;
     const gezaehlt = new Set();
     r.spieler.forEach((p, i) => {
-      if (p === COMPUTER || gezaehlt.has(p.id)) return;
+      if (r.istComputer(i) || gezaehlt.has(p.id)) return;
       gezaehlt.add(p.id);
       const st = statistik(p);
       st.spiele++;
@@ -398,6 +420,18 @@ export function erstelleRahmen(def) {
       def.vorschau?.();
       ebeneNeu?.();
       $('ebene').querySelector(`[data-einst="${id}"][aria-pressed="true"]`)?.focus({ preventScroll: true });
+    } else if (b.dataset.schalter) {
+      const id = b.dataset.schalter;
+      einst[id] = !einst[id];
+      r.klinge('klick');
+      speichern();
+      ebeneNeu?.();
+      $('ebene').querySelector(`[data-schalter="${id}"]`)?.focus({ preventScroll: true });
+    } else if (b.dataset.seite) {
+      hilfeSeite = b.dataset.seite;
+      r.klinge('klick');
+      ebeneNeu?.();
+      $('ebene').querySelector(`[data-seite="${hilfeSeite}"]`)?.focus({ preventScroll: true });
     } else aktionen[b.dataset.aktion]?.();
   });
 

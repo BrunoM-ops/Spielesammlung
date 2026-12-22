@@ -24,7 +24,7 @@ export const MODULE = [
   { id: 'ausbrecher',  name: 'Ausbrecher',     beschreibung: 'Ball und Balken, 8 Level', kategorie: 'spiel',  icon: 'ausbrecher',  farbe: '#2f8fd8', modi: ['solo'],            bereit: true },
   { id: 'snake',       name: 'Snake',          beschreibung: 'Schlange lenken, Futter sammeln', kategorie: 'spiel',  icon: 'snake',       farbe: '#4a9e3a', modi: ['solo'],            bereit: true },
   { id: 'darts',       name: 'Darts',          beschreibung: '301/501, Cricket, Shanghai und mehr', kategorie: 'spiel',  icon: 'darts',       farbe: '#d6455d', modi: ['solo', 'zuzweit'], bereit: true },
-  { id: 'billard',     name: 'Billard',        beschreibung: 'Abräumen, Kugeljagd, 8-Ball', kategorie: 'spiel',  icon: 'billard',     farbe: '#1d8a63', modi: ['solo', 'zuzweit'], bereit: true },
+  { id: 'billard',     name: 'Billard',        beschreibung: '8-Ball, 9-Ball, Snooker und mehr', kategorie: 'spiel',  icon: 'billard',     farbe: '#1d8a63', modi: ['solo', 'zuzweit'], bereit: true },
   { id: 'kicker',      name: 'Kicker',         beschreibung: 'Tischfußball zu zweit oder allein', kategorie: 'spiel',  icon: 'kicker',      farbe: '#3b6fc4', modi: ['solo', 'zuzweit'], bereit: true },
 
   // ---- Lernen ----

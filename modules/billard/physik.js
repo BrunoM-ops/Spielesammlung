@@ -1,34 +1,51 @@
 // ============================================================
 //  BILLARD – Physik (ohne Anzeige)
 //
-//  Der Tisch ist 200 × 100 groß, eine Kugel hat den Radius 3,1.
+//  Beide Tische sind 200 × 100 groß. Beim Snooker sind Kugeln und Löcher
+//  kleiner – vor jeder Partie einmal setzeTisch('pool' | 'snooker') aufrufen.
 //  Eine Kugel: { n, x, y, vx, vy, weg }   n = 0 ist die weiße, weg = versenkt
 // ============================================================
 
-export const B = 200, H = 100, R = 3.1;
+export const B = 200, H = 100;
 export const VOLL = 470;                       // schnellster Stoß
 const BREMSE = 21, LUFT = 0.42;                // Filz bremst
 const BANDE = 0.78, STOSS = 0.955;
 
-// Löcher: Eine Kugel fällt, wenn ihre Mitte näher als r am Lochmittelpunkt ist
-export const LOECHER = [
-  { x: -0.5, y: -0.5, r: 6.4 }, { x: B / 2, y: -3, r: 5.7 }, { x: B + 0.5, y: -0.5, r: 6.4 },
-  { x: -0.5, y: H + 0.5, r: 6.4 }, { x: B / 2, y: H + 3, r: 5.7 }, { x: B + 0.5, y: H + 0.5, r: 6.4 },
-];
-// Wohin man zielt, um in ein Loch zu treffen
-export const ZIELE = [[2.2, 2.2], [B / 2, 0], [B - 2.2, 2.2], [2.2, H - 2.2], [B / 2, H], [B - 2.2, H - 2.2]].map(([x, y]) => ({ x, y }));
+const TISCHE = {
+  //          Kugel   Öffnung Ecke/Mitte   Ecklöcher            Mittellöcher         Zielpunkt Ecke
+  pool:    { r: 3.1,  ecke: 8.2, mitte: 6.6, eck: [0.5, 6.4], mittel: [3, 5.7],  ziel: 2.2 },
+  snooker: { r: 2.05, ecke: 5.7, mitte: 4.6, eck: [0.4, 4.5], mittel: [2, 3.9],  ziel: 1.5 },
+};
 
-// Banden als Strecken, mit schrägen Ecken an den Löchern
-const E = 8.2, M = 6.6;
-export const BANDEN = [];
-for (const [y, a] of [[0, -1], [H, 1]]) {
-  BANDEN.push([E, y, B / 2 - M, y], [B / 2 + M, y, B - E, y]);
-  BANDEN.push([E, y, E - 5, y + 5 * a], [B - E, y, B - E + 5, y + 5 * a]);
-  BANDEN.push([B / 2 - M, y, B / 2 - M + 1.5, y + 6 * a], [B / 2 + M, y, B / 2 + M - 1.5, y + 6 * a]);
+export let TISCH = '';        // 'pool' oder 'snooker'
+export let R = 3.1;           // Kugelradius
+export let E = 8.2, M = 6.6;  // halbe Öffnung an den Ecken und in der Mitte
+export let LOECHER = [];      // Eine Kugel fällt, wenn ihre Mitte näher als r am Lochmittelpunkt ist
+export let ZIELE = [];        // Wohin man zielt, um in ein Loch zu treffen (gleiche Reihenfolge)
+export let BANDEN = [];       // Banden als Strecken, mit schrägen Ecken an den Löchern
+
+export function setzeTisch(art) {
+  if (TISCH === art) return;
+  const t = TISCHE[art];
+  TISCH = art;
+  R = t.r; E = t.ecke; M = t.mitte;
+  const [a, ar] = t.eck, [m, mr] = t.mittel, z = t.ziel;
+  LOECHER = [
+    { x: -a, y: -a, r: ar }, { x: B / 2, y: -m, r: mr }, { x: B + a, y: -a, r: ar },
+    { x: -a, y: H + a, r: ar }, { x: B / 2, y: H + m, r: mr }, { x: B + a, y: H + a, r: ar },
+  ];
+  ZIELE = [[z, z], [B / 2, 0], [B - z, z], [z, H - z], [B / 2, H], [B - z, H - z]].map(([x, y]) => ({ x, y }));
+  BANDEN = [];
+  for (const [y, v] of [[0, -1], [H, 1]]) {
+    BANDEN.push([E, y, B / 2 - M, y], [B / 2 + M, y, B - E, y]);
+    BANDEN.push([E, y, E - 5, y + 5 * v], [B - E, y, B - E + 5, y + 5 * v]);
+    BANDEN.push([B / 2 - M, y, B / 2 - M + 1.5, y + 6 * v], [B / 2 + M, y, B / 2 + M - 1.5, y + 6 * v]);
+  }
+  for (const [x, v] of [[0, -1], [B, 1]]) {
+    BANDEN.push([x, E, x, H - E], [x, E, x + 5 * v, E - 5], [x, H - E, x + 5 * v, H - E + 5]);
+  }
 }
-for (const [x, a] of [[0, -1], [B, 1]]) {
-  BANDEN.push([x, E, x, H - E], [x, E, x + 5 * a, E - 5], [x, H - E, x + 5 * a, H - E + 5]);
-}
+setzeTisch('pool');
 
 export const inBewegung = (kugeln) => kugeln.some((k) => !k.weg && (k.vx || k.vy));
 

@@ -10,11 +10,13 @@
 </head>
 <body class="optik-comic">
   <!-- Leinwand, Anzeige und Menüs baut js/minispiele/rahmen.js -->
-  <!-- Kraft-Regler: schieben und loslassen = stoßen -->
+  <!-- Entscheidung nach einem Foul (Turnier-Regeln) -->
+  <div class="wahl-leiste" id="wahl" hidden></div>
+  <!-- Der Queue neben dem Tisch: zurückziehen und loslassen = stoßen -->
   <div class="kraft" id="kraft" hidden>
     <button type="button" class="knopf dreh" data-dreh="links" aria-label="Ein bisschen nach links zielen">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12 a7.5 7.5 0 1 0 3 -6 M8 2 v4.5 h4.5"/></svg></button>
-    <div class="schiene" id="schiene" role="slider" aria-label="Kraft"><div class="fuellung" id="fuellung"></div><span class="griff" id="griff"></span><span class="kraft-text" id="kraft-text">Kraft</span></div>
+    <div class="schiene" id="schiene" role="slider" aria-label="Kraft"><div class="fuellung" id="fuellung"></div><span class="griff"></span><span class="kraft-text" id="kraft-text">Ziehen</span></div>
     <button type="button" class="knopf dreh" data-dreh="rechts" aria-label="Ein bisschen nach rechts zielen">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12 a7.5 7.5 0 1 1 -3 -6 M16 2 v4.5 h-4.5"/></svg></button>
   </div>
