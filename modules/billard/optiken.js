@@ -7,7 +7,7 @@
 //  der Drehung berechnet, deshalb rollen Zahlen und Streifen mit.
 // ============================================================
 
-import { merkBild, holz } from '../../js/minispiele/rahmen.js';
+import { merkBild, festerZufall, holz } from '../../js/minispiele/rahmen.js';
 import { B, H, R, E, M, TISCH as ART, LOECHER } from './physik.js';
 import { BAULK, D_RADIUS, PUNKTE } from './regeln.js';
 
@@ -146,20 +146,28 @@ export function zeichneTisch(g, optik, mass) {
 //  KUGELN
 // ============================================================
 const ziffern = new Map();
-/** Die Zahl als kleines Schwarz-Weiß-Muster (32 × 32). */
-function ziffer(n) {
-  if (!ziffern.has(n)) {
+/** Die Zahl als Muster aus g × g Punkten (0…1). g passt zur Kugelgröße, damit nichts flimmert. */
+function ziffer(n, g) {
+  const id = n * 1000 + g;
+  if (!ziffern.has(id)) {
     const c = document.createElement('canvas');
-    c.width = c.height = 32;
-    const g = c.getContext('2d', { willReadFrequently: true });
-    g.font = `900 ${n > 9 ? 21 : 26}px "Arial Rounded MT Bold", Arial, sans-serif`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(n, 16, 17.5);
-    const d = g.getImageData(0, 0, 32, 32).data;
-    ziffern.set(n, Uint8Array.from({ length: 1024 }, (_, i) => d[i * 4 + 3]));
+    c.width = c.height = g;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.scale(g / 32, g / 32);
+    x.font = `900 ${n > 9 ? 18.5 : 26}px "Arial Rounded MT Bold", Arial, sans-serif`;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillText(n, 16, 17.5);
+    const d = x.getImageData(0, 0, g, g).data;
+    ziffern.set(id, Float32Array.from({ length: g * g }, (_, i) => d[i * 4 + 3] / 255));
   }
-  return ziffern.get(n);
+  return ziffern.get(id);
+}
+/** Muster weich ablesen (zwischen den Punkten gemischt), u und v von 0 bis 1. */
+function lies(muster, g, u, v) {
+  const x = u * g - 0.5, y = v * g - 0.5, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j;
+  const w = (p, q) => (p < 0 || q < 0 || p >= g || q >= g ? 0 : muster[q * g + p]);
+  return (w(i, j) * (1 - a) + w(i + 1, j) * a) * (1 - b) + (w(i, j + 1) * (1 - a) + w(i + 1, j + 1) * a) * b;
 }
 
 export const neueDrehung = (n) => {
@@ -197,43 +205,56 @@ export function zeigeZahl(m, n, dt) {
 
 const hex = (f) => [1, 3, 5].map((i) => parseInt(f.slice(i, i + 2), 16));
 
-/** Malt die Kugel in ihr eigenes kleines Bild. */
+/**
+ * Malt die Kugel in ihr eigenes kleines Bild. Alle Kanten (Streifen, Zahlenkreis, Umriss, Schatten)
+ * laufen über etwa einen Bildpunkt weich aus. Nur DOS bleibt absichtlich eckig.
+ */
 export function maleKugel(c, n, m, optik) {
   const g = c.getContext('2d');
   const d = c.width, r = d / 2;
   const bild = g.createImageData(d, d);
   const p = bild.data;
-  const farbe = hex(kugelFarbe(n, optik)), weiss = optik === 'edel' ? [246, 240, 222] : [255, 255, 255];
-  const zahl = n && n <= 15 ? ziffer(n) : null;
   const comic = optik === 'comic', dos = optik === 'dos';
+  const farbe = hex(kugelFarbe(n, optik)), weiss = optik === 'edel' ? [246, 240, 222] : [255, 255, 255];
+  const umriss = comic ? [43, 29, 74] : istSchwarz(n) ? [170, 170, 170] : [0, 0, 0], rot = [224, 70, 60];
+  const mitZahl = n > 0 && n <= 15, halb = n > 8 && n <= 15;
+  const fein = d > 90 ? 64 : d > 44 ? 32 : 16, zahl = mitZahl ? ziffer(n, fein) : null;
   const rand = comic ? 0.87 : dos ? 0.86 : 1;
+  const px1 = 1 / (r * rand);                                             // ein Bildpunkt auf der Kugel
+  // 0…1: wie weit liegt a über der Grenze b, weich über die Breite w
+  const kante = dos ? (a, b) => (a > b ? 1 : 0) : (a, b, w) => { const t = (a - b) / w + 0.5; return t < 0 ? 0 : t > 1 ? 1 : t; };
+  const f = [0, 0, 0];
+  const mische = (zu, a) => { if (a > 0) for (let i = 0; i < 3; i++) f[i] += (zu[i] - f[i]) * a; };
   for (let py = 0; py < d; py++) {
     for (let px = 0; px < d; px++) {
-      const x = (px + 0.5 - r) / r, y = (py + 0.5 - r) / r, q = x * x + y * y;
-      if (q > 1) continue;
-      const l = Math.sqrt(q), i = (py * d + px) * 4;
-      let f;
-      if (l > rand && !(dos && istSchwarz(n))) f = comic ? [43, 29, 74] : dos ? [0, 0, 0] : n > 20 ? farbe : weiss;
-      if (l > rand && dos && istSchwarz(n)) f = [170, 170, 170];
-      if (!f) {
-        const z = Math.sqrt(1 - q / (rand * rand));
-        const X = x / rand, Y = y / rand;
-        const bx = m[0] * X + m[3] * Y + m[6] * z, by = m[1] * X + m[4] * Y + m[7] * z, bz = m[2] * X + m[5] * Y + m[8] * z;
-        f = n === 0 ? weiss : n > 8 && n <= 15 && Math.abs(by) > 0.55 ? weiss : farbe;
-        if (zahl && Math.abs(bz) > 0.83) {
-          const u = Math.floor(16 + (bx * Math.sign(bz) / 0.55) * 14), v = Math.floor(16 + (by / 0.55) * 14);
-          const tinte = u >= 0 && u < 32 && v >= 0 && v < 32 ? zahl[v * 32 + u] / 255 : 0;
-          f = weiss.map((w) => w * (1 - tinte) + 20 * tinte);
-        } else if (n === 0 && !dos && (Math.abs(bx) > 0.965 || Math.abs(by) > 0.965 || Math.abs(bz) > 0.965)) f = [224, 70, 60];
-        if (!dos) {
-          const licht = -0.45 * X - 0.6 * Y + 0.66 * z;
-          if (comic) { if (licht < 0.12) f = f.map((w) => w * 0.76); if (licht > 0.965) f = [255, 255, 255]; }
-          else {
-            const h = 0.42 + 0.62 * Math.max(0, licht), glanz = Math.max(0, licht) ** 34 * 225;
-            f = f.map((w) => w * h + glanz);
-          }
+      const x = (px + 0.5 - r) / r, y = (py + 0.5 - r) / r, l = Math.hypot(x, y);
+      if (l > 1) continue;
+      const i = (py * d + px) * 4;
+      const X = x / rand, Y = y / rand, z = Math.sqrt(Math.max(0, 1 - X * X - Y * Y));
+      const by = m[1] * X + m[4] * Y + m[7] * z, bz = m[2] * X + m[5] * Y + m[8] * z, bx = m[0] * X + m[3] * Y + m[6] * z;
+      // So schnell ändert sich ein Wert q auf der Kugel von Punkt zu Punkt (am Rand schneller)
+      const breite = (q) => px1 * Math.sqrt(Math.max(0.02, 1 - q * q)) * Math.min(4, 1 / Math.max(0.2, z)) * 1.1;
+      const grund = n === 0 ? weiss : farbe;
+      f[0] = grund[0]; f[1] = grund[1]; f[2] = grund[2];
+      if (halb) mische(weiss, kante(Math.abs(by), 0.55, breite(by)));
+      if (mitZahl && Math.abs(bz) > 0.7) {
+        const kreis = kante(Math.abs(bz), 0.83, breite(bz));
+        mische(weiss, kreis);
+        const u = 0.5 + (bx * Math.sign(bz) / 0.55) * 0.4375, v = 0.5 + (by / 0.55) * 0.4375;
+        mische([20, 20, 24], kreis * lies(zahl, fein, u, v));
+      } else if (n === 0 && !dos) for (const q of [bx, by, bz]) if (Math.abs(q) > 0.9) mische(rot, kante(Math.abs(q), 0.965, breite(q)));
+      if (!dos) {
+        const licht = -0.45 * X - 0.6 * Y + 0.66 * z;
+        if (comic) {
+          const dunkel = 1 - 0.24 * (1 - kante(licht, 0.12, px1 * 1.6));
+          f[0] *= dunkel; f[1] *= dunkel; f[2] *= dunkel;
+          mische([255, 255, 255], kante(licht, 0.965, px1 * 0.6));
+        } else {
+          const h = 0.42 + 0.62 * Math.max(0, licht), glanz = Math.max(0, licht) ** 34 * 225;
+          for (let k = 0; k < 3; k++) f[k] = f[k] * h + glanz;
         }
       }
+      if (rand < 1) mische(umriss, kante(l, rand, 1.1 / r));
       p[i] = f[0]; p[i + 1] = f[1]; p[i + 2] = f[2];
       p[i + 3] = dos ? 255 : Math.min(1, (1 - l) * r) * 255;
     }
@@ -244,29 +265,108 @@ export function maleKugel(c, n, m, optik) {
 // ============================================================
 //  QUEUE UND ZIELHILFE (im Feld-Maß)
 // ============================================================
-export function zeichneQueue(g, optik, x, y, winkel, abstand) {
+const QUEUE = 128;            // Länge des Queues
+const dicke = (t) => (0.62 + 1.1 * t) * (ART === 'snooker' ? 0.8 : 1);
+const queueBild = merkBild();
+
+/** Der edle Queue: Ahorn mit Maserung, dunkler Griff mit Einlagen, Messingringe. Spitze rechts. */
+function edlerQueue(mass) {
+  const hoehe = 4;
+  return queueBild(`${ART}|${mass}`, QUEUE, hoehe, mass * 1.5, (c) => {
+    const m = hoehe / 2, x = (t) => QUEUE * (1 - t);
+    const stueck = (von, bis) => { c.beginPath(); c.moveTo(x(von), m - dicke(von)); c.lineTo(x(bis), m - dicke(bis)); c.lineTo(x(bis), m + dicke(bis)); c.lineTo(x(von), m + dicke(von)); c.closePath(); };
+    // Holz mit Maserung: lange, leicht wellige Fasern, dazu kurze Poren
+    const holzstueck = (von, bis, farbe, dunkel, hell, fasern, saat) => {
+      const z = festerZufall(saat);
+      c.save();
+      stueck(von, bis);
+      c.fillStyle = farbe;
+      c.fill();
+      c.clip();
+      const a = x(bis), l = x(von) - a;
+      for (let i = 0; i < fasern; i++) {
+        const y = m + (z() * 2 - 1) * dicke(bis), ph = z() * 6, amp = 0.05 + z() * 0.2, ab = a + z() * l * 0.6, lang = l * (0.3 + z() * 0.9);
+        c.strokeStyle = z() < 0.68 ? dunkel : hell;
+        c.globalAlpha = 0.25 + z() * 0.6;
+        c.lineWidth = 0.05 + z() * 0.13;
+        c.beginPath();
+        for (let q = ab; q <= ab + lang; q += 2) c.lineTo(q, y + Math.sin(q / 9 + ph) * amp + Math.sin(q / 23 + ph * 2) * amp);
+        c.stroke();
+      }
+      for (let i = 0; i < l * 2; i++) {
+        c.strokeStyle = dunkel;
+        c.globalAlpha = 0.3 + z() * 0.4;
+        c.lineWidth = 0.07;
+        const q = a + z() * l, y = m + (z() * 2 - 1) * dicke(bis);
+        c.beginPath(); c.moveTo(q, y); c.lineTo(q + 0.5 + z() * 1.4, y); c.stroke();
+      }
+      c.restore();
+    };
+    holzstueck(0.035, 0.6, '#d8ab68', '#8f5a26', '#f6dcaa', 34, 11);
+    holzstueck(0.6, 1, '#4a2113', '#1d0a05', '#94512c', 46, 23);
+    // Einlagen: helle Spitzen, die in den dunklen Griff laufen
+    for (const [y, l, farbe] of [[0, 0.13, '#e3bd7c'], [0, 0.1, '#6d1f1a'], [-0.75, 0.09, '#e3bd7c'], [0.75, 0.09, '#e3bd7c']]) {
+      const t = 0.615, b = dicke(t);
+      c.save();
+      stueck(t, 1); c.clip();
+      c.fillStyle = farbe;
+      c.beginPath(); c.moveTo(x(t), m + y * b - 0.42 * b); c.lineTo(x(t + l), m + y * b * 1.1); c.lineTo(x(t), m + y * b + 0.42 * b); c.fill();
+      c.restore();
+    }
+    // Ringe, Spitze und Leder
+    const ring = (von, bis, farbe) => { stueck(von, bis); c.fillStyle = farbe; c.fill(); };
+    ring(0.594, 0.6, '#c9a050'); ring(0.6, 0.609, '#f1ead8'); ring(0.609, 0.615, '#c9a050');
+    ring(0.79, 0.795, '#c9a050'); ring(0.93, 0.935, '#c9a050'); ring(0.985, 1, '#17100c');
+    ring(0.012, 0.035, '#f1ead8'); ring(0, 0.012, '#3f7fae');
+    // Rundung: oben Glanz, unten Schatten
+    stueck(0, 1);
+    const l = c.createLinearGradient(0, m - dicke(1), 0, m + dicke(1));
+    for (const [t, f] of [[0, 'rgba(0,0,0,.3)'], [0.22, 'rgba(255,255,255,.08)'], [0.36, 'rgba(255,255,255,.42)'], [0.5, 'rgba(255,255,255,.04)'], [0.72, 'rgba(0,0,0,.12)'], [1, 'rgba(0,0,0,.55)']]) l.addColorStop(t, f);
+    c.fillStyle = l;
+    c.fill();
+  });
+}
+
+/** Der Queue zeigt auf (x, y). abstand = wie weit er zurückgezogen ist, mass = Bildpunkte pro Einheit. */
+export function zeichneQueue(g, optik, x, y, winkel, abstand, mass) {
   g.save();
   g.translate(x, y);
   g.rotate(winkel);
-  const a = -R - 1.2 - abstand, lang = 128;
+  const a = -R - 1.2 - abstand, lang = QUEUE;
   if (optik !== 'dos') {
     g.fillStyle = 'rgba(0,0,0,.22)';
     g.beginPath(); g.moveTo(a, 1.6); g.lineTo(a - lang, 1); g.lineTo(a - lang, 4.4); g.lineTo(a, 2.8); g.fill();
   }
+  if (optik === 'edel') {
+    g.drawImage(edlerQueue(mass), a - lang, -2, lang, 4);
+    g.restore();
+    return;
+  }
   const teil = (von, bis, farbe) => {
-    const br = (t) => (0.62 + 1.1 * t) * (ART === 'snooker' ? 0.8 : 1);
     g.beginPath();
-    g.moveTo(a - lang * von, -br(von)); g.lineTo(a - lang * bis, -br(bis)); g.lineTo(a - lang * bis, br(bis)); g.lineTo(a - lang * von, br(von));
+    g.moveTo(a - lang * von, -dicke(von)); g.lineTo(a - lang * bis, -dicke(bis)); g.lineTo(a - lang * bis, dicke(bis)); g.lineTo(a - lang * von, dicke(von));
     g.closePath();
     g.fillStyle = farbe;
     g.fill();
     if (optik === 'comic') { g.strokeStyle = '#2b1d4a'; g.lineWidth = 0.7; g.stroke(); }
   };
-  const f = { comic: ['#4cc3ff', '#ffffff', '#ffe3a3', '#ff6fa5'], edel: ['#3f7fae', '#f1ead8', '#d9b071', '#3b1d10'], dos: ['#55ffff', '#ffffff', '#ffff55', '#aa0000'] }[optik];
+  const f = { comic: ['#4cc3ff', '#ffffff', '#ffe3a3', '#ff6fa5'], dos: ['#55ffff', '#ffffff', '#ffff55', '#aa0000'] }[optik];
   teil(0, 0.012, f[0]);
   teil(0.012, 0.035, f[1]);
   teil(0.035, 0.6, f[2]);
   teil(0.6, 1, f[3]);
+  g.restore();
+}
+
+/** Kraft als Ring um die weiße Kugel, damit man beim Loslassen nicht wegschauen muss. */
+export function zeichneKraftring(g, optik, x, y, kraft, hoch) {
+  const ab = hoch ? 0 : -Math.PI / 2, r = R + 3;
+  g.save();
+  g.lineWidth = 1.5;
+  g.strokeStyle = 'rgba(0,0,0,.4)';
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+  g.strokeStyle = optik === 'dos' ? (kraft < 0.4 ? '#55ff55' : kraft < 0.75 ? '#ffff55' : '#ff5555') : `hsl(${135 - 135 * kraft} 90% 60%)`;
+  g.beginPath(); g.arc(x, y, r, ab, ab + Math.max(0.01, kraft) * 2 * Math.PI); g.stroke();
   g.restore();
 }
 

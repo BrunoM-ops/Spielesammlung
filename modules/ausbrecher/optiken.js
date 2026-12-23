@@ -732,3 +732,80 @@ export function zeichneHinweis(ctx, optik, zeile1, zeile2, alpha = 1) {
   ctx.globalAlpha = 1;
 }
 
+
+// ============================================================
+//  SCHIEBELEISTE unter dem Spielfeld (Bildschirm-Pixel)
+//  r = { x, y, b, h }, knopfX = Mitte des Griffs, knopfB = Breite
+// ============================================================
+export function zeichneLeiste(ctx, optik, r, knopfX, knopfB, gedrueckt, t) {
+  const kx = Math.max(r.x + knopfB / 2, Math.min(r.x + r.b - knopfB / 2, knopfX));
+  const mitte = r.y + r.h / 2;
+  const pfeile = (farbe) => {
+    ctx.fillStyle = farbe;
+    for (const [x, s] of [[r.x + 26, -1], [r.x + r.b - 26, 1]]) {
+      ctx.beginPath(); ctx.moveTo(x + s * 9, mitte); ctx.lineTo(x - s * 5, mitte - 9); ctx.lineTo(x - s * 5, mitte + 9); ctx.fill();
+    }
+  };
+  if (optik === 'dos') {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(r.x, r.y, r.b, r.h);
+    ctx.strokeStyle = '#AAAAAA';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(r.x + 1.5, r.y + 1.5, r.b - 3, r.h - 3);
+    ctx.fillStyle = '#555555';
+    for (let x = r.x + 12; x < r.x + r.b - 12; x += 16) ctx.fillRect(x, mitte - 2, 8, 4);
+    pfeile('#AAAAAA');
+    ctx.fillStyle = gedrueckt ? '#FFFFFF' : '#55FFFF';
+    ctx.fillRect(kx - knopfB / 2, r.y + 8, knopfB, r.h - 16);
+    ctx.fillStyle = '#00AAAA';
+    for (let k = -1; k <= 1; k++) ctx.fillRect(kx + k * 10 - 2, r.y + 16, 4, r.h - 32);
+    return;
+  }
+  if (optik === 'edel') {
+    ctx.fillStyle = 'rgba(17,19,23,.92)';
+    pille(ctx, r.x, r.y, r.b, r.h, r.h / 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(200,167,90,.7)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(200,167,90,.25)';
+    ctx.beginPath(); ctx.moveTo(r.x + 44, mitte); ctx.lineTo(r.x + r.b - 44, mitte); ctx.stroke();
+    pfeile('rgba(200,167,90,.55)');
+    const v = ctx.createLinearGradient(0, r.y + 6, 0, r.y + r.h - 6);
+    v.addColorStop(0, '#fbeec4'); v.addColorStop(0.5, '#d4af37'); v.addColorStop(1, '#7a5c1e');
+    ctx.fillStyle = v;
+    pille(ctx, kx - knopfB / 2, r.y + 6, knopfB, r.h - 12, (r.h - 12) / 2);
+    ctx.fill();
+    if (gedrueckt) { ctx.strokeStyle = '#fff6d8'; ctx.lineWidth = 2; ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(43,46,54,.6)';
+    ctx.lineWidth = 2;
+    for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(kx + k * 8, r.y + 16); ctx.lineTo(kx + k * 8, r.y + r.h - 16); ctx.stroke(); }
+    return;
+  }
+  ctx.fillStyle = 'rgba(27,18,64,.9)';
+  pille(ctx, r.x, r.y, r.b, r.h, r.h / 2);
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = LINIE;
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(46,196,241,.6)';
+  pille(ctx, r.x + 4, r.y + 4, r.b - 8, r.h - 8, (r.h - 8) / 2);
+  ctx.stroke();
+  pfeile('rgba(255,255,255,.35)');
+  const hub = gedrueckt ? 0 : 3;
+  ctx.fillStyle = LINIE;
+  pille(ctx, kx - knopfB / 2 + 3, r.y + 9, knopfB, r.h - 14, (r.h - 14) / 2);
+  ctx.fill();
+  ctx.fillStyle = gedrueckt ? '#ffe66d' : '#ffd23f';
+  pille(ctx, kx - knopfB / 2 + (3 - hub), r.y + 6 + (3 - hub), knopfB, r.h - 14, (r.h - 14) / 2);
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = LINIE;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(20,15,43,.55)';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(kx + k * 9 + (3 - hub), r.y + 18 + (3 - hub)); ctx.lineTo(kx + k * 9 + (3 - hub), r.y + r.h - 20 + (3 - hub)); ctx.stroke(); }
+  ctx.lineCap = 'butt';
+}

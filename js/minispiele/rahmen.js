@@ -24,6 +24,7 @@
 //      siegSterne: (einst) => 1,                         // Sterne für einen Sieg gegen ihn (sonst die Stufe)
 //      ohneStufe: true,                                  // keine Zeile „Leicht/Mittel/Schwer“
 //      hilfeSeiten: (einst) => [{ id, titel, inhalt: ['<b>…</b> …'], aktiv }],   // „So geht’s“ mit mehreren Seiten
+//      hilfeName: 'Regeln & Bedienung',                  // Name dafür (sonst „So geht’s“)
 //    });
 //    Ein menue-Eintrag { id, titel, schalter: [[einstellung, text]] } zeigt An/Aus-Schalter, auch in der Pause.
 //    r.starte();
@@ -81,6 +82,7 @@ export function erstelleRahmen(def) {
   const $ = (id) => document.getElementById(id);
   const start = leseStartParameter();
   const GAME_ID = def.gameId;
+  const hilfeName = html(def.hilfeName ?? 'So geht’s');
 
   // ---------- Spielstand und Einstellungen ----------
   const stand = ladeSpielstand(GAME_ID);
@@ -257,7 +259,7 @@ export function erstelleRahmen(def) {
         ${mitStufe && def.stufenText ? `<p class="erklaerung">${html(def.stufenText(einst))}</p>` : ''}
         <div class="reihe"><button type="button" class="gross ${offen ? '' : 'haupt'}" data-aktion="los" ${offen ? '' : 'data-standard'}>${offen ? 'Neues Spiel' : 'Los geht’s!'}</button></div>
         <div class="reihe">
-          <button type="button" class="gross klein" data-aktion="anleitung">So geht’s</button>
+          <button type="button" class="gross klein" data-aktion="anleitung">${hilfeName}</button>
           <button type="button" class="gross klein" data-aktion="erfolge">Erfolge</button>
           <button type="button" class="gross klein" data-aktion="mantel">⌂ Zur Sammlung</button>
         </div>
@@ -273,7 +275,7 @@ export function erstelleRahmen(def) {
       const seite = seiten?.find((s) => (hilfeSeite ? s.id === hilfeSeite : s.aktiv)) ?? seiten?.[0];
       return `
       <div class="karte">
-        <h2>So geht’s</h2>
+        <h2>${hilfeName}</h2>
         ${seiten ? `<div class="segment leute">${seiten.map((s) => `<button type="button" data-seite="${s.id}" aria-pressed="${s === seite}">${s.titel}</button>`).join('')}</div>` : ''}
         <ul class="anleitung">${(seite?.inhalt ?? def.anleitung(einst)).map((t) => `<li>${t}</li>`).join('')}</ul>
         <div class="reihe"><button type="button" class="gross haupt" data-aktion="${r.modus === 'pause' ? 'pause' : 'titel'}" data-standard>Zurück</button></div>
@@ -310,7 +312,7 @@ export function erstelleRahmen(def) {
         ${(def.menue ?? []).filter((m) => m.schalter && (m.wenn?.(einst) ?? true)).map(schalter).join('')}
         <div class="reihe">
           <button type="button" class="gross klein" data-aktion="los">Neu starten</button>
-          <button type="button" class="gross klein" data-aktion="anleitung">So geht’s</button>
+          <button type="button" class="gross klein" data-aktion="anleitung">${hilfeName}</button>
           <button type="button" class="gross klein" data-aktion="titel">Menü</button>
         </div>
       </div>`);

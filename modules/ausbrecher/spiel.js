@@ -26,7 +26,7 @@ import { beiUnterbrechung } from '../../js/unterbrechung.js';
 import { richteHausknopfEin } from '../../js/hausknopf.js';
 import { LEVELS } from './level.js';
 import { W, H, EXTRAS, STUFEN, erstelleWelt, schritt, abschiessen, neuerBall, restSteine, merkeSteine } from './welt.js';
-import { OPTIKEN, optikFuerAnsicht, zeichneHintergrund, zeichneSzene, zeichneHinweis, kapsel } from './optiken.js';
+import { OPTIKEN, optikFuerAnsicht, zeichneHintergrund, zeichneSzene, zeichneHinweis, zeichneLeiste, kapsel } from './optiken.js';
 import * as klang from './klang.js';
 
 const GAME_ID = 'ausbrecher';
@@ -75,6 +75,9 @@ dosPuffer.width = (W + 32) / 2;
 dosPuffer.height = (H + 32) / 2;
 const dosCtx = dosPuffer.getContext('2d');
 let feld = { x: 0, y: 0, s: 1 };
+// Schiebeleiste unter dem Spielfeld (iPad): Dort liegt der Finger, so verdeckt er weder Ball noch Balken.
+const mitLeiste = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+let leiste = null;
 let dpr = 1;
 let bw = 0, bh = 0;
 
@@ -85,9 +88,11 @@ function groesse() {
   leinwand.width = Math.round(bw * dpr);
   leinwand.height = Math.round(bh * dpr);
   const oben = ($('hud').getBoundingClientRect().bottom || 56) + 18;
-  const unten = 14;
+  const leisteH = mitLeiste ? Math.round(Math.max(56, Math.min(84, bh * 0.09))) : 0;
+  const unten = mitLeiste ? leisteH + 34 : 14;
   const s = Math.min((bw - 40) / W, (bh - oben - unten) / H);
   feld = { s, x: (bw - W * s) / 2, y: oben + (bh - oben - unten - H * s) / 2 };
+  leiste = mitLeiste ? { x: feld.x, y: feld.y + H * s + 24, b: W * s, h: leisteH } : null;
 }
 addEventListener('resize', groesse);
 
@@ -362,7 +367,7 @@ function zeigeTitel() {
       <div class="stufen-wahl" role="group" aria-label="Schwierigkeit">${Object.entries(STUFEN).map(([n, s]) => `
         <button data-aktion="stufe" data-wert="${n}" aria-pressed="${Number(n) === einst.stufe}" ${s.hardcore && !hardcoreFrei() ? 'disabled title="Erst alle 8 Level schaffen"' : ''}>${s.hardcore && !hardcoreFrei() ? '🔒 ' : ''}${s.name}<small>${s.hardcore ? (hardcoreFrei() ? 'schmal &amp; schnell' : 'nach Level 8') : `${s.leben} Leben`}</small></button>`).join('')}
       </div>
-      <p class="tipp">Finger auf dem Bildschirm bewegt den Balken, Loslassen schießt den Ball. Fang die grünen Kapseln – die roten ärgern dich!</p>
+      <p class="tipp">Finger auf die Leiste unter dem Spielfeld legen und schieben, Loslassen schießt den Ball. Fang die grünen Kapseln – die roten ärgern dich!</p>
       <div class="reihe">
         <button class="gross" data-aktion="extras" data-zurueck="titel">Extras erklärt</button>
         <button class="gross" data-aktion="rekorde">Rekorde</button>
@@ -548,11 +553,16 @@ function zeichne() {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(dosPuffer, feld.x - 16 * feld.s + dx, feld.y - 16 * feld.s + dy, (W + 32) * feld.s, (H + 32) * feld.s);
     ctx.imageSmoothingEnabled = true;
-    return;
+  } else {
+    ctx.setTransform(dpr * feld.s, 0, 0, dpr * feld.s, dpr * (feld.x + dx), dpr * (feld.y + dy));
+    zeichneSzene(ctx, welt, optik, uhr);
+    if (hinweis) zeichneHinweis(ctx, optik, hinweis[0], hinweis[1], hinweis[2]);
   }
-  ctx.setTransform(dpr * feld.s, 0, 0, dpr * feld.s, dpr * (feld.x + dx), dpr * (feld.y + dy));
-  zeichneSzene(ctx, welt, optik, uhr);
-  if (hinweis) zeichneHinweis(ctx, optik, hinweis[0], hinweis[1], hinweis[2]);
+  if (leiste && modus !== 'menue') {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const sch = welt.schlaeger;
+    zeichneLeiste(ctx, optik, leiste, leiste.x + sch.x * feld.s, Math.max(64, sch.b * feld.s), zeigerUnten, uhr);
+  }
 }
 
 function hinweisText() {
@@ -560,7 +570,7 @@ function hinweisText() {
   if (banner) return [banner.z1, banner.z2, Math.min(1, banner.t * 2)];
   if (welt.baelle.length && welt.baelle.every((b) => b.klebt) && !welt.effekte.kleber) {
     const touch = matchMedia('(pointer: coarse)').matches;
-    return [touch ? 'Loslassen zum Abschießen' : 'Klick oder Leertaste', touch ? 'Finger bewegt den Balken' : 'Maus oder Pfeiltasten bewegen den Balken', 0.55 + 0.45 * Math.abs(Math.sin(uhr * 2.5))];
+    return [touch ? 'Loslassen zum Abschießen' : 'Klick oder Leertaste', touch ? 'Finger auf die Leiste unten legen und schieben' : 'Maus oder Pfeiltasten bewegen den Balken', 0.55 + 0.45 * Math.abs(Math.sin(uhr * 2.5))];
   }
   return null;
 }

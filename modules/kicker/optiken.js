@@ -3,7 +3,7 @@
 //    comic  Fußballrasen mit lustigen Köpfen
 //    edel   alter Holzkicker mit Chromstangen
 //    dos    EGA-Farben
-//  Alles im Feld-Maß (0…200 × 0…112).
+//  Alles im Feld-Maß (0…200 × 0…112), nur Schieber und Schussknopf in Bildschirm-Punkten.
 // ============================================================
 
 import { merkBild, holz } from '../../js/minispiele/rahmen.js';
@@ -192,5 +192,65 @@ export function zeichneBall(g, optik, ball, dreh) {
   g.strokeStyle = optik === 'edel' ? 'rgba(70,40,10,.6)' : optik === 'comic' ? '#2b1d4a' : '#000';
   g.lineWidth = optik === 'edel' ? 0.3 : 0.7;
   g.stroke();
+  g.restore();
+}
+
+// ============================================================
+//  BEDIENUNG am Rand (Maße in Bildschirm-Punkten)
+// ============================================================
+const LEISTE = {
+  comic: { bahn: '#ffffff', rille: '#cfd3e6', strich: '#2b1d4a', dick: 3, zeichen: '#ffffff' },
+  edel: { bahn: 'rgba(20,11,5,.75)', rille: 'rgba(226,184,110,.35)', strich: 'rgba(226,184,110,.7)', dick: 1.5, zeichen: '#f3e3c6' },
+  dos: { bahn: '#000000', rille: '#aaaaaa', strich: '#ffffff', dick: 2, zeichen: '#ffffff' },
+};
+
+function scheibe(g, optik, x, y, radius, farbe, gedrueckt) {
+  const l = LEISTE[optik], dos = optik === 'dos';
+  const form = (d) => { g.beginPath(); if (dos) g.rect(x - radius - d, y - radius - d, 2 * (radius + d), 2 * (radius + d)); else g.arc(x, y, radius + d, 0, 7); };
+  if (gedrueckt) { form(6); g.fillStyle = dos ? '#ffff55' : 'rgba(255,225,120,.6)'; g.fill(); }
+  form(0);
+  g.fillStyle = farbe;
+  g.fill();
+  if (optik === 'edel') {
+    const v = g.createRadialGradient(x - radius * 0.35, y - radius * 0.4, 2, x, y, radius);
+    v.addColorStop(0, 'rgba(255,255,255,.4)'); v.addColorStop(0.6, 'rgba(255,255,255,0)'); v.addColorStop(1, 'rgba(0,0,0,.35)');
+    g.fillStyle = v;
+    g.fill();
+  }
+  g.strokeStyle = l.strich;
+  g.lineWidth = l.dick;
+  g.stroke();
+}
+
+/** Schieber: Bahn b = { x, y, w, h }, der Griff sitzt entlang der Bahn bei „lage“. */
+export function zeichneRegler(g, optik, b, lage, team, quer, gedrueckt) {
+  const l = LEISTE[optik], breit = Math.min(b.w, b.h);
+  const mx = b.x + b.w / 2, my = b.y + b.h / 2;
+  g.save();
+  g.beginPath();
+  if (optik !== 'dos' && g.roundRect) g.roundRect(b.x, b.y, b.w, b.h, breit / 2); else g.rect(b.x, b.y, b.w, b.h);
+  g.fillStyle = l.bahn; g.fill();
+  g.strokeStyle = l.strich; g.lineWidth = l.dick; g.stroke();
+  g.fillStyle = l.rille;
+  if (quer) g.fillRect(b.x + breit / 2, my - 3, b.w - breit, 6); else g.fillRect(mx - 3, b.y + breit / 2, 6, b.h - breit);
+  // Griff mit zwei Pfeilen und Rillen für den Finger
+  const radius = breit / 2 - 4;
+  g.translate(quer ? lage : mx, quer ? my : lage);
+  if (quer) g.rotate(Math.PI / 2);
+  scheibe(g, optik, 0, 0, radius, TEAM[optik][team].hemd, gedrueckt);
+  g.fillStyle = l.zeichen;
+  const p = radius * 0.3;
+  for (const v of [-1, 1]) { g.beginPath(); g.moveTo(0, v * radius * 0.8); g.lineTo(-p, v * radius * 0.44); g.lineTo(p, v * radius * 0.44); g.fill(); }
+  for (const v of [-1, 0, 1]) g.fillRect(-radius * 0.45, v * radius * 0.2 - 1, radius * 0.9, 2);
+  g.restore();
+}
+
+/** Schussknopf: k = { x, y, r } */
+export function zeichneSchussknopf(g, optik, k, team, gedrueckt) {
+  g.save();
+  scheibe(g, optik, k.x, k.y, gedrueckt ? k.r - 3 : k.r, TEAM[optik][team].hemd, gedrueckt);
+  g.translate(k.x, k.y);
+  g.scale(k.r / 5.5, k.r / 5.5);
+  zeichneBall(g, optik, { x: 0, y: 0 }, 0);
   g.restore();
 }
