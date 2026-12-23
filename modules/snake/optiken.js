@@ -865,8 +865,8 @@ export function zeichneHandy(ctx, s, info) {
   const p = lw * rahmen;
   rr(ctx, lx - p, ly - p * 1.2, lw + p * 2, lh + p * 2.4, p * 1.4);
   const gv = ctx.createLinearGradient(0, ly - p, 0, ly + lh + p);
-  gv.addColorStop(0, '#3c4a6e');
-  gv.addColorStop(1, '#222b45');
+  gv.addColorStop(0, '#9aa0a5');
+  gv.addColorStop(1, '#5d6368');
   ctx.fillStyle = gv;
   ctx.fill();
   ctx.lineWidth = 2;
