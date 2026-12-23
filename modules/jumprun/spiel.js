@@ -17,6 +17,7 @@ import { richteHausknopfEin } from '../../js/hausknopf.js';
 import { erstelleSteuerung } from '../../js/input.js';
 import { profil } from '../../js/profile.js';
 import { richteVollbildEin } from '../../js/vollbild.js';
+import { beiUnterbrechung } from '../../js/unterbrechung.js';
 import { T, DISTEL_INFO, KRISTALL_INFO, HELFER_INFO, FEDER_HOEHE, zeichneFeder, ladeLevel, feld, istFest, zeichneKacheln, zeichneHintergrund, zeichneDeko, zeichneZiel, zeichneHecke } from './welt.js';
 import { abkuehlungAn, neuerHeld, bewegeHeld, angreifen, schwertBereich, zeichneHeld, zeichneJunge, zeichnePfeil, HELD_TIPPS, STUFEN,
   ausStufe, stufeVon, wechseln, verliereAusruestung, naechsteAusruestung, nimmAusruestung } from './held.js';
@@ -173,7 +174,7 @@ function weiterLesen() {
   modus = 'spiel';
 }
 const schildNah = (s, held) => Math.abs(held.x + held.w / 2 - s.x) < 3.5 * T && Math.abs(held.y + held.h - s.y) < 3 * T;
-document.addEventListener('visibilitychange', () => { if (document.hidden && modus === 'spiel') zeigePause(); });
+beiUnterbrechung(() => { if (modus === 'spiel') zeigePause(); });
 document.getElementById('pause-knopf').addEventListener('click', () => { if (modus === 'spiel') zeigePause(); });
 document.getElementById('info-knopf').addEventListener('click', () => zeigeLexikon('spiel'));
 document.getElementById('wechsel-knopf').addEventListener('click', waffeWechseln);
