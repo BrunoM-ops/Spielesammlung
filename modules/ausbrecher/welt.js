@@ -15,7 +15,7 @@ export const STEIN_B = 80;
 export const STEIN_H = 30;
 export const X0 = 12;            // linker Rand der Steine
 export const Y0 = 56;            // oberer Rand der Steine
-export const SCHLAEGER_Y = H - 52;
+export const SCHLAEGER_Y = H - 66;  // etwas höher, damit unten Luft bleibt
 export const SCHLAEGER_H = 16;
 
 const BREITE = { normal: 132, breit: 204, schmal: 82 };
