@@ -7,13 +7,14 @@
 //      computer: Gegner aus computer.js, hilfeWeg, hilfeAbprall: true | false }
 //    bestes: raeumen-6 / raeumen-10 / raeumen-15 (Stöße, je weniger desto besser), snooker-serie (Punkte)
 //
-//  Bedienung: zielen, dann den Queue zurückziehen und loslassen.
-//    Finger: auf den Tisch zeigen = zielen, Queue anfassen und ziehen (oder den Queue neben dem Tisch)
-//    Maus:   bewegen = zielen, drücken und zurückziehen, Mausrad = fein zielen
-//    Tastatur/Gamepad: links/rechts zielen, hoch/runter fein, ok halten = zurückziehen, loslassen = stoßen,
+//  Bedienung: zielen, dann gedrückt halten. Der Kraftbalken pendelt auf und ab, loslassen = stoßen.
+//    Finger: auf den Tisch zeigen = zielen, Kraftbalken neben dem Tisch halten (Finger wegziehen = abbrechen)
+//    Maus:   bewegen = zielen, Maustaste halten (rechte Taste = abbrechen), Mausrad = fein zielen
+//    Tastatur/Gamepad: links/rechts zielen, hoch/runter fein, ok halten,
 //                      extra = weiße Kugel verschieben, wechseln = Loch für die 8 ansagen
 // ============================================================
 
+import { leseStartParameter } from '../../js/launch.js';
 import { erstelleRahmen } from '../../js/minispiele/rahmen.js';
 import { ton, rauschen } from '../../js/minispiele/klang.js';
 import * as P from './physik.js';
@@ -23,7 +24,8 @@ import { GEGNER, computerStoss, computerWahl, vorschlagLoch } from './computer.j
 import { hilfeSeiten } from './erklaerung.js';
 
 const $ = (id) => document.getElementById(id);
-const ZUG = 42;               // so weit (Tisch-Maß) zieht man den Queue für volle Kraft zurück
+const ZUG = 42;               // so weit (Tisch-Maß) geht der Queue bei voller Kraft zurück
+const PENDEL = 1.1;           // Sekunden, die der Kraftbalken von leer bis voll braucht
 const AB = 0.04;              // darunter ist es kein Stoß, sondern Abbrechen
 
 let p = null;                 // laufende Partie
@@ -33,8 +35,8 @@ let dreht = 0;
 let stoss = null, vorher = [];
 let phaseZeit = 0;
 let computer = null;          // geplanter Stoß des Computers
-let finger = null;            // { id, art: 'zielen' | 'weisse' | 'ziehen', ab }
-let taste = null;             // Sekunden, die „ok“ schon gehalten wird
+let finger = null;            // { id, art: 'zielen' | 'weisse' }
+let laedt = null;             // Kraftbalken läuft: { quelle: 'taste' | 'maus' | 'balken', id, zeit }
 let schiebt = false;          // weiße Kugel mit den Pfeiltasten verschieben
 let mausRuhe = null;          // nach dem Feinzielen erst wieder folgen, wenn die Maus sich richtig bewegt
 let zuletztGerechnet = 0, laeuftSeit = 0;
@@ -60,7 +62,7 @@ const r = erstelleRahmen({
   gameId: 'billard',
   name: 'Billard',
   untertitel: { comic: 'Kugeln, Löcher, Queue', edel: 'Der grüne Tisch', dos: 'BILLARD.EXE' },
-  gegner: ['allein', 'computer', 'zuzweit'],
+  gegner: ['computer', 'zuzweit', 'allein'],
   ohneStufe: true,
   computer: (e) => GEGNER[e.computer] ?? GEGNER.mia,
   siegSterne: (e) => (GEGNER[e.computer] ?? GEGNER.mia).sterne,
@@ -88,6 +90,7 @@ const r = erstelleRahmen({
     },
     { id: 'hilfe', titel: 'Hilfen', schalter: [['hilfeWeg', 'Weiße Kugel'], ['hilfeAbprall', 'Abprallen']] },
   ],
+  hilfeName: 'Regeln & Bedienung',
   anleitung: () => [],
   hilfeSeiten,
   bestes: [['raeumen-6', 'Abräumen, 6 Kugeln (Stöße)'], ['raeumen-10', 'Abräumen, 10 Kugeln (Stöße)'], ['raeumen-15', 'Abräumen, 15 Kugeln (Stöße)'], ['snooker-serie', 'Snooker allein, höchste Serie (Punkte)']],
@@ -111,7 +114,7 @@ const r = erstelleRahmen({
     const e = r.einst, art = artVon(e);
     p = G.neuePartie({ art, regeln: r.spieler.length > 1 ? e[mitRegeln[art]] : 'einfach', anzahl: e.anzahl, rote: e.rote, spieler: r.spieler.length });
     beginne();
-    r.melde(r.spieler.length > 1 ? `${r.name(0)} beginnt` : 'Anstoß!', 'Zielen, Queue zurückziehen, loslassen. Die Weiße darfst du vorher verschieben.', 2.6);
+    r.melde(r.spieler.length > 1 ? `${r.name(0)} beginnt` : 'Anstoß!', 'Zielen, gedrückt halten, bei der richtigen Kraft loslassen. Die Weiße darfst du vorher verschieben.', 2.6);
   },
   merke: () => (p && !p.ende && phase !== 'rollt' && phase !== 'queue' && phase !== 'pause' ? p : null),
   setzeFort(d) {
@@ -132,7 +135,7 @@ const r = erstelleRahmen({
 function beginne() {
   bilder.clear();
   faellt = [];
-  finger = regler = taste = computer = null;
+  finger = laedt = computer = null;
   setzeKraft(0);
   $('kraft').hidden = false;
   naechsterStoss();
@@ -141,7 +144,7 @@ function beginne() {
 function naechsterStoss() {
   phaseZeit = 0;
   computer = null;
-  taste = null;
+  laedt = null;
   schiebt = false;
   phase = p.wahl ? 'wahl' : r.istComputer(p.amZug) ? 'computer' : 'zielen';
   if (phase === 'zielen' && G.aufAcht(p) && p.regeln === 'turnier') p.ansage ??= vorschlagLoch(p);
@@ -244,12 +247,6 @@ function zumSchirm(x, y) {
 const bereit = () => r.modus === 'spiel' && phase === 'zielen' && p && !p.ende;
 const nah = (t, x, y, d) => Math.hypot(t.x - x, t.y - y) < d;
 
-/** Liegt der Punkt auf dem Queue (hinter der weißen Kugel)? */
-function amQueue(t) {
-  const w = G.weisse(p), dx = t.x - w.x, dy = t.y - w.y;
-  const hinten = -(dx * Math.cos(winkel) + dy * Math.sin(winkel)), quer = Math.abs(dx * Math.sin(winkel) - dy * Math.cos(winkel));
-  return nah(t, w.x, w.y, 6) || (hinten > 0 && quer < 8);
-}
 function artDesGriffs(t, maus) {
   const w = G.weisse(p);
   if (p.frei && nah(t, w.x, w.y, maus ? P.R * 1.3 : 7)) return 'weisse';
@@ -257,25 +254,27 @@ function artDesGriffs(t, maus) {
     const i = P.LOECHER.findIndex((l) => nah(t, l.x, l.y, 9));
     if (i >= 0) { p.ansage = i; r.klinge('klick'); r.merke(); return 'loch'; }
   }
-  return maus || amQueue(t) ? 'ziehen' : 'zielen';
+  return maus ? 'stoss' : 'zielen';
 }
 
 r.leinwand.addEventListener('pointerdown', (e) => {
   const maus = e.pointerType === 'mouse';
   document.body.classList.toggle('mit-maus', maus);
-  if (!bereit() || finger || regler || taste !== null) return;
+  if (!bereit() || finger || laedt) return;
   if (maus && e.button !== 0) return;
   const t = zumTisch(e.clientX, e.clientY);
   const art = artDesGriffs(t, maus);
-  finger = { id: e.pointerId, art, ab: t };
   try { r.leinwand.setPointerCapture(e.pointerId); } catch { /* egal */ }
+  if (art === 'stoss') { laedt = { quelle: 'maus', id: e.pointerId, zeit: 0 }; return; }
+  finger = { id: e.pointerId, art };
   if (art === 'zielen') bewege(t);
 });
 r.leinwand.addEventListener('pointermove', (e) => {
   if (!bereit()) return;
+  if (laedt?.id === e.pointerId) { if (e.buttons & 2) brichAb(); return; }
   const t = zumTisch(e.clientX, e.clientY);
   if (finger?.id === e.pointerId) bewege(t);
-  else if (e.pointerType === 'mouse' && !finger && !regler && taste === null && !e.buttons) {
+  else if (e.pointerType === 'mouse' && !finger && !laedt && !e.buttons) {
     document.body.classList.add('mit-maus');
     if (mausRuhe && Math.hypot(e.clientX - mausRuhe.x, e.clientY - mausRuhe.y) < 12) return;
     mausRuhe = null;
@@ -283,20 +282,19 @@ r.leinwand.addEventListener('pointermove', (e) => {
   }
 });
 r.leinwand.addEventListener('pointerup', (e) => {
+  if (laedt?.id === e.pointerId) { loslassen(); return; }
   if (finger?.id !== e.pointerId) return;
-  const { art } = finger;
+  if (finger.art === 'weisse') r.merke();
   finger = null;
-  if (art === 'weisse') r.merke();
-  else if (art === 'ziehen') loslassen();
 });
 r.leinwand.addEventListener('pointercancel', (e) => {
-  if (finger?.id !== e.pointerId) return;
-  finger = null;
-  setzeKraft(0);
+  if (laedt?.id === e.pointerId) brichAb();
+  if (finger?.id === e.pointerId) finger = null;
 });
+r.leinwand.addEventListener('contextmenu', (e) => e.preventDefault());
 r.leinwand.addEventListener('wheel', (e) => {
   e.preventDefault();
-  if (!bereit() || finger) return;
+  if (!bereit() || finger || laedt) return;
   mausRuhe = { x: e.clientX, y: e.clientY };
   winkel += Math.sign(e.deltaY || e.deltaX) * 0.0025;
 }, { passive: false });
@@ -310,15 +308,15 @@ function bewege(t) {
   if (finger.art === 'weisse') {
     if (G.platzFrei(p, t.x, t.y)) { w.x = t.x; w.y = t.y; }
   } else if (finger.art === 'zielen') ziele(t);
-  else if (finger.art === 'ziehen') setzeKraft(((finger.ab.x - t.x) * Math.cos(winkel) + (finger.ab.y - t.y) * Math.sin(winkel)) / ZUG);
 }
-/** Queue losgelassen: stoßen, oder abbrechen, wenn er kaum zurückgezogen ist. */
-function loslassen(mindestens = AB) {
-  if (bereit() && kraft > mindestens) stosse(); else setzeKraft(0);
+/** Losgelassen: stoßen. Nur kurz getippt oder der Balken fast leer: nichts passiert. */
+function loslassen() {
+  const kurz = laedt.zeit < 0.15;
+  laedt = null;
+  if (bereit() && !kurz && kraft > AB) stosse(); else setzeKraft(0);
 }
+function brichAb() { laedt = null; setzeKraft(0); }
 
-// Der Queue neben dem Tisch: ziehen und loslassen
-let regler = null;
 function setzeKraft(k) {
   kraft = Math.max(0, Math.min(1, k));
   const voll = `${Math.round(kraft * 100)}%`;
@@ -326,24 +324,21 @@ function setzeKraft(k) {
   $('schiene').style.setProperty('--kraft', kraft);
   $('fuellung').style[hoch ? 'width' : 'height'] = voll;
   $('fuellung').style[hoch ? 'height' : 'width'] = '100%';
-  $('kraft-text').textContent = kraft > 0.03 ? voll : 'Ziehen';
+  $('kraft-text').textContent = kraft > 0.03 ? voll : 'Halten';
 }
+// Der Kraftbalken neben dem Tisch: halten und loslassen
 $('schiene').addEventListener('pointerdown', (e) => {
-  if (!bereit() || regler || finger || taste !== null) return;
-  regler = { id: e.pointerId, ab: hoch ? e.clientX : e.clientY };
+  if (!bereit() || finger || laedt) return;
+  laedt = { quelle: 'balken', id: e.pointerId, zeit: 0 };
   try { $('schiene').setPointerCapture(e.pointerId); } catch { /* egal */ }
 });
 $('schiene').addEventListener('pointermove', (e) => {
-  if (regler?.id !== e.pointerId || !bereit()) return;
-  const b = $('schiene').getBoundingClientRect();
-  setzeKraft(((hoch ? e.clientX : e.clientY) - regler.ab) / ((hoch ? b.width : b.height) * 0.7));
+  if (laedt?.id !== e.pointerId) return;
+  const b = $('schiene').getBoundingClientRect(), weit = 70;   // Finger weit weggezogen = abbrechen
+  if (e.clientX < b.left - weit || e.clientX > b.right + weit || e.clientY < b.top - weit || e.clientY > b.bottom + weit) brichAb();
 });
-$('schiene').addEventListener('pointerup', (e) => {
-  if (regler?.id !== e.pointerId) return;
-  regler = null;
-  loslassen();
-});
-$('schiene').addEventListener('pointercancel', () => { regler = null; setzeKraft(0); });
+$('schiene').addEventListener('pointerup', (e) => { if (laedt?.id === e.pointerId) loslassen(); });
+$('schiene').addEventListener('pointercancel', (e) => { if (laedt?.id === e.pointerId) brichAb(); });
 
 // Fein drehen: Knöpfe halten
 const gehalten = { links: false, rechts: false };
@@ -352,16 +347,16 @@ document.querySelectorAll('[data-dreh]').forEach((k) => {
   for (const a of ['pointerup', 'pointercancel', 'pointerleave']) k.addEventListener(a, () => { gehalten[k.dataset.dreh] = false; });
 });
 
-// Tastatur und Gamepad. laeuftSeit: „ok“ aus dem Menü soll nicht gleich den Queue ziehen.
+// Tastatur und Gamepad. laeuftSeit: „ok“ aus dem Menü soll nicht gleich stoßen.
 const frisch = () => performance.now() - laeuftSeit < 350 || !laeuftSeit;
 r.steuerung.bei('ok', () => {
   if (r.modus !== 'spiel' || frisch()) return;
   if (phase === 'wahl' && !r.istComputer(p.amZug)) { waehle(p.wahl.optionen[wahlNr]); return; }
-  if (!bereit() || regler || finger) return;
+  if (!bereit() || laedt || finger) return;
   schiebt = false;
-  taste = 0;
+  laedt = { quelle: 'taste', zeit: 0 };
 });
-r.steuerung.bei('extra', () => { if (bereit() && p.frei && taste === null) { schiebt = !schiebt; r.klinge('klick'); if (!schiebt) r.merke(); } });
+r.steuerung.bei('extra', () => { if (bereit() && p.frei && !laedt) { schiebt = !schiebt; r.klinge('klick'); if (!schiebt) r.merke(); } });
 r.steuerung.bei('wechseln', () => {
   if (!bereit() || !G.aufAcht(p) || p.regeln !== 'turnier') return;
   p.ansage = [1, 2, 5, 0, 3, 4][p.ansage ?? 0];   // einmal rundherum
@@ -382,13 +377,15 @@ function tastenZielen(dt) {
   const dreh = Math.sign(quer + gehalten.rechts - gehalten.links);
   dreht = dreh ? Math.min(1, dreht + dt / 1.4) : 0;
   winkel += dreh * dt * (0.03 + 1.1 * dreht * dreht) + laengs * dt * 0.02;
-  if (taste !== null) {
-    taste += dt;
-    // Ganz hinten angekommen, geht der Queue langsam wieder vor – so kann man die Kraft wählen
-    const t = (taste / 1.6) % 2;
-    if (g('ok')) setzeKraft(t < 1 ? t : 2 - t);
-    else { const kurz = taste < 0.15; taste = null; loslassen(kurz ? 1 : AB); }
-  }
+}
+
+/** Der Kraftbalken pendelt, solange gehalten wird. */
+function pendle(dt) {
+  if (!laedt) return;
+  laedt.zeit += dt;
+  const t = (laedt.zeit / PENDEL) % 2;
+  if (laedt.quelle === 'taste' && !r.steuerung.gedrueckt('ok')) loslassen();
+  else setzeKraft(t < 1 ? t : 2 - t);
 }
 
 function stosse() {
@@ -397,7 +394,7 @@ function stosse() {
   vorher = G.erlaubte(p).map((k) => k.n);
   G.vorDemStoss(p);
   stoss = G.neuerStoss();
-  finger = regler = taste = null;
+  finger = laedt = null;
   schiebt = false;
   zeigeStand();
 }
@@ -408,16 +405,16 @@ function stosse() {
 function rechne(dt) {
   const jetzt = performance.now();
   if (jetzt - zuletztGerechnet > 250) {
-    // Neu gestartet oder aus der Pause zurück: angefangenes Ziehen vergessen
+    // Neu gestartet oder aus der Pause zurück: angefangenen Stoß vergessen
     laeuftSeit = jetzt;
-    if (phase === 'zielen') { finger = regler = taste = null; setzeKraft(0); }
+    if (phase === 'zielen') { finger = laedt = null; setzeKraft(0); }
   }
   zuletztGerechnet = jetzt;
   phaseZeit += dt;
   faellt = faellt.filter((f) => (f.t += dt / 0.28) < 1);
   // Liegen alle Kugeln still, drehen sie sich so, dass man die Zahlen lesen kann
   if (phase !== 'rollt') for (const [n, b] of bilder) if (n && !b.lesbar) { b.lesbar = O.zeigeZahl(b.m, n, dt); b.neu = true; }
-  if (phase === 'zielen') tastenZielen(dt);
+  if (phase === 'zielen') { if (!laedt) tastenZielen(dt); pendle(dt); }
   else if (phase === 'computer') computerDenkt();
   else if (phase === 'wahl') { if (r.istComputer(p.amZug) && phaseZeit > 1.8) waehle(computerWahl(p)); }
   else if (phase === 'queue' && phaseZeit > 0.09) {
@@ -588,9 +585,12 @@ function zeichne(g, { optik, bw, bh, uhr }) {
   if (zielt) {
     aufTisch();
     const zu = phase === 'queue' ? Math.max(0, 1 - phaseZeit / 0.09) : 1;
-    O.zeichneQueue(g, optik, w.x, w.y, winkel, kraft * ZUG * zu);
+    O.zeichneQueue(g, optik, w.x, w.y, winkel, kraft * ZUG * zu, s * r.mass);
+    if (kraft > 0 && phase !== 'queue') O.zeichneKraftring(g, optik, w.x, w.y, kraft, hoch);
     g.restore();
   }
 }
 
+// Beim Öffnen steht immer der Computer als Gegner bereit. Zu zweit oder allein wählt man selbst.
+if (leseStartParameter().mode !== 'zuzweit') r.einst.gegner = 'computer';
 r.starte();
