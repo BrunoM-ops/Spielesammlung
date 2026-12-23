@@ -4,8 +4,10 @@
 //  Start- und Speicherformat: siehe js/minispiele/rahmen.js
 //    eigene Einstellungen: { tore: 3 | 5 | 10, schuss: 'allein' | 'selbst' }
 //
-//  Bedienung: Finger auf der eigenen Seite hin und her schieben bewegt alle
-//  eigenen Stangen. Geschossen wird von allein oder durch Antippen (zweiter Finger).
+//  Bedienung: Neben dem Tisch liegt auf jeder Seite ein Schieberegler für alle
+//  eigenen Stangen, bei „Selbst schießen“ dazu ein Schussknopf. Allein gelten beide
+//  Seiten für Rot (für Links- und Rechtshänder), hochkant liegt alles unten.
+//  Auf dem Tisch selbst kann man auch schieben und zum Schießen tippen (gut für die Maus).
 //  Zu zweit: quer spielt Spieler 1 links, Spieler 2 rechts; hochkant
 //  unten und oben, dann liegt das iPad zwischen den beiden auf dem Tisch.
 //  Tastatur: allein Pfeile + ok. Zu zweit: W/S + F gegen Pfeile + Enter,
@@ -27,7 +29,8 @@ let zeit = 0, dreh = 0;
 let letzterKlang = 0;
 let teilchen = [];                      // Konfetti beim Tor
 let mitte = { x: 0, y: 0 }, s = 1, hoch = false;
-const finger = new Map();               // Finger → { team, wert }
+let bedienung = [];                     // je Seite { team, regler, knoepfe } – siehe groesse()
+const finger = new Map();               // Finger → { art: 'regler' | 'schuss' | 'tisch', team, … }
 
 const r = erstelleRahmen({
   gameId: 'kicker',
@@ -38,17 +41,17 @@ const r = erstelleRahmen({
   menue: [
     { id: 'tore', titel: 'Sieg bei', optionen: () => [[3, '3 Toren'], [5, '5 Toren'], [10, '10 Toren']] },
     {
-      id: 'schuss', titel: 'Schießen', optionen: () => [['allein', 'Von allein'], ['selbst', 'Selbst tippen']],
-      text: (e) => (e.schuss === 'allein' ? 'Die Figuren schießen, sobald der Ball vor ihnen liegt.' : 'Tippe mit einem zweiten Finger, um zu schießen.'),
+      id: 'schuss', titel: 'Schießen', optionen: () => [['allein', 'Von allein'], ['selbst', 'Selbst schießen']],
+      text: (e) => (e.schuss === 'allein' ? 'Die Figuren schießen, sobald der Ball vor ihnen liegt.' : 'Drück den runden Ball-Knopf am Rand, um zu schießen.'),
     },
   ],
   anleitung: (e) => [
-    '<b>Bewegen:</b> Leg einen Finger auf den Tisch und schieb ihn hin und her. Alle deine Stangen bewegen sich mit.',
-    '<b>Schießen:</b> „Von allein“ schießen die Figuren, sobald der Ball vor ihnen liegt. Bei „Selbst tippen“ tippst du mit einem zweiten Finger auf den Tisch.',
+    '<b>Bewegen:</b> Leg einen Finger auf den farbigen Schieber neben dem Tisch und schieb ihn hin und her. Alle deine Stangen bewegen sich mit.',
+    '<b>Schießen:</b> „Von allein“ schießen die Figuren, sobald der Ball vor ihnen liegt. Bei „Selbst schießen“ drückst du dafür den runden Ball-Knopf. Mit der Maus klickst du einfach auf den Tisch.',
     '<b>Zielen:</b> Triffst du den Ball mit der Seite der Figur, fliegt er schräg. Schiebst du dabei, bekommt er noch mehr Drall.',
     ...(e.gegner === 'zuzweit' ? [
       '<b>Zu zweit:</b> Dreht das iPad hochkant und legt es zwischen euch: Einer spielt unten, einer oben. Quer spielt einer links und einer rechts.',
-      '<b>Mit Tastatur:</b> W und S, Schuss mit F – gegen Pfeiltasten, Schuss mit Enter.'] : ['<b>Du bist Rot</b> und spielst nach rechts (hochkant: nach oben).']),
+      '<b>Mit Tastatur:</b> W und S, Schuss mit F – gegen Pfeiltasten, Schuss mit Enter.'] : ['<b>Du bist Rot</b> und spielst nach rechts (hochkant: nach oben). Im Querformat kannst du die Schieber links und rechts benutzen, beide bewegen deine Stangen.']),
   ],
   klang(art, optik, v = 1) {
     const dos = optik === 'dos';
@@ -59,20 +62,23 @@ const r = erstelleRahmen({
     else if (art === 'pfiff') { ton({ freq: 2300, dauer: 0.22, typ: 'square', laut: 0.025 }); ton({ freq: 2350, dauer: 0.22, typ: 'square', laut: 0.025 }); }
   },
   vorschau() {
+    groesse();
     f = P.neuesFeld();
     f.ball.y += 14;
     tore = [0, 0];
     teilchen = [];
   },
   neu() {
+    groesse();
     tore = [0, 0];
     f = P.neuesFeld();
     bereiteAnstossVor(Math.random() < 0.5 ? 0 : 1, 1.8);
-    if (r.spieler.length > 1 && !r.istComputer(1)) r.melde(hoch ? `${r.name(0)} unten, ${r.name(1)} oben` : `${r.name(0)} links, ${r.name(1)} rechts`, 'Schiebt den Finger auf eurer Seite hin und her.', 1.8);
-    else r.melde('Los geht’s!', 'Du bist Rot. Schieb deinen Finger hin und her.', 1.8);
+    if (r.spieler.length > 1 && !r.istComputer(1)) r.melde(hoch ? `${r.name(0)} unten, ${r.name(1)} oben` : `${r.name(0)} links, ${r.name(1)} rechts`, 'Bewegt eure Stangen mit dem Schieber auf eurer Seite.', 1.8);
+    else r.melde('Los geht’s!', 'Du bist Rot. Bewege deine Stangen mit dem Schieber.', 1.8);
   },
   merke: () => (Math.max(...tore) < r.einst.tore ? { tore } : null),
   setzeFort(d) {
+    groesse();
     tore = d.tore.slice();
     f = P.neuesFeld();
     bereiteAnstossVor(0, 1.4);
@@ -99,35 +105,95 @@ for (const a of ['ok', 'extra']) {
   zweier.forEach((st, team) => st.bei(a, () => { if (zuZweit()) schuss(team); }));
 }
 
+const zwischen = (min, x, max) => Math.max(min, Math.min(max, x));
+
+/** Verteilt den Platz: Tisch in die Mitte, Schieber und Schussknöpfe an den Rand. */
 function groesse() {
   const fl = r.flaeche;
   hoch = r.bh > r.bw;
+  const zwei = zuZweit(), selbst = r.einst.schuss === 'selbst';
   const lang = P.B + 2 * O.RAND + 3, kurz = P.H + 2 * (O.RAND + O.GRIFF);
-  s = hoch ? Math.min(fl.h / lang, fl.w / kurz) : Math.min(fl.w / lang, fl.h / kurz);
-  mitte = { x: fl.x + fl.w / 2, y: fl.y + fl.h / 2 };
+  const rand = zwischen(76, (hoch ? fl.h : fl.w) * 0.1, 104);          // Platz für die Bedienung je Seite
+  const radius = rand * 0.44, dick = rand * 0.76, luecke = 18;
   finger.clear();
+  // Ein Regler ist ein Rechteck, in dem ein runder Griff (Durchmesser = dicke Seite) läuft
+  if (hoch) {
+    const oben = zwei ? rand : 0;                                       // allein nur unten
+    s = Math.min((fl.h - oben - rand) / lang, fl.w / kurz);
+    mitte = { x: fl.x + fl.w / 2, y: fl.y + oben + (fl.h - oben - rand) / 2 };
+    const l = Math.min(320, fl.w - (selbst ? 4 * radius + 2 * luecke : 0));
+    const leiste = (team, y) => ({
+      team, regler: { x: mitte.x - l / 2, y: y - dick / 2, w: l, h: dick },
+      knoepfe: selbst ? [-1, 1].map((v) => ({ x: mitte.x + v * (l / 2 + luecke + radius), y, r: radius })) : [],
+    });
+    const weg = (lang * s) / 2 + rand / 2;
+    bedienung = [leiste(0, mitte.y + weg)];
+    if (zwei) bedienung.push(leiste(1, mitte.y - weg));
+  } else {
+    s = Math.min((fl.w - 2 * rand) / lang, fl.h / kurz);
+    mitte = { x: fl.x + fl.w / 2, y: fl.y + fl.h / 2 };
+    const unten = selbst ? 2 * radius + luecke : 0;
+    const l = Math.min(320, fl.h - unten - 8);
+    const weg = (lang * s) / 2 + Math.min(90, (fl.w - lang * s) / 4);
+    bedienung = [-1, 1].map((v, i) => {
+      const x = mitte.x + v * weg, y = mitte.y - (l + unten) / 2;
+      return {
+        team: zwei ? i : 0, regler: { x: x - dick / 2, y, w: dick, h: l },
+        knoepfe: selbst ? [{ x, y: y + l + luecke + radius, r: radius }] : [],
+      };
+    });
+  }
 }
 
 // ============================================================
-//  FINGER: schieben = Stangen, tippen = Schuss
+//  FINGER: Schieber = Stangen, Knopf = Schuss
 // ============================================================
 const entlang = (e) => (hoch ? e.clientX : e.clientY);
+/** Mitte des Reglers und Weg des Griffs von der Mitte bis zum Anschlag. */
+function reglerWeg(g) {
+  return hoch ? { mitte: g.x + g.w / 2, weg: (g.w - g.h) / 2 } : { mitte: g.y + g.h / 2, weg: (g.h - g.w) / 2 };
+}
+function getroffen(e) {
+  const px = e.clientX, py = e.clientY;
+  for (const b of bedienung) {
+    // rundherum etwas Spielraum, damit man nicht genau hinschauen muss
+    const knopf = b.knoepfe.find((k) => Math.hypot(px - k.x, py - k.y) < k.r + 8);
+    if (knopf) return { art: 'schuss', team: b.team, knopf };
+    const g = b.regler;
+    if (px > g.x - 14 && px < g.x + g.w + 14 && py > g.y - 8 && py < g.y + g.h + 8) {
+      const { mitte: m, weg } = reglerWeg(g);
+      // Griff angefasst: Er bleibt genau unter dem Finger. Sonst springt er zum Finger.
+      const abstand = entlang(e) - (m + wunsch[b.team] * weg);
+      return { art: 'regler', team: b.team, regler: g, wert: entlang(e), versatz: Math.abs(abstand) < Math.min(g.w, g.h) / 2 ? abstand : 0 };
+    }
+  }
+  const team = !zuZweit() ? 0 : hoch ? (e.clientY > mitte.y ? 0 : 1) : (e.clientX < mitte.x ? 0 : 1);
+  return { art: 'tisch', team, wert: entlang(e) };
+}
 r.leinwand.addEventListener('pointerdown', (e) => {
   if (r.modus !== 'spiel') return;
-  const team = !zuZweit() ? 0 : hoch ? (e.clientY > mitte.y ? 0 : 1) : (e.clientX < mitte.x ? 0 : 1);
-  finger.set(e.pointerId, { team, wert: entlang(e) });
+  const q = getroffen(e);
+  finger.set(e.pointerId, q);
   try { r.leinwand.setPointerCapture(e.pointerId); } catch { /* egal */ }
-  if (r.einst.schuss === 'selbst') schuss(team);
+  if (q.art === 'schuss' || (q.art === 'tisch' && r.einst.schuss === 'selbst')) schuss(q.team);
 });
 r.leinwand.addEventListener('pointermove', (e) => {
   const q = finger.get(e.pointerId);
-  if (!q) return;
-  // Ein Drittel der Tischbreite reicht für den ganzen Weg der Stangen
-  const d = (entlang(e) - q.wert) / (P.H * s * 0.2);
+  if (!q || q.art === 'schuss') return;
+  // Auf dem Tisch reicht ein kurzer Weg; die Regler wertet folgeReglern() aus
+  if (q.art === 'tisch') wunsch[q.team] = zwischen(-1, wunsch[q.team] + (entlang(e) - q.wert) / (P.H * s * 0.2), 1);
   q.wert = entlang(e);
-  wunsch[q.team] = Math.max(-1, Math.min(1, wunsch[q.team] + d));
 });
 for (const a of ['pointerup', 'pointercancel']) r.leinwand.addEventListener(a, (e) => finger.delete(e.pointerId));
+
+/** In jedem Bild, damit der Griff auch nach einem Tor unter dem ruhenden Finger bleibt. */
+function folgeReglern() {
+  for (const q of finger.values()) {
+    if (q.art !== 'regler') continue;
+    const { mitte: m, weg } = reglerWeg(q.regler);
+    wunsch[q.team] = zwischen(-1, (q.wert - q.versatz - m) / weg, 1);
+  }
+}
 
 function tasten(dt) {
   const lies = (st) => { const g = st.gedrueckt; return hoch ? (g('rechts') - g('links')) || (g('hoch') - g('runter')) : g('runter') - g('hoch'); };
@@ -153,6 +219,7 @@ function rechne(dt) {
   zeit += dt;
   zeigeStand();
   tasten(dt);
+  folgeReglern();
   for (const t of teilchen) { t.x += t.vx * dt; t.y += t.vy * dt; t.vx *= 0.97; t.vy *= 0.97; t.rest -= dt; }
   teilchen = teilchen.filter((t) => t.rest > 0);
 
@@ -227,6 +294,12 @@ function zeichne(g, { optik, bw, bh }) {
   }
   g.globalAlpha = 1;
   g.restore();
+  const gehalten = [...finger.values()];
+  for (const b of bedienung) {
+    const { mitte: m, weg } = reglerWeg(b.regler);
+    O.zeichneRegler(g, optik, b.regler, m + wunsch[b.team] * weg, b.team, hoch, gehalten.some((q) => q.regler === b.regler));
+    for (const k of b.knoepfe) O.zeichneSchussknopf(g, optik, k, b.team, gehalten.some((q) => q.knopf === k));
+  }
 }
 
 r.starte();
