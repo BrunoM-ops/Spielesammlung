@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v33';
+const VERSION = 'v34';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -200,8 +200,17 @@ const DATEIEN = [
   'modules/spanisch/inhalte/feste.js',
 ];
 
+// Jede Datei frisch vom Server holen: Browser und GitHub Pages heben Dateien bis zu
+// 10 Minuten auf. Sonst landen kurz nach einem Update alte und neue Dateien gemischt
+// im Speicher, und ein Spiel startet nicht mehr. Der Anhang ?v33 umgeht beide.
+async function ladeFrisch(cache, datei) {
+  const antwort = await fetch(`${datei}?${VERSION}`, { cache: 'reload' });
+  if (!antwort.ok) throw new Error(`${datei}: ${antwort.status}`);
+  await cache.put(datei, antwort);
+}
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(DATEIEN)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(DATEIEN.map((d) => ladeFrisch(c, d)))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
