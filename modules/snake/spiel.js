@@ -23,6 +23,7 @@ import { ladeSpielstand, speichereSpielstand, neuerHighscore, ladeZwischenstand,
 import { erstelleSteuerung } from '../../js/input.js';
 import { profil } from '../../js/profile.js';
 import { richteVollbildEin } from '../../js/vollbild.js';
+import { beiUnterbrechung } from '../../js/unterbrechung.js';
 import { richteHausknopfEin } from '../../js/hausknopf.js';
 import { SPALTEN, ZEILEN, RICHTUNGEN, STUFEN, ARTEN, ANZAHL_LABYRINTHE, erstelleSpiel, ladeSpiel, merkeSpiel, schritt, lenke, tempo, sterneFuer } from './regeln.js';
 import { OPTIKEN, optikFuerAnsicht, zeichneHintergrund, zeichneSpiel, neueEffekte, aktualisiereEffekte, futter } from './optiken.js';
@@ -446,7 +447,7 @@ $('pause-knopf').addEventListener('click', () => (modus === 'pause' ? weiter() :
 richteVollbildEin($('vollbild'));
 
 const zurSammlung = richteHausknopfEin($('haus'), { speichern: merkeZwischenstand });
-document.addEventListener('visibilitychange', () => { if (document.hidden) zeigePause(); });
+beiUnterbrechung(() => zeigePause());
 
 // ============================================================
 //  ANZEIGE OBEN UND HINWEIS

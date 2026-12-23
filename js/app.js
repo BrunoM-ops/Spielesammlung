@@ -9,6 +9,7 @@ import { iconSvg } from './icons.js';
 import { startLink } from './launch.js';
 import { ladeEinstellungen, speichereEinstellungen } from './storage.js';
 import { erstelleSteuerung } from './input.js';
+import { richteVollbildEin } from './vollbild.js';
 import { aktivesProfil } from './profile.js';
 import { oeffneProfilwahl, profilwahlOffen, profilwahlEbene, avatarHtml } from './profilwahl.js';
 import { oeffneStatistik, schliesseStatistik, statistikOffen, statistikEbene } from './statistikansicht.js';
@@ -240,6 +241,7 @@ steuerung.bei('ok', () => {
 });
 steuerung.bei('zurueck', () => { if (statistikOffen()) schliesseStatistik(); });
 
+richteVollbildEin(document.getElementById('vollbild'));
 zeichne();
 zeigeSpieler();
 // Beim Öffnen der App einmal fragen, wer spielt (wie bei Streaming-Apps)

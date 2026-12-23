@@ -45,6 +45,7 @@ import { ladeSpielstand, speichereSpielstand, neuerHighscore, ladeZwischenstand,
 import { erstelleSteuerung } from '../input.js';
 import { alleProfile, profil, GAST } from '../profile.js';
 import { richteVollbildEin } from '../vollbild.js';
+import { beiUnterbrechung } from '../unterbrechung.js';
 import { richteHausknopfEin } from '../hausknopf.js';
 import * as klang from './klang.js';
 
@@ -478,7 +479,7 @@ export function erstelleRahmen(def) {
   r.leinwand.addEventListener('pointerdown', () => klang.aufwecken());
   richteVollbildEin($('vollbild'));
   const zurSammlung = richteHausknopfEin($('haus'), { speichern: merkeZwischenstand });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && r.modus === 'spiel') zeigePause(); });
+  beiUnterbrechung(() => { if (r.modus === 'spiel') zeigePause(); });
 
   // ============================================================
   //  HAUPTSCHLEIFE

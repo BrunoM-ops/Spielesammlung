@@ -22,6 +22,7 @@ import { leseStartParameter } from '../../js/launch.js';
 import { ladeSpielstand, speichereSpielstand, neuerHighscore, ladeZwischenstand, speichereZwischenstand, loescheZwischenstand, wannGespeichert } from '../../js/storage.js';
 import { richteHausknopfEin } from '../../js/hausknopf.js';
 import { richteVollbildEin } from '../../js/vollbild.js';
+import { beiUnterbrechung } from '../../js/unterbrechung.js';
 import { erstelleSteuerung } from '../../js/input.js';
 import { profil } from '../../js/profile.js';
 import * as R from './regeln.js';
@@ -793,7 +794,7 @@ $('pause-knopf').addEventListener('click', (e) => {
 });
 
 // App gewechselt / Bildschirm aus → Pause
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+beiUnterbrechung(() => pause());
 
 // ---------- Los ----------
 const zurSammlung = richteHausknopfEin($('haus'), { speichern: merkeZwischenstand });
