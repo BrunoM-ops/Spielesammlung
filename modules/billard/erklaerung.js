@@ -13,10 +13,10 @@ export function hilfeSeiten(einst) {
   return [
     {
       id: 'bedienung', titel: 'Bedienung', inhalt: [
-        '<b>iPad:</b> Zeig auf den Tisch, dorthin zielt der Queue. Dann den Queue anfassen, zurückziehen und loslassen. Je weiter du ziehst, desto kräftiger wird der Stoß. Ist am Rand kein Platz, nimm den Queue neben dem Tisch.',
-        '<b>PC mit Maus:</b> Die Maus zielt. Drücken, zurückziehen, loslassen. Mit dem Mausrad zielst du ganz fein.',
-        '<b>Tastatur und Controller:</b> Links/rechts zielt, hoch/runter zielt ganz fein. OK gedrückt halten zieht den Queue zurück, loslassen stößt.',
-        '<b>Abbrechen:</b> Schieb den Queue wieder ganz nach vorn.',
+        '<b>Stoßen:</b> Halte gedrückt. Der Kraftbalken geht auf und ab, genauso der Ring um die weiße Kugel. Lass im richtigen Moment los! Tippst du nur kurz, passiert nichts.',
+        '<b>iPad:</b> Zeig auf den Tisch, dorthin zielt der Queue. Mit den Dreh-Knöpfen geht es ganz fein. Zum Stoßen hältst du den Kraftbalken neben dem Tisch. Abbrechen: Finger weit vom Balken wegziehen und loslassen.',
+        '<b>PC mit Maus:</b> Die Maus zielt, das Mausrad zielt ganz fein. Zum Stoßen die linke Maustaste halten. Abbrechen: dabei die rechte Maustaste drücken.',
+        '<b>Tastatur und Controller:</b> Links/rechts zielt, hoch/runter zielt ganz fein. Zum Stoßen OK halten (Leertaste, Enter oder A).',
         '<b>Weiße verschieben:</b> Hat sie kleine Pfeile, darfst du sie mit Finger oder Maus verschieben. Tastatur: X drücken, Pfeiltasten, wieder X. Controller: linke Aktionstaste.',
         '<b>Hilfen:</b> „Weiße Kugel“ zeigt, wo die weiße Kugel trifft. „Abprallen“ zeigt, wohin die getroffene Kugel rollt. Beides kannst du im Menü und in der Pause an- und ausschalten.',
       ],

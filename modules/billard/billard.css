@@ -1,4 +1,4 @@
-/* BILLARD – der Queue zum Ziehen (rechts neben dem Tisch, im Hochformat darunter) */
+/* BILLARD – der Kraftbalken (rechts neben dem Tisch, im Hochformat darunter) */
 .kraft {
   position: fixed; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 10px;
   right: calc(env(safe-area-inset-right) + 12px); top: 74px; bottom: calc(env(safe-area-inset-bottom) + 16px); width: 58px;
@@ -7,33 +7,24 @@
 .kraft.aus { opacity: .35; pointer-events: none; }
 .kraft .knopf { width: 54px; height: 48px; touch-action: none; }
 .schiene {
-  position: relative; flex: 1; width: 54px; overflow: hidden; touch-action: none; cursor: grab;
+  position: relative; flex: 1; width: 54px; overflow: hidden; touch-action: none; cursor: pointer; --farben: #5ed17c, #ffd23f 55%, #ff5a4d;
   border: var(--rand); border-radius: var(--radius); background: var(--flaeche); box-shadow: var(--schatten);
 }
-.fuellung { position: absolute; left: 0; top: 0; width: 100%; height: 0; background: linear-gradient(to bottom, #5ed17c, #ffd23f 55%, #ff5a4d) 0 0 / 100% var(--lang, 400px); }
-/* Der Queue: Spitze oben, wandert mit --kraft (0…1) nach unten */
-.griff {
-  --spitze: #3f7fae; --ring: #f1ead8; --holz: #d9b071; --ende: #3b1d10;
-  position: absolute; left: 50%; top: calc(8px + var(--kraft, 0) * 70%); width: 20px; height: 100%; transform: translateX(-50%);
-  background: linear-gradient(to bottom, var(--spitze) 0 6px, var(--ring) 6px 20px, var(--holz) 20px 55%, var(--ende) 55%);
-  clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%);
-}
-body.optik-comic .griff { --spitze: #4cc3ff; --ring: #ffffff; --holz: #ffb84d; --ende: #ff6fa5; }
-body.optik-dos .griff { --spitze: #55ffff; --ring: #ffffff; --holz: #ffff55; --ende: #aa0000; }
-/* Mit der Maus zielt und zieht man direkt am Tisch, die Leiste zeigt nur die Kraft */
+.schiene::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, var(--farben)); opacity: .28; }
+.fuellung { position: absolute; left: 0; bottom: 0; width: 100%; height: 0; background: linear-gradient(to top, var(--farben)) 0 100% / 100% var(--lang, 400px); }
+/* Die Marke pendelt mit --kraft (0…1) */
+.marke { position: absolute; left: 0; right: 0; bottom: calc(var(--kraft, 0) * (100% - 6px)); height: 6px; background: var(--text); }
+/* Mit der Maus zielt und stößt man direkt am Tisch, der Balken zeigt nur die Kraft */
 body.mit-maus .kraft .dreh { display: none; }
-.kraft-text { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 12px; font-weight: 800; color: var(--text); }
+.kraft-text { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 13px; font-weight: 800; color: var(--text); }
 .kraft-text { text-shadow: 0 0 3px var(--flaeche), 0 0 3px var(--flaeche), 0 0 3px var(--flaeche); }
 @media (orientation: portrait) {
   .kraft { flex-direction: row; left: 14px; right: 14px; top: auto; width: auto; height: 58px; }
   .schiene { width: auto; height: 54px; }
-  .fuellung { width: 0; height: 100%; background: linear-gradient(to right, #5ed17c, #ffd23f 55%, #ff5a4d) 0 0 / var(--lang, 400px) 100%; }
-  .griff {
-    left: calc(8px + var(--kraft, 0) * 70%); top: 50%; width: 100%; height: 20px; transform: translateY(-50%);
-    background: linear-gradient(to right, var(--spitze) 0 6px, var(--ring) 6px 20px, var(--holz) 20px 55%, var(--ende) 55%);
-    clip-path: polygon(0 30%, 100% 0, 100% 100%, 0 70%);
-  }
-  .kraft-text { left: auto; right: 14px; bottom: 15px; }
+  .schiene::before { background: linear-gradient(to right, var(--farben)); }
+  .fuellung { width: 0; height: 100%; background: linear-gradient(to right, var(--farben)) 0 0 / var(--lang, 400px) 100%; }
+  .marke { top: 0; bottom: 0; right: auto; left: calc(var(--kraft, 0) * (100% - 6px)); width: 6px; height: auto; }
+  .kraft-text { left: 0; right: 0; bottom: 15px; }
 }
 .kugeln { display: inline-flex; gap: 2px; }
 .kugeln i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .55); }
