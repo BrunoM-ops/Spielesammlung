@@ -35,6 +35,10 @@ const $ = (id) => document.getElementById(id);
 const html = (t) => String(t).replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[z]));
 const touchGeraet = matchMedia('(pointer: coarse)').matches;
 
+// Name auf dem Handy in der DOS-Ansicht. Steht nur hier – vor einer Veröffentlichung
+// ggf. austauschen (Nähe zu echten Marken vermeiden).
+const HANDY_NAME = 'Tokia';
+
 // ---------- Spielstand und Einstellungen ----------
 const stand = ladeSpielstand(GAME_ID);
 stand.fortschritt.spieler ??= {};
@@ -80,8 +84,9 @@ function groesse() {
   leinwand.height = Math.round(bh * dpr);
   const oben = ($('hud').getBoundingClientRect().bottom || 52) + 10;
   let rechts = 10, unten = 10;
-  if (einst.knoepfe) {
-    const p = $('pfeile').getBoundingClientRect();
+  const steuerFeld = !$('handy').hidden ? $('handy') : !$('pfeile').hidden ? $('pfeile') : null;
+  if (steuerFeld) {
+    const p = steuerFeld.getBoundingClientRect();
     if (bw >= bh) rechts = Math.max(rechts, bw - p.left + 10);
     else unten = Math.max(unten, bh - p.top + 10);
   }
@@ -92,7 +97,11 @@ addEventListener('resize', groesse);
 // ============================================================
 //  EINGABE: Wischen, Pfeil-Knöpfe, Tastatur, Gamepad
 // ============================================================
-const steuerung = erstelleSteuerung();
+// Wie auf alten Tastenhandys: 2 hoch, 4 links, 6 rechts, 8 runter, 5 los
+const steuerung = erstelleSteuerung({ tastenBelegung: {
+  Digit2: 'hoch', Numpad2: 'hoch', Digit8: 'runter', Numpad8: 'runter',
+  Digit4: 'links', Numpad4: 'links', Digit6: 'rechts', Numpad6: 'rechts', Digit5: 'ok', Numpad5: 'ok',
+} });
 
 function lenkeSpieler(richtung) {
   klang.aufwecken();
@@ -140,7 +149,7 @@ const wischEnde = () => { wisch = null; };
 leinwand.addEventListener('pointerup', wischEnde);
 leinwand.addEventListener('pointercancel', wischEnde);
 
-for (const k of document.querySelectorAll('#pfeile [data-aktion]')) {
+for (const k of document.querySelectorAll('#pfeile [data-aktion], #handy [data-aktion]')) {
   const a = k.dataset.aktion;
   k.addEventListener('pointerdown', (e) => { e.preventDefault(); k.classList.add('aktiv'); steuerung.druecke(a); });
   const los = () => { k.classList.remove('aktiv'); steuerung.loslassen(a); };
@@ -318,7 +327,7 @@ function zeigeTitel() {
       <div class="reihe">
         <button class="gross klein" data-aktion="anleitung" data-zurueck="titel">So geht's</button>
         <button class="gross klein" data-aktion="rekorde">Rekorde</button>
-        <button class="gross klein" data-aktion="knoepfe">Pfeil-Knöpfe: ${einst.knoepfe ? 'an' : 'aus'}</button>
+        <button class="gross klein" data-aktion="knoepfe">${optik === 'dos' ? 'Handy-Tasten' : 'Pfeil-Knöpfe'}: ${einst.knoepfe ? 'an' : 'aus'}</button>
         <button class="gross klein" data-aktion="mantel">⌂ Zur Sammlung</button>
       </div>
     </div>`);
@@ -335,7 +344,7 @@ function zeigeAnleitung(zurueck) {
       <h2>So geht's</h2>
       ${bilder}
       <ul class="anleitung">
-        <li><b>Lenken:</b> auf dem Feld wischen, Pfeil-Knöpfe, Pfeiltasten oder Gamepad.</li>
+        <li><b>Lenken:</b> auf dem Feld wischen, ${optik === 'dos' ? `am ${HANDY_NAME}-Handy 2 = hoch, 4 = links, 6 = rechts, 8 = runter (5 = los, C = Pause)` : 'Pfeil-Knöpfe'}, Pfeiltasten oder Gamepad.</li>
         <li><b>Fressen:</b> Sammle ${futterName}. Jedes Mal wird die Schlange länger.</li>
         <li><b>Bonus:</b> Nach jedem 5. Futter kommen ${bonusName}. Sie bleiben nur kurz – je schneller, desto mehr Punkte.</li>
         <li><b>Aufpassen:</b> Nicht in den eigenen Schwanz beißen! Bei „Mit Rand“ und „Labyrinth“ auch nicht gegen die Wand.</li>
@@ -424,15 +433,18 @@ function setzeOptik(neu) {
   document.querySelectorAll('[data-optik]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.optik === optik)));
   effekte = [];
   hudAlt = '';
-  groesse();
+  zeigePfeile();
   if (modus === 'menue') zeigeTitel(); else ebeneNeu?.();
 }
 document.querySelectorAll('[data-optik]').forEach((b) => b.addEventListener('click', () => setzeOptik(b.dataset.optik)));
 
+// Pfeil-Knöpfe – in der DOS-Ansicht stattdessen das Tastenhandy
 function zeigePfeile() {
-  $('pfeile').hidden = !einst.knoepfe;
+  $('pfeile').hidden = !einst.knoepfe || optik === 'dos';
+  $('handy').hidden = !einst.knoepfe || optik !== 'dos';
   groesse();
 }
+$('handy-marke').textContent = HANDY_NAME;
 
 $('ton-knopf').addEventListener('click', () => {
   einst.klang = !einst.klang;
@@ -465,9 +477,12 @@ function aktualisiereHud() {
     $('hud-punkte').textContent = s.punkte;
     $('hud-laenge').textContent = s.schlange.length;
   }
+  $('handy-zeile1').textContent = !imSpiel ? 'Snake' : modus === 'pause' ? 'Pause' : modus === 'spiel' && wartet ? 'Taste 5' : `Länge ${s.schlange.length}`;
+  $('handy-zeile2').textContent = String(imSpiel ? s.punkte : mein.rekord ?? 0).padStart(4, '0');
   const hinweis = $('hinweis');
   if (modus === 'spiel' && wartet) {
-    hinweis.innerHTML = `${touchGeraet ? 'Wisch in eine Richtung' : 'Drück eine Pfeiltaste'}, dann geht's los!
+    const wie = optik === 'dos' && einst.knoepfe ? 'Drück 2, 4, 6 oder 8 am Handy' : touchGeraet ? 'Wisch in eine Richtung' : 'Drück eine Pfeiltaste';
+    hinweis.innerHTML = `${wie}, dann geht's los!
       <small>${html(ARTEN[s.art].name)} · ${html(STUFEN[s.stufe].name)}</small>`;
     hinweis.hidden = false;
   } else hinweis.hidden = true;

@@ -229,3 +229,87 @@ body.optik-dos .rekorde li.neu { text-decoration: underline; }
   .karte p { font-size: 14px; }
   .wahl { margin: 5px 0; }
 }
+
+/* ---------- DOS-Ansicht: graues Tastenhandy als Steuerung ----------
+   Selbst gezeichnet im Stil der späten 90er (ohne echtes Logo).
+   Alle Maße hängen an der Höhe des Handys (cqh), so passt es auf jeden Bildschirm. */
+.handy {
+  position: fixed; z-index: 2;
+  right: calc(env(safe-area-inset-right) + 14px);
+  top: calc(env(safe-area-inset-top) + 62px);
+  height: min(640px, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 76px));
+  aspect-ratio: 0.41;
+  container-type: size;
+  touch-action: none;
+}
+.handy[hidden] { display: none; }
+@media (orientation: portrait) {
+  .handy { top: auto; right: auto; left: 50%; transform: translateX(-50%);
+    bottom: calc(env(safe-area-inset-bottom) + 10px); height: min(46dvh, 560px); }
+}
+.handy-koerper {
+  position: absolute; inset: 0;
+  border-radius: 46cqw 46cqw 30cqw 30cqw / 16cqh 16cqh 9cqh 9cqh;
+  background:
+    radial-gradient(120% 60% at 30% 10%, rgba(255,255,255,.35), transparent 60%),
+    linear-gradient(90deg, #6f757b 0%, #a9afb4 18%, #c3c8cc 50%, #a4aaaf 82%, #6a7076 100%);
+  box-shadow: inset 0 0 0 1.2cqw rgba(0,0,0,.18), inset 0 2cqh 3cqh rgba(255,255,255,.25), 0 2cqh 4cqh rgba(0,0,0,.55);
+  font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif;
+  text-transform: none;
+}
+.hoerer {
+  position: absolute; left: 36%; right: 36%; top: 4.5cqh; height: 1.2cqh;
+  border-radius: 1cqh; background: #4a4f54; box-shadow: inset 0 .3cqh .4cqh rgba(0,0,0,.6);
+}
+.marke {
+  position: absolute; left: 0; right: 0; top: 8.3cqh; text-align: center;
+  font-size: 3.1cqh; font-weight: 800; letter-spacing: .5cqh; color: #3c4146;
+  text-shadow: 0 .15cqh 0 rgba(255,255,255,.45);
+}
+.mini-display {
+  position: absolute; left: 13%; right: 13%; top: 13.5cqh; height: 19cqh;
+  border-radius: 1.6cqh; padding: 2cqh 4%;
+  border: 1.6cqh solid #2f3438; background: #b4c98c;
+  box-shadow: inset 0 .5cqh 1cqh rgba(0,0,0,.25);
+  display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1cqh;
+  font-family: "Courier New", Courier, monospace; font-weight: 800; color: #1f2a14;
+  font-size: 3.2cqh; line-height: 1; text-transform: uppercase; overflow: hidden;
+}
+.mini-display span:last-child { font-size: 4.4cqh; letter-spacing: .4cqh; }
+.navi-reihe {
+  position: absolute; left: 8%; right: 8%; top: 36cqh; height: 10cqh;
+  display: grid; grid-template-columns: 1fr 2.2fr 1fr; gap: 4%; align-items: center;
+}
+.hk {
+  border: 0; padding: 0; color: #1f2327; touch-action: none;
+  background: linear-gradient(180deg, #e9ecee, #b9bec2);
+  box-shadow: 0 .45cqh 0 #5c6166, 0 .7cqh 1cqh rgba(0,0,0,.35), inset 0 .3cqh 0 rgba(255,255,255,.8);
+}
+.hk:active, .hk.aktiv { transform: translateY(.4cqh); box-shadow: 0 .1cqh 0 #5c6166, inset 0 .3cqh .6cqh rgba(0,0,0,.25); }
+.hk:focus-visible { outline: .5cqh solid #1f2a14; outline-offset: .3cqh; }
+.c-taste { height: 6cqh; border-radius: 50%; font-weight: 800; font-size: 3cqh; }
+.navi {
+  height: 7.5cqh; border-radius: 50% / 60%;
+  background: linear-gradient(180deg, #5d7fb8, #2f4f86); /* die große blaue Taste */
+  box-shadow: 0 .5cqh 0 #1d3156, 0 .8cqh 1cqh rgba(0,0,0,.35), inset 0 .3cqh 0 rgba(255,255,255,.45);
+}
+.navi span { display: block; width: 36%; height: .7cqh; margin: auto; border-radius: 1cqh; background: rgba(255,255,255,.55); }
+.wippe { height: 8.5cqh; border-radius: 40% / 30%; display: grid; grid-template-rows: 1fr 1fr; font-size: 3cqh; line-height: 1; }
+.tasten {
+  position: absolute; left: 9%; right: 9%; top: 49cqh; bottom: 10cqh;
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(4, 1fr); gap: 1.6cqh 5%;
+}
+.tasten .hk {
+  border-radius: 45% / 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2cqh;
+  cursor: default;
+}
+.tasten .hk b { font-size: 4.2cqh; line-height: 1; font-weight: 800; }
+.tasten .hk i { font-style: normal; font-size: 1.8cqh; line-height: 1; color: #5a6066; font-weight: 700; }
+.tasten .hk.pfeil, .tasten .hk[data-aktion] { cursor: pointer; }
+.tasten .hk.pfeil { background: linear-gradient(180deg, #f4f6f7, #c9ced2); }
+.tasten .hk.pfeil i { color: #1f2a14; font-size: 2.3cqh; }
+.mikro {
+  position: absolute; left: 44%; right: 44%; bottom: 4cqh; height: 1.4cqh;
+  background: radial-gradient(circle, #4a4f54 35%, transparent 40%) 0 0 / 1.4cqh 1.4cqh;
+}

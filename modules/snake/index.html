@@ -49,6 +49,36 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9 l7 7 l7 -7"/></svg></button>
   </div>
 
+  <!-- DOS-Ansicht: ein altes graues Tastenhandy als Steuerung (2 hoch, 4 links, 6 rechts, 8 runter).
+       Selbst gezeichnet, ohne echtes Logo. Der Name steht nur in spiel.js (HANDY_NAME). -->
+  <div class="handy" id="handy" hidden>
+    <div class="handy-koerper">
+      <div class="hoerer" aria-hidden="true"></div>
+      <div class="marke" id="handy-marke"></div>
+      <div class="mini-display" aria-hidden="true"><span id="handy-zeile1">SNAKE</span><span id="handy-zeile2">0000</span></div>
+      <div class="navi-reihe">
+        <button type="button" class="hk c-taste" data-aktion="zurueck" aria-label="Pause">C</button>
+        <button type="button" class="hk navi" data-aktion="ok" aria-label="OK"><span></span></button>
+        <button type="button" class="hk wippe" data-aktion="zurueck" aria-label="Pause"><span>⌃</span><span>⌄</span></button>
+      </div>
+      <div class="tasten">
+        <button type="button" class="hk" tabindex="-1"><b>1</b><i>.,?</i></button>
+        <button type="button" class="hk pfeil" data-aktion="hoch" aria-label="Hoch (2)"><b>2</b><i>▲</i></button>
+        <button type="button" class="hk" tabindex="-1"><b>3</b><i>def</i></button>
+        <button type="button" class="hk pfeil" data-aktion="links" aria-label="Links (4)"><b>4</b><i>◀</i></button>
+        <button type="button" class="hk" data-aktion="ok" aria-label="Los (5)"><b>5</b><i>jkl</i></button>
+        <button type="button" class="hk pfeil" data-aktion="rechts" aria-label="Rechts (6)"><b>6</b><i>▶</i></button>
+        <button type="button" class="hk" tabindex="-1"><b>7</b><i>pqrs</i></button>
+        <button type="button" class="hk pfeil" data-aktion="runter" aria-label="Runter (8)"><b>8</b><i>▼</i></button>
+        <button type="button" class="hk" tabindex="-1"><b>9</b><i>wxyz</i></button>
+        <button type="button" class="hk" tabindex="-1"><b>*</b><i>+</i></button>
+        <button type="button" class="hk" tabindex="-1"><b>0</b><i>⎵</i></button>
+        <button type="button" class="hk" tabindex="-1"><b>#</b><i>⇧</i></button>
+      </div>
+      <div class="mikro" aria-hidden="true"></div>
+    </div>
+  </div>
+
   <!-- Menüs, Pause, Ergebnis -->
   <div class="ebene" id="ebene" hidden></div>
 
