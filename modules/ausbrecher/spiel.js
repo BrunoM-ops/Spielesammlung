@@ -63,6 +63,7 @@ let modus = 'menue';   // menue | spiel | pause | zwischen | ende
 let welt = null;       // die laufende Spielwelt (oder Vorführ-Welt im Menü)
 let lauf = null;       // { levelIdx, punkte, leben, verloren, stufe }
 let banner = null;     // { z1, z2, t } großer Text mitten im Feld
+let nachlauf = 0;      // Sekunden, die der Ball nach dem letzten Stein noch weiterfliegt
 let ebeneNeu = null;   // zeichnet das offene Menü neu (z. B. nach Optik-Wechsel)
 
 // ============================================================
@@ -161,7 +162,7 @@ function melde(art, d = {}) {
       welt.texte.push({ x: d.x, y: d.y - 10, text: COMIC_WOERTER[Math.floor(Math.random() * COMIC_WOERTER.length)], t: 0.7, max: 0.7, art: 'comic' });
       break;
     case 'ballWeg':
-      ballVerloren();
+      if (!nachlauf) ballVerloren(); // nach dem letzten Stein kostet ein Ball kein Leben mehr
       break;
     case 'effektEnde':
       break;
@@ -176,6 +177,7 @@ function starteLevel(idx, gemerkt = null) {
     : { levelIdx: idx, punkte: lauf?.punkte ?? 0, leben: lauf?.leben ?? STUFEN[einst.stufe].leben, verloren: 0, stufe: lauf?.stufe ?? einst.stufe };
   welt = erstelleWelt(lauf.levelIdx, lauf.stufe, gemerkt?.steine ?? null);
   zielX = null;
+  nachlauf = 0;
   modus = 'spiel';
   versteckeEbene();
   banner = { z1: `Level ${lauf.levelIdx + 1}`, z2: LEVELS[lauf.levelIdx].name, t: 1.8 };
@@ -409,6 +411,33 @@ function zeigeRekorde() {
     </div>`);
 }
 
+// ---------- Tipps vor manchen Leveln (siehe tipp in level.js) ----------
+let tippWeiter = null;
+const TIPP_BILDER = {
+  // Balken mit drei Pfeilen: links schräg, Mitte gerade, rechts schräg
+  winkel: `<svg class="tipp-bild" viewBox="0 0 220 110" aria-hidden="true">
+    <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M62 78 L24 30 M24 30 h16 M24 30 v16"/><path d="M110 74 V22 M98 34 l12 -12 l12 12"/><path d="M158 78 L196 30 M196 30 h-16 M196 30 v16"/>
+    </g>
+    <rect x="40" y="84" width="140" height="16" rx="8" fill="var(--akzent)"/>
+    <circle cx="62" cy="76" r="6" fill="currentColor"/><circle cx="158" cy="76" r="6" fill="currentColor"/>
+  </svg>`,
+};
+
+function mitTipp(idx, los, stufe = einst.stufe) {
+  const tipp = LEVELS[idx]?.tipp;
+  if (!tipp || stufe === 4) { los(); return; } // im Hardcore-Modus keine Tipps mehr
+  tippWeiter = los;
+  zeigeEbene(() => `
+    <div class="karte tipp-karte">
+      <p class="tipp-marke">Tipp</p>
+      <h2>${html(tipp.titel)}</h2>
+      ${TIPP_BILDER[tipp.bild] ?? ''}
+      <p class="tipp-text">${html(tipp.text)}</p>
+      <div class="reihe"><button class="gross haupt" data-aktion="tipp-los" data-standard>Los geht's: Level ${idx + 1}</button></div>
+    </div>`);
+}
+
 function maleExtraBild(c) {
   const g = c.getContext('2d');
   g.setTransform(2, 0, 0, 2, 0, 0);
@@ -421,11 +450,12 @@ $('ebene').addEventListener('click', (e) => {
   if (!knopf || knopf.disabled) return;
   klang.aufwecken();
   const a = knopf.dataset.aktion;
-  if (a === 'level') neuesSpiel(Number(knopf.dataset.level));
+  if (a === 'level') mitTipp(Number(knopf.dataset.level), () => neuesSpiel(Number(knopf.dataset.level)));
   else if (a === 'fortsetzen') {
     const z = ladeZwischenstand(GAME_ID);
     if (z?.player === spieler.id) { lauf = null; starteLevel(z.daten.levelIdx, z.daten); } else zeigeTitel();
-  } else if (a === 'naechstes') starteLevel(lauf.levelIdx + 1);
+  } else if (a === 'naechstes') mitTipp(lauf.levelIdx + 1, () => starteLevel(lauf.levelIdx + 1), lauf.stufe);
+  else if (a === 'tipp-los') { const los = tippWeiter; tippWeiter = null; los?.(); }
   else if (a === 'stufe') {
     einst.stufe = Number(knopf.dataset.wert);
     speichern();
@@ -521,7 +551,11 @@ function bild(jetzt) {
       } else {
         schritt(welt, dt, eingabe(), melde);
       }
-      if (modus === 'spiel' && restSteine(welt) === 0) levelGeschafft();
+      // Letzter Stein weg: Ball fliegt noch kurz weiter, dann kommt „Geschafft!“
+      if (modus === 'spiel' && restSteine(welt) === 0) {
+        if (!nachlauf) nachlauf = 0.5;
+        else if ((nachlauf -= dt) <= 0) { nachlauf = 0; levelGeschafft(); }
+      }
     } else if (modus === 'menue') {
       // Vorführung: der Computer spielt
       const b = welt.baelle[0];
