@@ -243,3 +243,9 @@ body.optik-dos .ergebnis-sterne { color: #FFFF55; }
   .levelkarte { min-height: 64px; }
   .karte p { font-size: 15px; }
 }
+
+/* Tipp vor einem Level */
+.tipp-karte { width: min(520px, 100%); }
+.tipp-marke { margin: 0 0 4px !important; font-size: 13px !important; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: var(--akzent) !important; }
+.tipp-bild { width: 200px; height: 100px; color: var(--text); display: block; margin: 4px auto; }
+.karte p.tipp-text { color: var(--text); font-size: 18px; }

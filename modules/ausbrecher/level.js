@@ -10,6 +10,9 @@
 //    X        Sprengstein (sprengt die Nachbarn mit weg)
 //    *        Schatzstein (lässt immer ein Extra fallen)
 //
+//  tipp (freiwillig): kurzer Hinweis, der vor dem Level erscheint,
+//    { titel, text, bild }  – bild: 'winkel' (kleine Zeichnung) oder weglassen
+//
 //  Neues Level? Einfach einen Eintrag kopieren und die Karte malen.
 // ============================================================
 
@@ -52,6 +55,11 @@ export const LEVELS = [
   },
   {
     name: 'Harte Mauer',
+    tipp: {
+      titel: 'Schon gemerkt?',
+      text: 'Wo der Ball den Balken trifft, bestimmt die Richtung: rechts getroffen – er fliegt nach rechts, links getroffen – nach links. Je weiter außen, desto schräger.',
+      bild: 'winkel',
+    },
     karte: [
       'HHHHHHHHHHHH',
       'aaaaaaaaaaaa',
