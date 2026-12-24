@@ -65,6 +65,10 @@ const ICONS = {
     <path d="M21.5 25 v9 M26.5 25 v9 h3"/>
     <circle cx="37" cy="36" r="4.5"/>
     <path d="M6 42 h36"/>`,
+  karten: `
+    <rect x="7" y="11" width="19" height="27" rx="3" transform="rotate(-12 16 25)"/>
+    <rect x="21" y="10" width="20" height="29" rx="3" transform="rotate(9 31 25)" fill="currentColor"/>
+    <path d="M31 32 c-1.6 -3.2 -6.5 -5.6 -6.5 -9.2 c0 -4 5 -4.2 6.5 -.8 c1.5 -3.4 6.5 -3.2 6.5 .8 c0 3.6 -4.9 6 -6.5 9.2z" transform="rotate(9 31 25)" fill="#9c3a7a" stroke="none"/>`,
   mathe: `
     <path d="M15 9 v12 M9 15 h12"/>
     <path d="M27 15 h12"/>
