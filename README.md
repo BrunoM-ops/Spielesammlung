@@ -40,6 +40,7 @@ Offlinefähige Spiel- und Lernsammlung für das iPad. Reines HTML, CSS und JavaS
 | `modules/darts/` | Darts mit sieben Spielen: Punktejagd, Auszählen (101 bis 701, mit Double In, Double Out oder Master Out und Rechen-Tipp), Cricket, Rund um die Uhr (auch nur Doppel/Dreifach), Shanghai, Halbieren, Bobs 27; allein, gegen den Computer oder zu zweit. Halten = zielen: Der Kreis wird kleiner, aber das Fadenkreuz pendelt weiter und schneller. Schwierigkeit in `zielen.js` (Tabelle `HAND`) |
 | `modules/billard/` | Billard mit eigener Kugel-Physik. **Pool:** Abräumen (allein), Kugeljagd, 8-Ball (einfach, Kneipe, Turnier), 9-Ball. **Snooker:** 6, 10 oder 15 Rote, einfach oder Turnier (Freiball, Miss), auch allein. Stoßen: halten, der Kraftbalken pendelt, im richtigen Moment loslassen; zwei Zielhilfen einzeln schaltbar; sechs Computergegner mit eigenem Stil (`computer.js`). Regeln in `regeln.js`, Erklärungen in `erklaerung.js` |
 | `modules/kicker/` | Kicker (Tischfußball): gegen den Computer oder zu zweit gleichzeitig an einem iPad (hochkant sitzt man sich gegenüber). Schieber am Rand bewegen die Stangen, Schuss von allein oder per Schussknopf |
+| `modules/karten/` | Kartenspiele mit Auswahlfenster: **Solitär** (1 oder 3 Karten), **FreeCell** (4 oder 3 Zellen), **Blackjack** (nur Spielpunkte, Start 1.000). Drei Kartendecks: Comic-Zootiere (`tiere.js`), klassisch (`bilder/`), DOS-Pixel. Jedes Spiel hat Regeln und ein Tutorial zum Mitmachen. Neues Kartenspiel = eine Datei in `spiele/` (Format oben in `app.js`); Legespiele nutzen `legespiel.js` (Ziehen, Zurücknehmen, Tipps) und `suche.js` (prüft, ob ein Blatt aufgeht) |
 | `js/minispiele/` | **Gemeinsamer Rahmen für kleine Spiele** (Darts, Billard, Kicker): Startmenü, Mitspieler, Pause, Weiterspielen, Ergebnis, Speichern, Klang und die drei Optiken. Ein neues Minispiel liefert nur Regeln und Bilder (Format oben in `rahmen.js`) |
 | `sw.js`, `manifest.webmanifest` | Offline-Modus und Home-Bildschirm-App |
 | `modules/_vorlage/` | Vorlage für ein neues Modul |
@@ -91,11 +92,12 @@ Module müssen dafür nichts tun, `richteHausknopfEin` startet die Messung. Ob e
 
 ## Fremde Bausteine (Lizenzen)
 
-Alles liegt im Projekt, nichts wird aus dem Internet geladen. Beide Lizenzen erlauben auch einen späteren Verkauf der App – Bedingung ist nur, den Lizenztext mitzuliefern (z. B. auf einer „Über diese App“-Seite).
+Alles liegt im Projekt, nichts wird aus dem Internet geladen. Alle Lizenzen erlauben auch einen späteren Verkauf der App – Bedingung ist nur, den Lizenztext mitzuliefern (z. B. auf einer „Über diese App“-Seite).
 
 | Baustein | Wofür | Lizenz | Datei |
 |---|---|---|---|
 | [chess.js](https://github.com/jhlywa/chess.js) 1.4.0 | Schachregeln (erlaubte Züge, Matt, Remis) | BSD-2-Clause | `modules/schach/vendor/chess.js` |
+| Bildkarten (Bube, Dame, König) von Adrian Kennard, über [@letele/playing-cards](https://www.npmjs.com/package/@letele/playing-cards) 0.1.0, Farben und Ausschnitt angepasst | Klassisches Kartendeck | CC0 (gemeinfrei, kein Lizenztext nötig) | `modules/karten/bilder/` |
 | [Fredoka](https://github.com/hafontia/Fredoka-One) (Schrift) | Spielschrift im Jump & Run | SIL Open Font License 1.1 | `modules/jumprun/schrift/` (Lizenztext `OFL.txt`) |
 | [js-chess-engine](https://github.com/josefjadrny/js-chess-engine) 2.4.6 | Computergegner beim Schach | MIT | `modules/schach/vendor/ki-worker.js` (gebündelt aus `werkzeuge/ki-worker-quelle.js`) |
 
