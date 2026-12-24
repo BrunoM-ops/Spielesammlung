@@ -26,6 +26,7 @@ export const MODULE = [
   { id: 'darts',       name: 'Darts',          beschreibung: '301/501, Cricket, Shanghai und mehr', kategorie: 'spiel',  icon: 'darts',       farbe: '#d6455d', modi: ['solo', 'zuzweit'], bereit: true },
   { id: 'billard',     name: 'Billard',        beschreibung: '8-Ball, 9-Ball, Snooker und mehr', kategorie: 'spiel',  icon: 'billard',     farbe: '#1d8a63', modi: ['solo', 'zuzweit'], bereit: true },
   { id: 'kicker',      name: 'Kicker',         beschreibung: 'Tischfußball zu zweit oder allein', kategorie: 'spiel',  icon: 'kicker',      farbe: '#3b6fc4', modi: ['solo', 'zuzweit'], bereit: true },
+  { id: 'karten',      name: 'Kartenspiele',   beschreibung: 'Solitär, FreeCell und Blackjack', kategorie: 'spiel',  icon: 'karten',      farbe: '#9c3a7a', modi: ['solo'],            bereit: true },
 
   // ---- Lernen ----
   { id: 'mathe',          name: 'Mathe',          beschreibung: '1×1 und Tempo-Spiele', kategorie: 'lernen', icon: 'mathe',   farbe: '#1f9e9a', modi: ['solo'], bereit: true },
