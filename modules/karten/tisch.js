@@ -113,6 +113,7 @@ export function erstelleTisch(el, melde) {
     /** Kleines Kartenfeuerwerk nach einem Sieg. */
     feier() {
       const b = el.clientWidth, h = el.clientHeight;
+      const pause = Math.min(26, 1400 / karten.size);        // auch bei 104 Karten nicht zu lang
       [...karten.values()].sort((a, c) => c.z - a.z).forEach((k, i) => {
         const zx = Math.random() * (b - k.w), hoch = -40 - Math.random() * h * 0.4;
         k.div.style.zIndex = 2000 + i;
@@ -120,9 +121,9 @@ export function erstelleTisch(el, melde) {
           { transform: `translate3d(${k.x}px,${k.y}px,0)` },
           { transform: `translate3d(${(k.x + zx) / 2}px,${Math.max(0, k.y + hoch)}px,0) rotate(${Math.random() * 200 - 100}deg)`, easing: 'ease-in' },
           { transform: `translate3d(${zx}px,${h + 60}px,0) rotate(${Math.random() * 500 - 250}deg)` },
-        ], { duration: 1300, delay: i * 26, fill: 'forwards', easing: 'ease-out' });
+        ], { duration: 1300, delay: i * pause, fill: 'forwards', easing: 'ease-out' });
       });
-      return new Promise((fertig) => { setTimeout(fertig, 1300 + karten.size * 26); });
+      return new Promise((fertig) => { setTimeout(fertig, 1300 + karten.size * pause); });
     },
   };
 
@@ -136,7 +137,8 @@ export function erstelleTisch(el, melde) {
       if (!k) continue;
       k.div.classList.remove('zieht');
       ort(k);
-      setTimeout(() => { k.div.style.zIndex = k.z; }, 240);
+      clearTimeout(k.uhr);
+      k.uhr = setTimeout(() => { k.div.style.zIndex = k.z; }, 240);
     }
     zug = null;
   }
