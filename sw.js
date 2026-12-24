@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v45';
+const VERSION = 'v47';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -219,6 +219,10 @@ const DATEIEN = [
   'modules/karten/spiele/maumau.js',
   'modules/karten/spiele/doppelkopf.js',
   'modules/karten/spiele/doppelkopf-regeln.js',
+  'modules/karten/spiele/canasta.js',
+  'modules/karten/spiele/canasta-regeln.js',
+  'modules/karten/spiele/romme.js',
+  'modules/karten/spiele/romme-regeln.js',
   'modules/karten/gegner.js',
   'modules/karten/bilder/kreuz-bube.svg',
   'modules/karten/bilder/kreuz-dame.svg',

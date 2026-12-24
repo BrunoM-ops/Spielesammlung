@@ -140,6 +140,18 @@ const giraffen = {
     ${form('M42 83 l-3 17 l9 1.5 l2 -17z', '#fff', 2.4)}<path d="M41 90 l8.5 1.5" stroke="#e5304f" stroke-width="2.2"/>`,
 };
 
+/** Der Joker: ein kleiner Affe mit Narrenkappe. Fläche 100 × 104. */
+export const jokerbild = () => `
+  ${form('M16 104 q4 -24 34 -24 q30 0 34 24z', '#8b5cf6')}${form('M50 80 q30 0 34 24 h-34z', '#ffd23f')}
+  ${spiegel(`${kreis(21, 54, 10, '#a86b3c')}${kreis(21, 54, 5, '#ffd9b0', 0)}`)}
+  ${kreis(50, 52, 27, '#a86b3c')}
+  ${form('M50 45 q-5 -12 -15 -8 q-10 5 -5 17 q-5 7 1 14 q7 8 19 8 q12 0 19 -8 q6 -7 1 -14 q5 -12 -5 -17 q-10 -4 -15 8z', '#ffd9b0', 2.2)}
+  ${augen(50, 9, 4)}${backen(61, 17)}${linie('M41 63 q9 10 18 0', 2.6)}${linie('M48 57 h.1 M52 57 h.1', 2.6)}
+  ${form('M27 33 q-14 -2 -17 -18 q14 -6 24 6 q3 -18 16 -20 q13 2 16 20 q10 -12 24 -6 q-3 16 -17 18 q-23 -9 -46 0z', '#8b5cf6')}
+  ${form('M50 1 q13 2 16 20 q10 -12 24 -6 q-3 16 -17 18 q-11 -4.5 -23 -4.5z', '#ffd23f')}
+  ${kreis(10, 16, 4.4, '#ff6fa5', 2.2)}${kreis(50, 2.5, 4.4, '#4cc3ff', 2.2)}${kreis(90, 16, 4.4, '#ff6fa5', 2.2)}
+  ${form('M50 90 l-13 -7 l2 11z M50 90 l13 -7 l-2 11z', '#ff6fa5', 2.2)}${kreis(50, 89, 3.4, '#4cc3ff', 2)}`;
+
 const FELD = { kreuz: '#d3f3e0', pik: '#dcd8ff', herz: '#ffdbe3', karo: '#ffe9c9' };
 
 /** Bild für Bube (11), Dame (12) oder König (13) in einer Farbe. Fläche 100 × 104. */

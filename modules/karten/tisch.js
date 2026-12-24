@@ -7,6 +7,7 @@
 //      karte   0…51 (siehe deck.js), offen: Vorderseite sichtbar?
 //      x, y, w linke obere Ecke und Breite; z Reihenfolge; griff: antippbar
 //      verzug  Sekunden warten, z. B. beim Austeilen
+//      ruhig   beim Verschieben nicht nach oben holen (Handkarten, die man schnell nacheinander antippt)
 //    plaetze: [{ id: 'z0', x, y, w, zeichen, text, tipp }]   leere Felder
 //
 //  Meldet zurück (alle freiwillig):
@@ -74,7 +75,7 @@ export function erstelleTisch(el, melde) {
         ort(k);
         // Wer unterwegs ist, liegt oben
         clearTimeout(k.uhr);
-        if (bewegt && !sofort) {
+        if (bewegt && !sofort && !(n.ruhig && !neu)) {
           k.div.style.zIndex = 1000 + n.z;
           k.uhr = setTimeout(() => { k.div.style.zIndex = k.z; }, 260 + (n.verzug ?? 0) * 1000);
         } else k.div.style.zIndex = n.z;

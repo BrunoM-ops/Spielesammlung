@@ -193,6 +193,16 @@ body.optik-dos .lehrer img { image-rendering: pixelated; border-radius: 0; }
 .partei.kontra { background: #c4622d; }
 .abrechnung { display: grid; grid-template-columns: 1fr auto; gap: 1px 18px; text-align: left; font-size: 15px; margin-top: 5px; }
 .abrechnung .summe-zeile { font-weight: 800; border-top: 2px solid currentColor; padding-top: 2px; }
+.teamzeile { position: absolute; font-size: 14px; white-space: nowrap; color: var(--text); background: var(--flaeche); border-radius: 99px; padding: 0 10px; line-height: 20px; }
+body.optik-dos .teamzeile { border-radius: 0; }
+.reihenzahl { font-size: 13px; min-height: 20px; padding: 0 7px; }
+.reihenzahl.echt, .reihenzahl.rot { background: #c1272d; color: #fff; }
+.reihenzahl.gemischt { background: #2b2b33; color: #fff; }
+.summe.gesperrt { background: #2f7fd1; color: #fff; font-size: 14px; }
+.einsatz.rat.breit { max-width: min(760px, 94vw); }
+.zweispaltig { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: start; }
+.abrechnung.dreispaltig { grid-template-columns: 1fr auto auto; }
+.abrechnung.dreispaltig span:not(:nth-child(3n + 1)) { text-align: right; }
 .mitspieler.verliert { outline: 3px solid #e5304f; }
 .mitspieler.raus { opacity: .5; }
 body.optik-edel .mitspieler em { color: #ff8d86; }

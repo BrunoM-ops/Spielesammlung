@@ -17,6 +17,9 @@ export const FARBEN = [
 const WERTE = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'B', 'D', 'K'];
 const WERTNAMEN = { 1: 'Ass', 11: 'Bube', 12: 'Dame', 13: 'König' };
 
+/** Das Bild des Jokers. Spiele mit Jokern geben ihnen eigene Nummern (104, 105 …) und zeigen dieses Bild. */
+export const JOKER = 200;
+
 export const farbe = (k) => Math.floor((k % 52) / 13);
 export const wert = (k) => (k % 13) + 1;
 export const istRot = (k) => farbe(k) >= 2;
@@ -24,6 +27,7 @@ export const karte = (f, w) => f * 13 + w - 1;
 export const wertZeichen = (w) => WERTE[w];
 /** „Herz-Dame“, „Pik 7“ */
 export const kartenName = (k) => {
+  if (k === JOKER) return 'Joker';
   const w = wert(k), f = FARBEN[farbe(k)].name;
   return WERTNAMEN[w] ? `${f}-${WERTNAMEN[w]}` : `${f} ${w}`;
 };
