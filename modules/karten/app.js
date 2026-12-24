@@ -89,6 +89,7 @@ const TOENE = {
   mischen: () => { for (let i = 0; i < 9; i++) klang.rauschen({ freq: 2200 + (i % 3) * 300, guete: 0.8, dauer: 0.04, laut: 0.07, nach: i * 0.055 }); },
   nein: () => klang.ton({ freq: 220, bis: 160, dauer: 0.14, typ: optik === 'dos' ? 'square' : 'sine', laut: optik === 'dos' ? 0.04 : 0.1 }),
   jeton: () => { klang.ton({ freq: 2100, dauer: 0.05, typ: 'triangle', laut: 0.06 }); klang.ton({ freq: 2700, dauer: 0.06, typ: 'triangle', laut: 0.05, nach: 0.04 }); },
+  klopfen: () => { for (const nach of [0, 0.16]) klang.rauschen({ freq: 260, guete: 1.4, dauer: 0.09, laut: 0.4, nach }); },
   gewinn: () => klang.melodie([660, 880, 1175], 0.09, { dauer: 0.16, typ: optik === 'dos' ? 'square' : 'triangle', laut: optik === 'dos' ? 0.04 : 0.09 }),
 };
 const klinge = (art) => { if (TOENE[art]) TOENE[art](); else klang.gemeinsam(art, optik); };

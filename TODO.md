@@ -63,8 +63,8 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 
 - [x] Auswahlfenster, drei Kartendecks, Solitär, FreeCell, Blackjack.
 - [ ] Auf dem iPad testen: Klappt das Ziehen gut? Sind die Karten im Hochformat groß genug? Ist „Leicht“ leicht genug?
-- [x] Spider und Pyramide.
-- [ ] Danach gegen Computergegner, einzeln: Schwimmen, Mau-Mau, Rommé, Poker, Skat, Doppelkopf, Canasta. Höhere Stufen spielen klüger, bekommen aber nie bessere Karten und sehen nie fremde.
+- [x] Spider, Pyramide und Schwimmen.
+- [ ] Danach gegen Computergegner, einzeln: Mau-Mau, Rommé, Poker, Skat, Doppelkopf, Canasta. Höhere Stufen spielen klüger, bekommen aber nie bessere Karten und sehen nie fremde.
 - [ ] Später: zu mehreren an einem iPad mit Sichtschutz („Gib das iPad an Anna“).
 
 ## Handy
