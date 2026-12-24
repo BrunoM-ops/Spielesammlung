@@ -86,6 +86,10 @@ Module müssen dafür nichts tun, `richteHausknopfEin` startet die Messung. Ob e
 2. In `js/modules.js` beim Eintrag `bereit: true` setzen.
 3. In `sw.js` die Dateien des Moduls eintragen und `VERSION` erhöhen.
 
+**Wichtig:** Die Startseite öffnet jedes Modul in einem Rahmen (`js/spielrahmen.js`), damit das Vollbild beim Wechsel erhalten bleibt. Deshalb:
+- Zurück zur Startseite immer über `zurueckZumMantel()` bzw. den Haus-Knopf (`richteHausknopfEin`), nie über `location.href`.
+- Vollbild nur über `richteVollbildEin()` (`js/vollbild.js`), Pausieren über `beiUnterbrechung()` (`js/unterbrechung.js`).
+
 ## Fremde Bausteine (Lizenzen)
 
 Alles liegt im Projekt, nichts wird aus dem Internet geladen. Alle Lizenzen erlauben auch einen späteren Verkauf der App – Bedingung ist nur, den Lizenztext mitzuliefern (z. B. auf einer „Über diese App“-Seite).
