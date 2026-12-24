@@ -15,7 +15,13 @@
 //    stellung(st)                → Text, gleiche Lage = gleicher Text
 //    zielText(name, karte)       → „auf Pik 8“ für den Tipp
 //
-//  Aktionen: { art: 'zug', von, nach, n } oder { art: 'stapel' }
+//    vorschlag(st)               optional: Tipp, wenn die Suche nichts findet
+//    sperre(st)                  optional: warum der Nachziehstapel gerade nicht geht (Text)
+//    ende(st)                    optional: Text, wenn kein Zug mehr möglich ist
+//    paar(a, b)                  optional: Paarspiel wie Pyramide. Zwei freie Karten antippen
+//                                oder aufeinander ziehen; b fehlt = geht die Karte allein weg?
+//
+//  Aktionen: { art: 'zug', von, nach, n }, { art: 'stapel' } oder { art: 'weg', von: [namen] }
 //  Verdeckte Karten stehen im Stand als Nummer + 1000.
 // ============================================================
 
@@ -32,7 +38,7 @@ export function legespiel(def) {
   return {
     ...def,
     erstelle(k) {
-      let st = null, verlauf = [], plan = [], automatik = 0, vorbei = false, lage = null;
+      let st = null, verlauf = [], plan = [], automatik = 0, vorbei = false, lage = null, wahl = null;
 
       const finde = (id) => {
         for (const [name, stapel] of Object.entries(st.s)) {
@@ -68,12 +74,14 @@ export function legespiel(def) {
         if (verlauf.length > 400) verlauf.shift();
         def.wende(st, a);
         st.zuege++;
+        wahl = null;
         k.tisch.leuchte([]);
-        k.klinge(a.art === 'stapel' ? 'karte' : def.istAblage?.(a.nach) ? 'ablage' : 'legen');
+        k.klinge(a.art === 'stapel' ? 'karte' : a.art === 'weg' || def.istAblage?.(a.nach) ? 'ablage' : 'legen');
         zeichne();
         k.getan(a);
         k.merke();
         if (def.gewonnen(st)) sieg();
+        else if (!k.lernt && def.ende?.(st)) k.melde(def.ende(st), 'Nimm Züge zurück oder starte neu.', 3);
         return true;
       }
 
@@ -120,7 +128,8 @@ export function legespiel(def) {
         }
         st.tipps = (st.tipps ?? 0) + 1;
         k.merke();
-        const a = plan[0]?.a;
+        const a = plan[0]?.a ?? def.vorschlag?.(st);
+        wahl = null;
         if (!a) {
           k.melde('Von hier finde ich keinen Weg mehr.', 'Nimm ein paar Züge zurück und versuch es anders.', 3.2);
           return;
@@ -128,12 +137,27 @@ export function legespiel(def) {
         if (a.art === 'stapel') {
           const s = st.s[def.nachziehstapel];
           k.tisch.leuchte(s.length ? [nr(oben(s))] : [`p:${def.nachziehstapel}`]);
-          k.melde(s.length ? 'Decke eine neue Karte auf' : 'Dreh den Stapel um', '', 1.8);
+          k.melde(s.length ? def.stapelText ?? 'Decke eine neue Karte auf' : 'Dreh den Stapel um', '', 1.8);
+        } else if (a.art === 'weg') {
+          const ids = a.von.map((n) => nr(oben(st.s[n])));
+          k.tisch.leuchte(ids);
+          k.melde(ids.map(kartenName).join(' und '), ids.length > 1 ? 'gehören zusammen' : 'geht allein weg', 2.4);
         } else {
           const ids = st.s[a.von].slice(-a.n).map(nr), ziel = st.s[a.nach];
           k.tisch.leuchte([...ids, ziel.length ? nr(oben(ziel)) : `p:${a.nach}`]);
           k.melde(kartenName(ids[0]), def.zielText(a.nach, ziel.length ? kartenName(nr(oben(ziel))) : null), 2.4);
         }
+      }
+      const freie = () => Object.keys(st.s).filter((n) => st.s[n].length && !zu(oben(st.s[n])) && def.greifbar(st, n, st.s[n].length - 1));
+      /** Paarspiel: erst eine Karte wählen, dann die passende dazu. */
+      function waehle(id, name) {
+        if (def.paar(id)) { fuehreAus({ art: 'weg', von: [name] }); return; }
+        const erste = wahl === null ? null : finde(wahl);
+        if (wahl === id) { wahl = null; k.tisch.leuchte([]); return; }
+        if (erste && def.paar(wahl, id)) { fuehreAus({ art: 'weg', von: [erste.name, name] }); return; }
+        wahl = id;
+        k.klinge('legen');
+        k.tisch.leuchte([id]);
       }
       const automatikLaeuft = () => !!st.auto;
 
@@ -142,6 +166,7 @@ export function legespiel(def) {
           clearTimeout(automatik);
           st = { punkte: 0, zuege: 0, tipps: 0, ...def.austeilen({ ...k.einst }) };
           verlauf = [];
+          wahl = null;
           plan = [];
           vorbei = false;
           // Austeilen: alle Karten kommen nacheinander vom Rand
@@ -168,6 +193,7 @@ export function legespiel(def) {
           if (!verlauf.length || vorbei || automatikLaeuft()) return;
           const { tipps } = st;
           st = { ...JSON.parse(verlauf.pop()), tipps };
+          wahl = null;
           k.tisch.leuchte([]);
           k.klinge('karte');
           zeichne();
@@ -186,8 +212,14 @@ export function legespiel(def) {
           if (!o) return;
           const extra = def.stapelAktion?.(st, o.name);
           if (extra) { fuehreAus(extra); return; }
-          if (o.i < 0 || o.name === def.nachziehstapel) return;
+          if (o.name === def.nachziehstapel) {
+            const grund = def.sperre?.(st);
+            if (grund) { k.klinge('nein'); k.melde(grund, '', 2.4); }
+            return;
+          }
+          if (o.i < 0) return;
           if (zu(st.s[o.name][o.i]) || !def.greifbar(st, o.name, o.i)) { k.tisch.wackle([id]); return; }
+          if (def.paar) { waehle(id, o.name); return; }
           const karten = st.s[o.name].slice(o.i).map(nr);
           const moeglich = def.ziele(st, karten, o.name).filter((z) => z !== o.name && def.passt(st, karten, o.name, z));
           // Im Tutorial zählt nur der gezeigte Zug
@@ -198,6 +230,13 @@ export function legespiel(def) {
         lege(ids, p) {
           const o = finde(ids[0]);
           if (!o) return;
+          if (def.paar) {
+            const ziel = freie().filter((n) => n !== o.name && def.paar(ids[0], nr(oben(st.s[n]))))
+              .map((n) => { const u = lage.ort(n, st.s[n].length - 1); return [n, Math.hypot(p.x - u.x - lage.w / 2, p.y - u.y - lage.w * 0.5)]; })
+              .sort((a, b) => a[1] - b[1])[0];
+            if (ziel && ziel[1] < lage.w) fuehreAus({ art: 'weg', von: [o.name, ziel[0]] }); else k.klinge('nein');
+            return;
+          }
           const karten = st.s[o.name].slice(o.i).map(nr);
           let bestes = null, naehe = lage.w * 1.05;
           for (const f of lage.plaetze) {
