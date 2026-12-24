@@ -29,6 +29,10 @@ export const LEVELS = [
   },
   {
     name: 'Pyramide',
+    tipp: {
+      titel: 'Ketten bringen mehr',
+      text: 'Je mehr Steine du hintereinander triffst, ohne dass der Ball den Balken berührt, desto mehr Punkte gibt es – bis zum Fünffachen!',
+    },
     karte: [
       '.....**.....',
       '....aaaa....',
@@ -71,6 +75,10 @@ export const LEVELS = [
   },
   {
     name: 'Feuerwerk',
+    tipp: {
+      titel: 'Vorsicht, Sprengstein!',
+      text: 'Triff den Stein mit dem Zünder! Er sprengt alle Steine drumherum mit weg.',
+    },
     karte: [
       '............',
       '.eXe....eXe.',
@@ -84,6 +92,10 @@ export const LEVELS = [
   },
   {
     name: 'Festung',
+    tipp: {
+      titel: 'Metall hält alles aus',
+      text: 'Metall geht nie kaputt. Spiel um die Metallsteine herum!',
+    },
     karte: [
       '............',
       'M..aaaaaa..M',

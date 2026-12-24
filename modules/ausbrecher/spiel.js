@@ -424,9 +424,9 @@ const TIPP_BILDER = {
   </svg>`,
 };
 
-function mitTipp(idx, los) {
+function mitTipp(idx, los, stufe = einst.stufe) {
   const tipp = LEVELS[idx]?.tipp;
-  if (!tipp) { los(); return; }
+  if (!tipp || stufe === 4) { los(); return; } // im Hardcore-Modus keine Tipps mehr
   tippWeiter = los;
   zeigeEbene(() => `
     <div class="karte tipp-karte">
@@ -454,7 +454,7 @@ $('ebene').addEventListener('click', (e) => {
   else if (a === 'fortsetzen') {
     const z = ladeZwischenstand(GAME_ID);
     if (z?.player === spieler.id) { lauf = null; starteLevel(z.daten.levelIdx, z.daten); } else zeigeTitel();
-  } else if (a === 'naechstes') mitTipp(lauf.levelIdx + 1, () => starteLevel(lauf.levelIdx + 1));
+  } else if (a === 'naechstes') mitTipp(lauf.levelIdx + 1, () => starteLevel(lauf.levelIdx + 1), lauf.stufe);
   else if (a === 'tipp-los') { const los = tippWeiter; tippWeiter = null; los?.(); }
   else if (a === 'stufe') {
     einst.stufe = Number(knopf.dataset.wert);

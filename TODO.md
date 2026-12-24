@@ -58,3 +58,15 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 
 - [ ] Auf dem iPad testen: Ist das neue Zielen beim Darts (halten, pendeln, loslassen) in „Leicht“ gut zu schaffen und in „Schwer“ schwer genug? Pendelt der Kraftbalken beim Billard im richtigen Tempo (`PENDEL` in `spiel.js`)? Passen die sechs Billard-Gegner in ihrer Stärke? Ist der Kicker-Computer in „Leicht“ schlagbar? Liegen die Kicker-Schieber und Schussknöpfe gut unter den Daumen?
 - [ ] Ideen für später: Billard mit Effet (Weiße seitlich anspielen) und 14/1 endlos, Kicker-Turnier, Darts mit selbst ausrechnen statt Anzeige.
+
+## Kartenspiele
+
+- [x] Auswahlfenster, drei Kartendecks, Solitär, FreeCell, Blackjack.
+- [ ] Auf dem iPad testen: Klappt das Ziehen gut? Sind die Karten im Hochformat groß genug? Ist „Leicht“ leicht genug?
+- [ ] Als Nächstes allein: Spider, Pyramide.
+- [ ] Danach gegen Computergegner, einzeln: Schwimmen, Mau-Mau, Rommé, Poker, Skat, Doppelkopf, Canasta. Höhere Stufen spielen klüger, bekommen aber nie bessere Karten und sehen nie fremde.
+- [ ] Später: zu mehreren an einem iPad mit Sichtschutz („Gib das iPad an Anna“).
+
+## Handy
+
+- [ ] Idee: Eine Auswahl der Spiele fürs Handy anpassen, die dann beim Öffnen auf dem Handy erscheint. Karten-, Brett- und Lernspiele eignen sich gut.

@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v38';
+const VERSION = 'v40';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -199,6 +199,31 @@ const DATEIEN = [
   'modules/spanisch/inhalte/hobbys.js',
   'modules/spanisch/inhalte/unterwegs.js',
   'modules/spanisch/inhalte/feste.js',
+  'modules/karten/index.html',
+  'modules/karten/karten.css',
+  'modules/karten/app.js',
+  'modules/karten/deck.js',
+  'modules/karten/kartenbilder.js',
+  'modules/karten/tiere.js',
+  'modules/karten/tisch.js',
+  'modules/karten/suche.js',
+  'modules/karten/legespiel.js',
+  'modules/karten/spiele/index.js',
+  'modules/karten/spiele/solitaer.js',
+  'modules/karten/spiele/freecell.js',
+  'modules/karten/spiele/blackjack.js',
+  'modules/karten/bilder/kreuz-bube.svg',
+  'modules/karten/bilder/kreuz-dame.svg',
+  'modules/karten/bilder/kreuz-koenig.svg',
+  'modules/karten/bilder/pik-bube.svg',
+  'modules/karten/bilder/pik-dame.svg',
+  'modules/karten/bilder/pik-koenig.svg',
+  'modules/karten/bilder/herz-bube.svg',
+  'modules/karten/bilder/herz-dame.svg',
+  'modules/karten/bilder/herz-koenig.svg',
+  'modules/karten/bilder/karo-bube.svg',
+  'modules/karten/bilder/karo-dame.svg',
+  'modules/karten/bilder/karo-koenig.svg',
 ];
 
 // Jede Datei frisch vom Server holen: Browser und GitHub Pages heben Dateien bis zu

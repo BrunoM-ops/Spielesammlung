@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Kartenspiele</title>
+  <link rel="stylesheet" href="../../js/minispiele/minispiele.css">
+  <link rel="stylesheet" href="karten.css">
+</head>
+<body class="optik-comic">
+  <div class="tuch" id="tuch"></div>
+  <main class="tisch" id="tisch" aria-label="Spieltisch"></main>
+  <div class="auflage" id="auflage"></div>
+  <div class="leiste" id="leiste"></div>
+  <section class="lehrer" id="lehrer" aria-live="polite" hidden></section>
+
+  <header class="hud" id="hud">
+    <button type="button" class="knopf" id="haus"></button>
+    <button type="button" class="knopf" id="pause-knopf" aria-label="Pause" title="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 v14 M16 5 v14"/></svg></button>
+    <div class="hud-titel" id="hud-titel">Kartenspiele</div>
+    <div class="schilder" id="schilder" hidden></div>
+    <div class="luecke"></div>
+    <button type="button" class="knopf" id="zurueck-knopf" aria-label="Zug zurücknehmen" title="Zug zurücknehmen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 L4 9 l4 4 M4 9 h10 a5.5 5.5 0 0 1 0 11 h-4"/></svg></button>
+    <button type="button" class="knopf" id="tipp-knopf" aria-label="Tipp" title="Tipp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17 c0 -3 -3.5 -4 -3.5 -8 a6.5 6.5 0 0 1 13 0 c0 4 -3.5 5 -3.5 8 z M10 21 h4"/></svg></button>
+    <div class="optik-wahl" role="group" aria-label="Optik"><button type="button" data-optik="comic">Comic</button><button type="button" data-optik="edel">Edel</button><button type="button" data-optik="dos">DOS</button></div>
+    <button type="button" class="knopf" id="ton-knopf" aria-label="Ton">
+      <svg class="an" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 h4 l5 -4 v14 l-5 -4 H4 z M16 9 q2 3 0 6 M18.5 6.5 q4.5 5.5 0 11"/></svg>
+      <svg class="aus" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 h4 l5 -4 v14 l-5 -4 H4 z M16 9 l5 6 M21 9 l-5 6"/></svg>
+    </button>
+    <button type="button" class="knopf" id="vollbild" title="Vollbild" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 V4 h5 M15 4 h5 v5 M20 15 v5 h-5 M9 20 H4 v-5"/></svg></button>
+  </header>
+  <div class="meldung" id="meldung" role="status" hidden></div>
+  <div class="ebene" id="ebene" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
