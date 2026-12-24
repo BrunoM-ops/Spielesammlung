@@ -337,7 +337,7 @@ export default {
       tipp() {
         if (st.phase !== 'spiel') return;
         const [art, warum] = rat(hand().k, st.geber[0], kann());
-        hinweis = `<b>${NAMEN[art]}</b> ${warum}`;
+        hinweis = `<b>${NAMEN[art]}:</b> ${warum}`;
         k.klinge('klick');
         zeichne();
       },
