@@ -26,19 +26,27 @@
 
 const SCHLUESSEL = 'spielesammlung.v1._vollbild';
 
-const alsApp = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
-const element = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
+// Läuft das Modul im Spielrahmen der Startseite, gilt das Vollbild der
+// Startseite (dann bleibt es auch beim Spielwechsel erhalten).
+const oben = (() => {
+  try { if (window.parent !== window && window.parent.spielesammlungMantel) return window.parent; } catch { /* fremd */ }
+  return window;
+})();
+const doc = oben.document;
+
+const alsApp = () => oben.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+const element = () => doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
 const istIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const kann = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+const kann = () => !!(doc.documentElement.requestFullscreen || doc.documentElement.webkitRequestFullscreen);
 
 function an() {
-  const el = document.documentElement;
+  const el = doc.documentElement;
   const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen?.();
   return Promise.resolve(p).catch(() => {});
 }
 
 function aus() {
-  const p = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen?.();
+  const p = doc.exitFullscreen ? doc.exitFullscreen() : doc.webkitExitFullscreen?.();
   return Promise.resolve(p).catch(() => {});
 }
 
@@ -87,8 +95,15 @@ export function richteVollbildEin(knopf) {
     zeige();
     if (!element() && gemerkt()) scharf(true);
   };
-  document.addEventListener('fullscreenchange', geaendert);
-  document.addEventListener('webkitfullscreenchange', geaendert);
+  doc.addEventListener('fullscreenchange', geaendert);
+  doc.addEventListener('webkitfullscreenchange', geaendert);
+  // Im Spielrahmen: beim Schließen des Spiels wieder abmelden
+  if (oben !== window) {
+    addEventListener('pagehide', () => {
+      doc.removeEventListener('fullscreenchange', geaendert);
+      doc.removeEventListener('webkitfullscreenchange', geaendert);
+    });
+  }
   if (gemerkt()) scharf(true);
   zeige();
 }

@@ -370,3 +370,25 @@ body.dos .pw-person:focus-visible { outline-color: #ffff55; }
   .avatar.gross { width: 76px; height: 76px; font-size: 42px; }
   .pw-person { width: 96px; }
 }
+
+/* ---------- Spielrahmen: Spiele laufen in der Startseite (Vollbild bleibt) ---------- */
+.spiel-hinterlegung {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  background: #000;
+}
+.spielrahmen {
+  position: fixed;
+  z-index: 9001;
+  top: env(safe-area-inset-top);
+  right: env(safe-area-inset-right);
+  bottom: env(safe-area-inset-bottom);
+  left: env(safe-area-inset-left);
+  width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));
+  height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  border: 0;
+  background: transparent;
+}
+html.spiel-offen, html.spiel-offen body { overflow: hidden; }
+html.spiel-offen .kopf, html.spiel-offen main { visibility: hidden; }
