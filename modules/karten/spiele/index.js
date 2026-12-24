@@ -10,8 +10,9 @@ import freecell from './freecell.js';
 import spider from './spider.js';
 import pyramide from './pyramide.js';
 import schwimmen from './schwimmen.js';
+import maumau from './maumau.js';
 import blackjack from './blackjack.js';
 
-export const SPIELE = [solitaer, freecell, spider, pyramide, blackjack, schwimmen];
+export const SPIELE = [solitaer, freecell, spider, pyramide, blackjack, schwimmen, maumau];
 
-export const KOMMT_BALD = ['Mau-Mau', 'Rommé', 'Poker', 'Skat', 'Doppelkopf', 'Canasta'];
+export const KOMMT_BALD = ['Rommé', 'Poker', 'Skat', 'Doppelkopf', 'Canasta'];

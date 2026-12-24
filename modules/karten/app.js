@@ -5,7 +5,9 @@
 //  Ein Kartenspiel (Datei in spiele/) ist ein Objekt mit:
 //    id, name, kurz, symbol: [karte, karte, karte]     fürs Auswahlfenster
 //    stufen: [[1, 'Leicht', 'klein'], …], stufenText: { 1: '…' }
-//    regeln: ['<b>…</b> …']
+//    regeln: ['<b>…</b> …'] oder (hausregeln) => ['…']
+//    hausregeln: [{ id, name, text, standard, wahl: [[wert, 'Beschriftung'], …] }]   optional, gibt es im Menü zur Auswahl.
+//      Das Spiel bekommt sie als k.einst.regeln = { id: wert }. Eine angefangene Partie behält ihre Regeln.
 //    tutorial: [{ text, lade?, zeige?: [karten oder 'p:platz'], erlaubt?: (aktion) => bool }]
 //      ohne erlaubt gibt es einen Weiter-Knopf, sonst geht es mit dem richtigen Zug weiter
 //    neuText, neuFrage, dauerhaft                      optional, siehe blackjack.js
@@ -20,9 +22,9 @@
 //   Speicher: spielesammlung.v1.karten
 //     highscores  wie überall, zusätzlich mit "spiel": "solitaer" (die besten 10 je Spiel)
 //     fortschritt.spieler[<profil>][<spiel>] = { spiele, siege, sterne, bestes: { "<art>-<stufe>": zahl }, … }
-//     fortschritt.einstellungen = { klang, stufen: { solitaer: 1, … } }
+//     fortschritt.einstellungen = { klang, stufen: { solitaer: 1, … }, hausregeln: { maumau: { bube: 'immer', … } } }
 //   Zwischenstand: spielesammlung.v1._laufend.karten
-//     daten = { partien: { "<profil>|<spiel>": { gespeichert, stufe, partie } } }   ein Platz je Kind und Spiel
+//     daten = { partien: { "<profil>|<spiel>": { gespeichert, stufe, regeln, partie } } }   ein Platz je Kind und Spiel
 // ============================================================
 
 import { leseStartParameter } from '../../js/launch.js';
@@ -53,6 +55,7 @@ stand.fortschritt.spieler ??= {};
 const einst = (stand.fortschritt.einstellungen ??= {});
 einst.klang ??= true;
 einst.stufen ??= {};
+einst.hausregeln ??= {};
 const startStufe = start.difficulty >= 4 ? 3 : start.difficulty >= 3 ? 2 : 1;
 klang.klangAn(einst.klang);
 
@@ -81,6 +84,12 @@ let spiel = null, partie = null;
 let lernen = null;            // { nr, wartet } im Tutorial
 
 const stufeVon = (s) => (s.stufen.some(([n]) => n === einst.stufen[s.id]) ? einst.stufen[s.id] : startStufe);
+
+/** Gewählte Hausregeln eines Spiels. Unbekannte oder fehlende Werte fallen auf den Standard zurück. */
+function hausregelnVon(s, gewaehlt = einst.hausregeln[s.id] ?? {}) {
+  return Object.fromEntries((s.hausregeln ?? []).map((h) => [h.id, h.wahl.some(([w]) => w === gewaehlt[h.id]) ? gewaehlt[h.id] : h.standard]));
+}
+const eigeneRegeln = (s) => (s.hausregeln ?? []).filter((h) => hausregelnVon(s)[h.id] !== h.standard).length;
 
 const TOENE = {
   karte: () => klang.rauschen({ freq: 2600, guete: 0.8, dauer: 0.05, laut: 0.1 }),
@@ -118,7 +127,7 @@ const tisch = erstelleTisch($('tisch'), {
 function schnittstelle(s) {
   return {
     tisch, klinge, melde, speichern,
-    get einst() { return { stufe: partieStufe }; },
+    get einst() { return { stufe: partieStufe, regeln: partieRegeln }; },
     get lernt() { return !!lernen; },
     get meins() { return werte(ich, s.id); },
     laeuft: () => modus === 'spiel',
@@ -150,7 +159,7 @@ function schnittstelle(s) {
     weiterLernen: () => { if (lernen?.wartet) lerneWeiter(); },
   };
 }
-let partieStufe = 1;
+let partieStufe = 1, partieRegeln = {};
 
 function merkeHighscore(s, punkte) {
   if (!(punkte > 0)) return;
@@ -164,7 +173,7 @@ function merkeHighscore(s, punkte) {
 function merkePartie() {
   if (!spiel || lernen || (modus !== 'spiel' && modus !== 'pause')) return;
   const daten = partie?.merke();
-  if (daten) setzePartie(spiel.id, { gespeichert: new Date().toISOString(), stufe: partieStufe, partie: daten });
+  if (daten) setzePartie(spiel.id, { gespeichert: new Date().toISOString(), stufe: partieStufe, regeln: partieRegeln, partie: daten });
 }
 
 // ============================================================
@@ -255,6 +264,7 @@ function zeigeMenue() {
       <div class="reihe">
         <button type="button" class="gross klein" data-aktion="tutorial">Tutorial</button>
         <button type="button" class="gross klein" data-aktion="regeln">Regeln</button>
+        ${s.hausregeln ? `<button type="button" class="gross klein" data-aktion="hausregeln">Hausregeln${eigeneRegeln(s) ? ` (${eigeneRegeln(s)} geändert)` : ''}</button>` : ''}
         <button type="button" class="gross klein" data-aktion="erfolge">Erfolge</button>
         <button type="button" class="gross klein" data-aktion="auswahl">← Alle Spiele</button>
       </div>
@@ -268,12 +278,35 @@ function zeigeRegeln() {
   zeigeEbene(() => `
     <div class="karte">
       <h2>So geht ${html(spiel.name)}</h2>
-      <ul class="anleitung">${spiel.regeln.map((t) => `<li>${t}</li>`).join('')}</ul>
+      <ul class="anleitung">${(typeof spiel.regeln === 'function' ? spiel.regeln(modus === 'pause' ? partieRegeln : hausregelnVon(spiel)) : spiel.regeln).map((t) => `<li>${t}</li>`).join('')}</ul>
       <div class="reihe">
         <button type="button" class="gross haupt" data-aktion="${zurueckZiel()}" data-standard>Zurück</button>
         ${modus === 'pause' ? '' : '<button type="button" class="gross" data-aktion="tutorial">Tutorial starten</button>'}
       </div>
     </div>`);
+}
+
+function zeigeHausregeln() {
+  zeigeEbene(() => {
+    const r = hausregelnVon(spiel);
+    return `
+    <div class="karte">
+      <h2>Hausregeln für ${html(spiel.name)}</h2>
+      <p class="untertitel">So spielt ihr zu Hause? Die Auswahl gilt ab dem nächsten neuen Spiel.</p>
+      ${spiel.hausregeln.map((h) => `<div class="hausregel"><b>${html(h.name)}</b><p>${html(h.text)}</p>
+        <div class="segment" role="group" aria-label="${html(h.name)}">${h.wahl.map(([w, t], i) => `
+          <button type="button" data-regel="${h.id}" data-nr="${i}" aria-pressed="${r[h.id] === w}">${html(t)}${w === h.standard ? '<small>üblich</small>' : ''}</button>`).join('')}</div></div>`).join('')}
+      <div class="reihe">
+        <button type="button" class="gross haupt" data-aktion="menue" data-standard>Fertig</button>
+        <button type="button" class="gross" data-aktion="standardregeln" ${eigeneRegeln(spiel) ? '' : 'disabled'}>Alles wie üblich</button>
+      </div>
+    </div>`;
+  });
+}
+function standardregeln() {
+  delete einst.hausregeln[spiel.id];
+  speichern();
+  ebeneNeu?.();
 }
 
 const BESTES = { punkte: 'Meiste Punkte', zuege: 'Wenigste Züge' };
@@ -354,8 +387,9 @@ function zeigeEnde(s, { sieg, titel, text = '', zahlen = [], sterne = 0, bestes 
 }
 
 // ---------- Spielen ----------
-function betrete(stufe) {
+function betrete(stufe, regeln = hausregelnVon(spiel)) {
   partieStufe = stufe;
+  partieRegeln = regeln;
   partie = spiel.erstelle(schnittstelle(spiel));
   setzeModus('spiel');
   versteckeEbene();
@@ -375,7 +409,7 @@ function neuesSpiel({ vonVorn = false } = {}) {
 function setzeFort() {
   const p = partien()[platz(spiel.id)];
   if (!p) { zeigeMenue(); return; }
-  betrete(spiel.dauerhaft ? stufeVon(spiel) : p.stufe);
+  betrete(spiel.dauerhaft ? stufeVon(spiel) : p.stufe, hausregelnVon(spiel, p.regeln ?? {}));
   try { partie.lade({ ...p.partie, sofort: true }); } catch (e) { console.warn(e); neuesSpiel(); }
 }
 function weiter() {
@@ -390,7 +424,7 @@ function starteTutorial() {
   merkePartie();
   raeumeAb();
   lernen = { nr: -1 };
-  betrete(1);
+  betrete(1, hausregelnVon(spiel, {}));
   lerneWeiter();
 }
 function lerneWeiter() {
@@ -478,6 +512,7 @@ async function setzeOptik(neu) {
 const aktionen = {
   los: () => neuesSpiel(), neustart: () => neuesSpiel({ vonVorn: true }), vonvorn: frageVonVorn, fortsetzen: setzeFort, weiter,
   pause: zeigePause, menue: zeigeMenue, auswahl: zeigeAuswahl, regeln: zeigeRegeln, erfolge: zeigeErfolge, tutorial: starteTutorial,
+  hausregeln: zeigeHausregeln, standardregeln,
 };
 $('ebene').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -492,6 +527,14 @@ $('ebene').addEventListener('click', (e) => {
     speichern();
     ebeneNeu?.();
     $('ebene').querySelector('[data-stufe][aria-pressed="true"]')?.focus({ preventScroll: true });
+  } else if (b.dataset.regel) {
+    const { regel, nr } = b.dataset;
+    const h = spiel.hausregeln.find((x) => x.id === regel), oben = $('ebene').scrollTop;
+    einst.hausregeln[spiel.id] = { ...hausregelnVon(spiel), [regel]: h.wahl[nr][0] };
+    speichern();
+    ebeneNeu?.();
+    $('ebene').scrollTop = oben;
+    $('ebene').querySelector(`[data-regel="${regel}"][data-nr="${nr}"]`)?.focus({ preventScroll: true });
   } else aktionen[b.dataset.aktion]?.();
 });
 $('leiste').addEventListener('click', (e) => {
