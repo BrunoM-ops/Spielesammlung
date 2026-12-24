@@ -7,8 +7,11 @@
 
 import solitaer from './solitaer.js';
 import freecell from './freecell.js';
+import spider from './spider.js';
+import pyramide from './pyramide.js';
+import schwimmen from './schwimmen.js';
 import blackjack from './blackjack.js';
 
-export const SPIELE = [solitaer, freecell, blackjack];
+export const SPIELE = [solitaer, freecell, spider, pyramide, blackjack, schwimmen];
 
-export const KOMMT_BALD = ['Spider', 'Pyramide', 'Schwimmen', 'Mau-Mau', 'Rommé', 'Poker', 'Skat', 'Doppelkopf', 'Canasta'];
+export const KOMMT_BALD = ['Mau-Mau', 'Rommé', 'Poker', 'Skat', 'Doppelkopf', 'Canasta'];

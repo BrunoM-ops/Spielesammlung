@@ -10,6 +10,7 @@ import { startLink } from './launch.js';
 import { ladeEinstellungen, speichereEinstellungen } from './storage.js';
 import { erstelleSteuerung } from './input.js';
 import { richteVollbildEin } from './vollbild.js';
+import { oeffneSpiel, beimSchliessen, spielOffen } from './spielrahmen.js';
 import { aktivesProfil } from './profile.js';
 import { oeffneProfilwahl, profilwahlOffen, profilwahlEbene, avatarHtml } from './profilwahl.js';
 import { oeffneStatistik, schliesseStatistik, statistikOffen, statistikEbene } from './statistikansicht.js';
@@ -42,7 +43,7 @@ function starte(modul) {
     zeigeHinweis(`${modul.name} kommt bald!`);
     return false;
   }
-  location.href = startLink(modul, { player: spieler.id, ansicht });
+  oeffneSpiel(startLink(modul, { player: spieler.id, ansicht }));
   return true;
 }
 
@@ -226,9 +227,11 @@ function bewege(richtung) {
   ziel?.scrollIntoView({ block: 'nearest' });
 }
 
+// Läuft ein Spiel im Rahmen, gehört die Steuerung (z. B. das Gamepad) dem Spiel.
 const steuerung = erstelleSteuerung();
-['hoch', 'runter', 'links', 'rechts'].forEach((r) => steuerung.bei(r, () => bewege(r)));
-steuerung.bei('ok', () => {
+const ohneSpiel = (fn) => () => { if (!spielOffen()) fn(); };
+['hoch', 'runter', 'links', 'rechts'].forEach((r) => steuerung.bei(r, ohneSpiel(() => bewege(r))));
+steuerung.bei('ok', ohneSpiel(() => {
   if (profilwahlOffen()) {
     if (document.activeElement?.matches('.profilwahl button')) document.activeElement.click();
   } else if (statistikOffen()) {
@@ -238,10 +241,16 @@ steuerung.bei('ok', () => {
   } else if (document.activeElement?.matches('.eintrag, [data-ansicht], .statistik-knopf')) {
     document.activeElement.click();
   }
-});
-steuerung.bei('zurueck', () => { if (statistikOffen()) schliesseStatistik(); });
+}));
+steuerung.bei('zurueck', ohneSpiel(() => { if (statistikOffen()) schliesseStatistik(); }));
 
 richteVollbildEin(document.getElementById('vollbild'));
+// Zurück aus einem Spiel: Spieler und Kacheln frisch anzeigen
+beimSchliessen(() => {
+  spieler = aktivesProfil();
+  zeigeSpieler();
+  zeichne();
+});
 zeichne();
 zeigeSpieler();
 // Beim Öffnen der App einmal fragen, wer spielt (wie bei Streaming-Apps)

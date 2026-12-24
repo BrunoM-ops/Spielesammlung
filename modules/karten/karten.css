@@ -123,9 +123,9 @@ body.optik-dos .summe, body.optik-dos .blatt-info { border-radius: 0; }
 
 /* ---------- Auswahlfenster ---------- */
 .karte.breit { width: min(940px, 100%); padding: 22px 26px; }
-.spielwahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin: 16px 0 14px; }
+.spielwahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin: 12px 0; }
 .spielkachel {
-  display: grid; justify-items: center; align-content: start; gap: 3px; padding: 18px 12px 12px;
+  display: grid; justify-items: center; align-content: start; gap: 3px; padding: 12px 12px 8px;
   border: var(--rand); border-radius: calc(var(--radius) * 1.3); background: var(--knopf); color: var(--knopf-text); box-shadow: var(--schatten);
 }
 .spielkachel b { font-size: 23px; margin-top: 8px; }
@@ -166,3 +166,22 @@ body.optik-dos .lehrer img { image-rendering: pixelated; border-radius: 0; }
   .lehrer p { font-size: 15px; }
 }
 @media (max-height: 700px) { .karte:not(.breit) > .mini { display: none; } }
+
+/* ---------- Computergegner am Tisch ---------- */
+.mitspieler {
+  position: absolute; display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 6px; white-space: nowrap;
+  border: var(--rand); border-width: 2px; border-radius: var(--radius); background: var(--flaeche); color: var(--text); font-size: 16px; line-height: 1.2;
+}
+.mitspieler.rechts { transform: translateX(-100%); }
+.mitspieler em { font-style: normal; font-size: 14px; color: #e5304f; }
+.mitspieler i { font-style: normal; opacity: .25; }
+.mitspieler small { display: block; font-size: 13px; font-weight: 700; color: var(--leise); }
+.mitspieler.dran { background: var(--haupt); color: var(--haupt-text); }
+.mitspieler.dran small { color: inherit; }
+.mitspieler.verliert { outline: 3px solid #e5304f; }
+.mitspieler.raus { opacity: .5; }
+body.optik-edel .mitspieler em { color: #ff8d86; }
+body.optik-edel .mitspieler.dran em { color: #a01f28; }
+body.optik-dos .mitspieler em { color: #ff5555; }
+body.optik-dos .mitspieler.dran em { color: #aa0000; }
+@media (max-width: 720px) { .mitspieler { font-size: 13px; padding: 2px 6px; } .mitspieler .avatar { display: none; } }

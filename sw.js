@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v40';
+const VERSION = 'v42';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -27,6 +27,7 @@ const DATEIEN = [
   'js/profilwahl.js',
   'js/vollbild.js',
   'js/unterbrechung.js',
+  'js/spielrahmen.js',
   'js/hausknopf.js',
   'js/zeiterfassung.js',
   'js/statistik.js',
@@ -211,7 +212,11 @@ const DATEIEN = [
   'modules/karten/spiele/index.js',
   'modules/karten/spiele/solitaer.js',
   'modules/karten/spiele/freecell.js',
+  'modules/karten/spiele/spider.js',
+  'modules/karten/spiele/pyramide.js',
   'modules/karten/spiele/blackjack.js',
+  'modules/karten/spiele/schwimmen.js',
+  'modules/karten/gegner.js',
   'modules/karten/bilder/kreuz-bube.svg',
   'modules/karten/bilder/kreuz-dame.svg',
   'modules/karten/bilder/kreuz-koenig.svg',
