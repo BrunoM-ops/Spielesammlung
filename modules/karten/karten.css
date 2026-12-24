@@ -122,24 +122,31 @@ body.optik-dos .summe, body.optik-dos .blatt-info { border-radius: 0; }
 .einsatz.rat b { font-size: 19px; }
 
 /* ---------- Auswahlfenster ---------- */
-.karte.breit { width: min(940px, 100%); padding: 22px 26px; }
-.spielwahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin: 12px 0; }
+.karte.breit { width: min(1120px, 100%); padding: 18px 24px; }
+.spielwahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 10px 0; }
 .spielkachel {
   display: grid; justify-items: center; align-content: start; gap: 3px; padding: 12px 12px 8px;
   border: var(--rand); border-radius: calc(var(--radius) * 1.3); background: var(--knopf); color: var(--knopf-text); box-shadow: var(--schatten);
 }
-.spielkachel b { font-size: 23px; margin-top: 8px; }
+.spielkachel b { font-size: 21px; margin-top: 6px; }
 .spielkachel span { font-size: 14px; line-height: 1.3; opacity: .8; }
 .spielkachel small { font-size: 13px; font-weight: 800; min-height: 1.4em; }
-.spielkachel .mini { opacity: 1; }
+.spielkachel .mini { opacity: 1; height: 88px; padding-top: 4px; }
+.spielkachel .mini img { width: 58px; height: 81px; margin: 0 -13px; }
 .mini { display: flex; justify-content: center; height: 124px; padding-top: 6px; }
 .mini img { width: 80px; height: 112px; margin: 0 -19px; transform-origin: 50% 120%; border-radius: 6px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .25)); }
 .mini img:first-child { transform: rotate(-13deg); }
 .mini img:last-child { transform: rotate(13deg); }
-body.optik-dos .mini img { image-rendering: pixelated; border-radius: 0; filter: none; transform: none; margin: 0 -14px; }
+body.optik-dos .mini img, body.optik-dos .spielkachel .mini img { image-rendering: pixelated; border-radius: 0; filter: none; transform: none; margin: 0 -14px; }
 .karte:not(.breit) > .mini { height: 92px; margin-bottom: 8px; }
 .karte:not(.breit) > .mini img { width: 60px; height: 84px; margin: 0 -14px; }
 .karte .bald { font-size: 14px; margin: 4px 0 0; }
+
+/* ---------- Hausregeln ---------- */
+.hausregel { text-align: left; margin: 12px 0; }
+.hausregel b { font-size: 17px; }
+.hausregel p { margin: 1px 0 6px; font-size: 14px; line-height: 1.35; color: var(--leise); }
+.ebene button.gross:disabled { opacity: .45; }
 
 /* ---------- Tutorial ---------- */
 .lehrer {
@@ -178,6 +185,9 @@ body.optik-dos .lehrer img { image-rendering: pixelated; border-radius: 0; }
 .mitspieler small { display: block; font-size: 13px; font-weight: 700; color: var(--leise); }
 .mitspieler.dran { background: var(--haupt); color: var(--haupt-text); }
 .mitspieler.dran small { color: inherit; }
+.mitspieler .stand { font-size: 14px; }
+.summe.wunsch { background: #fff; color: #1d1b2e; font-size: 24px; padding: 6px 14px; }
+.leiste .farbwahl { background: #fff; color: #1d1b2e; }
 .mitspieler.verliert { outline: 3px solid #e5304f; }
 .mitspieler.raus { opacity: .5; }
 body.optik-edel .mitspieler em { color: #ff8d86; }
