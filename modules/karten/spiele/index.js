@@ -11,8 +11,9 @@ import spider from './spider.js';
 import pyramide from './pyramide.js';
 import schwimmen from './schwimmen.js';
 import maumau from './maumau.js';
+import doppelkopf from './doppelkopf.js';
 import blackjack from './blackjack.js';
 
-export const SPIELE = [solitaer, freecell, spider, pyramide, blackjack, schwimmen, maumau];
+export const SPIELE = [solitaer, freecell, spider, pyramide, blackjack, schwimmen, maumau, doppelkopf];
 
-export const KOMMT_BALD = ['Rommé', 'Poker', 'Skat', 'Doppelkopf', 'Canasta'];
+export const KOMMT_BALD = ['Rommé', 'Poker', 'Skat', 'Canasta'];

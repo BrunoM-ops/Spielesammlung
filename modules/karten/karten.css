@@ -188,6 +188,11 @@ body.optik-dos .lehrer img { image-rendering: pixelated; border-radius: 0; }
 .mitspieler .stand { font-size: 14px; }
 .summe.wunsch { background: #fff; color: #1d1b2e; font-size: 24px; padding: 6px 14px; }
 .leiste .farbwahl { background: #fff; color: #1d1b2e; }
+.partei { font-size: 12px; font-weight: 800; padding: 0 6px; border-radius: 99px; background: #7a7488; color: #fff; }
+.partei.re { background: #2f7fd1; }
+.partei.kontra { background: #c4622d; }
+.abrechnung { display: grid; grid-template-columns: 1fr auto; gap: 1px 18px; text-align: left; font-size: 15px; margin-top: 5px; }
+.abrechnung .summe-zeile { font-weight: 800; border-top: 2px solid currentColor; padding-top: 2px; }
 .mitspieler.verliert { outline: 3px solid #e5304f; }
 .mitspieler.raus { opacity: .5; }
 body.optik-edel .mitspieler em { color: #ff8d86; }

@@ -6,7 +6,7 @@
 //    id, name, kurz, symbol: [karte, karte, karte]     fürs Auswahlfenster
 //    stufen: [[1, 'Leicht', 'klein'], …], stufenText: { 1: '…' }
 //    regeln: ['<b>…</b> …'] oder (hausregeln) => ['…']
-//    hausregeln: [{ id, name, text, standard, wahl: [[wert, 'Beschriftung'], …] }]   optional, gibt es im Menü zur Auswahl.
+//    hausregeln: [{ id, name, text, standard, wahl: [[wert, 'Beschriftung'], …], ohneUeblich? }]   optional, gibt es im Menü zur Auswahl.
 //      Das Spiel bekommt sie als k.einst.regeln = { id: wert }. Eine angefangene Partie behält ihre Regeln.
 //    tutorial: [{ text, lade?, zeige?: [karten oder 'p:platz'], erlaubt?: (aktion) => bool }]
 //      ohne erlaubt gibt es einen Weiter-Knopf, sonst geht es mit dem richtigen Zug weiter
@@ -295,7 +295,7 @@ function zeigeHausregeln() {
       <p class="untertitel">So spielt ihr zu Hause? Die Auswahl gilt ab dem nächsten neuen Spiel.</p>
       ${spiel.hausregeln.map((h) => `<div class="hausregel"><b>${html(h.name)}</b><p>${html(h.text)}</p>
         <div class="segment" role="group" aria-label="${html(h.name)}">${h.wahl.map(([w, t], i) => `
-          <button type="button" data-regel="${h.id}" data-nr="${i}" aria-pressed="${r[h.id] === w}">${html(t)}${w === h.standard ? '<small>üblich</small>' : ''}</button>`).join('')}</div></div>`).join('')}
+          <button type="button" data-regel="${h.id}" data-nr="${i}" aria-pressed="${r[h.id] === w}">${html(t)}${w === h.standard && !h.ohneUeblich ? '<small>üblich</small>' : ''}</button>`).join('')}</div></div>`).join('')}
       <div class="reihe">
         <button type="button" class="gross haupt" data-aktion="menue" data-standard>Fertig</button>
         <button type="button" class="gross" data-aktion="standardregeln" ${eigeneRegeln(spiel) ? '' : 'disabled'}>Alles wie üblich</button>
