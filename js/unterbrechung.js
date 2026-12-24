@@ -13,13 +13,24 @@
 //   - das Vollbild geht weg (Wischgeste, Esc, „Vollbild beenden“ in der Warnung).
 // ============================================================
 
-const imVollbild = () => !!(document.fullscreenElement ?? document.webkitFullscreenElement);
+// Im Spielrahmen der Startseite zählt deren Vollbild.
+const oben = (() => {
+  try { if (window.parent !== window && window.parent.spielesammlungMantel) return window.parent; } catch { /* fremd */ }
+  return window;
+})();
+const imVollbild = () => !!(oben.document.fullscreenElement ?? oben.document.webkitFullscreenElement);
 
 export function beiUnterbrechung(fn) {
   const los = () => { try { fn(); } catch (e) { console.warn(e); } };
   document.addEventListener('visibilitychange', () => { if (document.hidden) los(); });
   window.addEventListener('blur', (e) => { if (e.target === window) los(); });
   const vollbildWechsel = () => { if (!imVollbild()) los(); };
-  document.addEventListener('fullscreenchange', vollbildWechsel);
-  document.addEventListener('webkitfullscreenchange', vollbildWechsel);
+  oben.document.addEventListener('fullscreenchange', vollbildWechsel);
+  oben.document.addEventListener('webkitfullscreenchange', vollbildWechsel);
+  if (oben !== window) {
+    addEventListener('pagehide', () => {
+      oben.document.removeEventListener('fullscreenchange', vollbildWechsel);
+      oben.document.removeEventListener('webkitfullscreenchange', vollbildWechsel);
+    });
+  }
 }

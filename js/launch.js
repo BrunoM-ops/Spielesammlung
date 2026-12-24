@@ -38,7 +38,17 @@ export function leseStartParameter() {
   };
 }
 
+/** Läuft das Modul im Spielrahmen der Startseite? Dann gibt es deren Schnittstelle zurück. */
+export function mantelDarueber() {
+  try {
+    if (window.parent !== window) return window.parent.spielesammlungMantel ?? null;
+  } catch { /* fremde Seite */ }
+  return null;
+}
+
 /** Im Modul aufrufen: zurück zur Startseite. */
 export function zurueckZumMantel() {
-  location.href = '../../index.html';
+  const mantel = mantelDarueber();
+  if (mantel) mantel.schliesseSpiel();
+  else location.href = '../../index.html';
 }
