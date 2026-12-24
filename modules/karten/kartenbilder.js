@@ -2,15 +2,15 @@
 //  KARTENBILDER – die drei Kartendecks
 //    comic: Zootiere (tiere.js)     edel: klassisch (Bildkarten in bilder/)     dos: Pixel
 //
-//  await ladeDeck('comic')  → bereitet alle 52 Karten + Rückseite vor
+//  await ladeDeck('comic')  → bereitet alle 52 Karten, Joker und Rückseite vor
 //  bildVon('comic', karte)  → Adresse für ein <img> (karte -1 = Rückseite)
 //
 //  Jede Karte wird einmal als fertiges Bild gemalt. Das hält das
 //  Schieben und Austeilen auch auf älteren iPads flüssig.
 // ============================================================
 
-import { FARBEN, farbe, wert, wertZeichen } from './deck.js';
-import { tierbild, tierfeld } from './tiere.js';
+import { FARBEN, farbe, wert, wertZeichen, JOKER } from './deck.js';
+import { tierbild, tierfeld, jokerbild } from './tiere.js';
 
 export const RUECKSEITE = -1;
 const B = 300, H = 420;               // Bildgröße, Verhältnis 5 : 7
@@ -72,6 +72,15 @@ function comicKarte(k) {
   return svg(rahmen + mitte + ecke);
 }
 
+function comicJoker() {
+  return svg(`<rect x="1.5" y="1.5" width="97" height="137" rx="10" fill="#fffdf7" stroke="${LINIE}" stroke-width="3"/>
+    <text x="8" y="25" font-family="${COMIC_SCHRIFT}" font-size="21" font-weight="900" fill="#7c3aed" textLength="66" lengthAdjust="spacingAndGlyphs">JOKER</text>
+    <path d="M85 8.5 l2.8 5.8 l6.3 .8 l-4.6 4.4 l1.2 6.3 l-5.7 -3 l-5.7 3 l1.2 -6.3 l-4.6 -4.4 l6.3 -.8z" fill="#ffd23f" stroke="${LINIE}" stroke-width="1.6" stroke-linejoin="round"/>
+    <clipPath id="r"><rect x="6" y="33" width="88" height="101" rx="7"/></clipPath>
+    <g clip-path="url(#r)"><rect x="6" y="33" width="88" height="101" fill="#e4f6ff"/><g transform="translate(3 35) scale(.94)">${jokerbild()}</g></g>
+    <rect x="6" y="33" width="88" height="101" rx="7" fill="none" stroke="${LINIE}" stroke-width="2.2"/>`);
+}
+
 function comicRueckseite() {
   const tatze = (x, y, d, m = 1) => `<g transform="translate(${x} ${y}) rotate(${d}) scale(${m})"><ellipse cy="4" rx="6" ry="5"/><circle cx="-7" cy="-3" r="2.7"/><circle cx="-2.5" cy="-6.5" r="2.8"/><circle cx="2.5" cy="-6.5" r="2.8"/><circle cx="7" cy="-3" r="2.7"/></g>`;
   let klein = '';
@@ -114,6 +123,20 @@ function edelKarte(k) {
   return svg(`<rect x=".5" y=".5" width="99" height="139" rx="6" fill="#fdfaf2" stroke="#8d8471" stroke-width="1"/>${mitte}${ecke}<g transform="rotate(180 50 70)">${ecke}</g>`);
 }
 
+function edelJoker() {
+  const ecke = [...'JOKER'].map((z, i) => `<text x="9.5" y="${17 + i * 11.5}" text-anchor="middle" font-family="${EDEL_SCHRIFT}" font-size="12.5" font-weight="700" fill="#1b1a1e">${z}</text>`).join('');
+  const zacke = (d, f) => `<path d="${d}" fill="${f}" stroke="#1b1a1e" stroke-width="1.1" stroke-linejoin="round"/>`;
+  const glocke = (x, y) => `<circle cx="${x}" cy="${y}" r="3.6" fill="#d9b45f" stroke="#1b1a1e" stroke-width="1"/>`;
+  return svg(`<rect x=".5" y=".5" width="99" height="139" rx="6" fill="#fdfaf2" stroke="#8d8471" stroke-width="1"/>
+    <rect x="20" y="22.5" width="60" height="95" fill="#f6efdc" stroke="#26407c" stroke-width=".9"/>
+    ${zacke('M34 66 Q22 60 25 42 Q38 40 42 56 Q42 36 50 30 L50 70z', '#a3262f')}${zacke('M66 66 Q78 60 75 42 Q62 40 58 56 Q58 36 50 30 L50 70z', '#26407c')}
+    ${glocke(25, 42)}${glocke(50, 30)}${glocke(75, 42)}
+    ${zacke('M36 65 Q50 59 64 65 L63 83 Q50 98 37 83z', '#f3d9b8')}${zacke('M34 63 Q50 56 66 63 L66 69 Q50 62 34 69z', '#d9b45f')}
+    <path d="M42 74 q2.5 -2.4 5 0 M53 74 q2.5 -2.4 5 0 M43 83 q7 6 14 0 M50 75 l-1.6 5 h2.6" fill="none" stroke="#1b1a1e" stroke-width="1.3" stroke-linecap="round"/>
+    ${zacke('M28 112 L36 96 L43 106 L50 95 L57 106 L64 96 L72 112z', '#a3262f')}${glocke(36, 96)}${glocke(50, 95)}${glocke(64, 96)}
+    ${ecke}<g transform="rotate(180 50 70)">${ecke}</g>`);
+}
+
 function edelRueckseite() {
   return svg(`<defs><pattern id="g" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#7c1c26"/><path d="M4 .6 L7.4 4 L4 7.4 L.6 4z" fill="none" stroke="#d9b45f" stroke-width=".7"/><circle cx="4" cy="4" r=".9" fill="#d9b45f"/></pattern></defs>
     <rect x=".5" y=".5" width="99" height="139" rx="6" fill="#fdfaf2" stroke="#8d8471"/>
@@ -131,6 +154,7 @@ const PIXEL_ZAHL = {
   4: '#..#.|#..#.|#..#.|#####|...#.|...#.|...#.', 5: '#####|#....|####.|....#|....#|#...#|.###.', 6: '.###.|#....|#....|####.|#...#|#...#|.###.',
   7: '#####|....#|...#.|...#.|..#..|..#..|..#..', 8: '.###.|#...#|#...#|.###.|#...#|#...#|.###.', 9: '.###.|#...#|#...#|.####|....#|....#|.###.',
   10: '#..##.|#.#..#|#.#..#|#.#..#|#.#..#|#.#..#|#..##.', B: '####.|#...#|#...#|####.|#...#|#...#|####.', D: '####.|#...#|#...#|#...#|#...#|#...#|####.', K: '#...#|#..#.|#.#..|##...|#.#..|#..#.|#...#',
+  J: '..###|...#.|...#.|...#.|...#.|#..#.|.##..', O: '.###.|#...#|#...#|#...#|#...#|#...#|.###.', E: '#####|#....|#....|####.|#....|#....|#####', R: '####.|#...#|#...#|####.|#.#..|#..#.|#...#',
 };
 const PIXEL_ZEICHEN = {
   herz: '.##.##.|#######|#######|#######|.#####.|..###..|...#...', karo: '...#...|..###..|.#####.|#######|.#####.|..###..|...#...',
@@ -142,6 +166,8 @@ const PIXEL_KOPF = {
   12: ['...........g..g', '..........ggggg', '.......HHHgrgbg', '.....HHHHHggggg', '....HHHHHHHHHHH', '....HHHHHHhhhhh', '...HHHHHhhhhhhh', '...HHHHhssshhhh', '...HHHHhhshhhhh', '...HHHHhhhhhhhh', '...HHHHHhhhhrrr', '...HHHHHhhhhhrr', '...HHHHHHhhhhhh', '..bHHHHHwwhhhhh', '.bbbHHHwwwwwhhh', 'bbbbbHwbbwwwwww', 'bbgbbbbbbbbwwww', 'bgggbbbrrrbbbbb', 'bbgbbbrrrrrbbbg', 'ggggggggggggggg'],
   11: ['...............', '.rr............', '..rrrrrrrrrrrrr', '...rrrrrrrrrrrr', '.....gggggggggg', '.....HHHHHHHHHH', '.....HHHhhhhhhh', '.....HHhsshhhhh', '.....HHhhshhhhh', '.....HHhhhhhhhs', '.....HHhhhhhhhh', '.....HHHhhhhsss', '.....HHHhhhhhhh', '......HHwhhhhhh', '..bbbbwwwwwhhhh', '.bbbbbbbwwwwwww', 'bbbgbbbbbbgwwww', 'bbgggbbrrrrggww', 'bbbgbbrrrrrrrgg', 'ggggggggggggggg'],
 };
+// Narr mit Kappe, ganze Breite 24 (r rot, b blau, g Gold, h Haut, s Schwarz)
+const PIXEL_JOKER = ['gg.........gg.........gg', 'gg.........gg.........gg', 'rrr.......rrbb.......bbb', 'rrrr......rrbb......bbbb', 'rrrrr....rrrbbb....bbbbb', '.rrrrr..rrrrbbbb..bbbbb.', '..rrrrrrrrrrbbbbbbbbbb..', '...rrrrrrrrrbbbbbbbbb...', '....gggggggggggggggg....', '....gggggggggggggggg....', '....hhhhhhhhhhhhhhhh....', '....hhhsshhhhhhsshhh....', '....hhhsshhhhhhsshhh....', '....hhhhhhhhhhhhhhhh....', '....hhrrhhhhhhhhrrhh....', '....hhhshhhhhhhhshhh....', '....hhhhsssssssshhhh....', '.....hhhhhhhhhhhhhh.....', '......hhhhhhhhhhhh......', '..r....rrrrbbbb....b....', '..rrr.rrrrrbbbbb.bbb....', '..rrrrrrrrrbbbbbbbbb....', '..g..g..g..gg..g..g.....'];
 const EGA = { g: '#ffff55', s: '#000000', h: '#ffaa88', r: '#aa0000', b: '#0000aa', w: '#ffffff', H: '#aa5500' };
 
 function pixelKarte(k) {
@@ -169,8 +195,17 @@ function pixelKarte(k) {
     }
     return c;
   }
-  const f = FARBEN[farbe(k)], w = wert(k), fb = f.rot ? '#aa0000' : '#000000';
   punkt(1, 1, '#ffffff', PB - 2, PH - 2);
+  if (k === JOKER) {
+    PIXEL_JOKER.forEach((zeile, r) => [...zeile].forEach((p, s) => { if (p !== '.') punkt(13 + s, 23 + r, EGA[p]); }));
+    const name = () => [...'JOKER'].forEach((z, i) => muster(PIXEL_ZAHL[z], 3, 3 + i * 8, i % 2 ? '#0000aa' : '#aa0000'));
+    name();
+    g.translate(PB, PH);
+    g.rotate(Math.PI);
+    name();
+    return c;
+  }
+  const f = FARBEN[farbe(k)], w = wert(k), fb = f.rot ? '#aa0000' : '#000000';
   if (w === 1) muster(PIXEL_ZEICHEN[f.id], 11, 23, fb, 4);
   else if (w <= 10) for (const [x, y] of PLAETZE[w]) muster(PIXEL_ZEICHEN[f.id], 21 + x * 10, 14 + Math.round(y * 35), fb, 1, y > 0.5);
   else {
@@ -217,16 +252,16 @@ function alsBild(quelle) {
   });
 }
 
-/** Alle 53 Bilder einer Optik vorbereiten (nur beim ersten Mal Arbeit). */
+/** Alle 54 Bilder einer Optik vorbereiten (nur beim ersten Mal Arbeit). */
 export function ladeDeck(optik) {
   decks[optik] ??= (async () => {
-    const nummern = [RUECKSEITE, ...Array.from({ length: 52 }, (_, i) => i)];
+    const nummern = [RUECKSEITE, JOKER, ...Array.from({ length: 52 }, (_, i) => i)];
     if (optik === 'edel') await ladeEdelBilder();
-    const male = { comic: (k) => (k < 0 ? comicRueckseite() : comicKarte(k)), edel: (k) => (k < 0 ? edelRueckseite() : edelKarte(k)) }[optik];
+    const male = { comic: (k) => (k < 0 ? comicRueckseite() : k === JOKER ? comicJoker() : comicKarte(k)), edel: (k) => (k < 0 ? edelRueckseite() : k === JOKER ? edelJoker() : edelKarte(k)) }[optik];
     const bilder = await Promise.all(nummern.map((k) => (optik === 'dos' ? pixelKarte(k).toDataURL() : alsBild(male(k)))));
     fertig[optik] = new Map(nummern.map((k, i) => [k, bilder[i]]));
   })().catch((e) => { delete decks[optik]; throw e; });
   return decks[optik];
 }
 const fertig = {};
-export const bildVon = (optik, k) => fertig[optik]?.get(k < 0 ? RUECKSEITE : k % 52) ?? '';
+export const bildVon = (optik, k) => fertig[optik]?.get(k < 0 ? RUECKSEITE : k === JOKER ? JOKER : k % 52) ?? '';
