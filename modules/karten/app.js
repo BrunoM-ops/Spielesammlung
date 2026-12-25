@@ -6,7 +6,8 @@
 //    id, name, kurz, symbol: [karte, karte, karte]     fürs Auswahlfenster
 //    stufen: [[1, 'Leicht', 'klein'], …], stufenText: { 1: '…' }
 //    regeln: ['<b>…</b> …'] oder (hausregeln) => ['…']
-//    hausregeln: [{ id, name, text, standard, wahl: [[wert, 'Beschriftung'], …], ohneUeblich? }]   optional, gibt es im Menü zur Auswahl.
+//    hausregeln: [{ id, name, text, standard, wahl: [[wert, 'Beschriftung'], …], ohneUeblich?, mehrere? }]   optional, gibt es im Menü zur Auswahl.
+//      mehrere: jede Möglichkeit einzeln an- und abwählbar, der Wert ist dann eine Liste, z. B. ['damen', 'buben'].
 //      Das Spiel bekommt sie als k.einst.regeln = { id: wert }. Eine angefangene Partie behält ihre Regeln.
 //    tutorial: [{ text, lade?, zeige?: [karten oder 'p:platz'], erlaubt?: (aktion) => bool }]
 //      ohne erlaubt gibt es einen Weiter-Knopf, sonst geht es mit dem richtigen Zug weiter
@@ -87,9 +88,13 @@ const stufeVon = (s) => (s.stufen.some(([n]) => n === einst.stufen[s.id]) ? eins
 
 /** Gewählte Hausregeln eines Spiels. Unbekannte oder fehlende Werte fallen auf den Standard zurück. */
 function hausregelnVon(s, gewaehlt = einst.hausregeln[s.id] ?? {}) {
-  return Object.fromEntries((s.hausregeln ?? []).map((h) => [h.id, h.wahl.some(([w]) => w === gewaehlt[h.id]) ? gewaehlt[h.id] : h.standard]));
+  return Object.fromEntries((s.hausregeln ?? []).map((h) => {
+    const g = gewaehlt[h.id];
+    if (h.mehrere) return [h.id, Array.isArray(g) ? h.wahl.map(([w]) => w).filter((w) => g.includes(w)) : h.standard];
+    return [h.id, h.wahl.some(([w]) => w === g) ? g : h.standard];
+  }));
 }
-const eigeneRegeln = (s) => (s.hausregeln ?? []).filter((h) => hausregelnVon(s)[h.id] !== h.standard).length;
+const eigeneRegeln = (s) => (s.hausregeln ?? []).filter((h) => String(hausregelnVon(s)[h.id]) !== String(h.standard)).length;
 
 const TOENE = {
   karte: () => klang.rauschen({ freq: 2600, guete: 0.8, dauer: 0.05, laut: 0.1 }),
@@ -294,8 +299,8 @@ function zeigeHausregeln() {
       <h2>Hausregeln für ${html(spiel.name)}</h2>
       <p class="untertitel">So spielt ihr zu Hause? Die Auswahl gilt ab dem nächsten neuen Spiel.</p>
       ${spiel.hausregeln.map((h) => `<div class="hausregel"><b>${html(h.name)}</b><p>${html(h.text)}</p>
-        <div class="segment" role="group" aria-label="${html(h.name)}">${h.wahl.map(([w, t], i) => `
-          <button type="button" data-regel="${h.id}" data-nr="${i}" aria-pressed="${r[h.id] === w}">${html(t)}${w === h.standard && !h.ohneUeblich ? '<small>üblich</small>' : ''}</button>`).join('')}</div></div>`).join('')}
+        <div class="segment${h.mehrere ? ' mehrere' : ''}" role="group" aria-label="${html(h.name)}">${h.wahl.map(([w, t], i) => `
+          <button type="button" data-regel="${h.id}" data-nr="${i}" aria-pressed="${h.mehrere ? r[h.id].includes(w) : r[h.id] === w}">${html(t)}${(h.mehrere ? h.standard.includes(w) : w === h.standard) && !h.ohneUeblich ? '<small>üblich</small>' : ''}</button>`).join('')}</div></div>`).join('')}
       <div class="reihe">
         <button type="button" class="gross haupt" data-aktion="menue" data-standard>Fertig</button>
         <button type="button" class="gross" data-aktion="standardregeln" ${eigeneRegeln(spiel) ? '' : 'disabled'}>Alles wie üblich</button>
@@ -530,7 +535,8 @@ $('ebene').addEventListener('click', (e) => {
   } else if (b.dataset.regel) {
     const { regel, nr } = b.dataset;
     const h = spiel.hausregeln.find((x) => x.id === regel), oben = $('ebene').scrollTop;
-    einst.hausregeln[spiel.id] = { ...hausregelnVon(spiel), [regel]: h.wahl[nr][0] };
+    const jetzt = hausregelnVon(spiel), wahl = h.wahl[nr][0];
+    einst.hausregeln[spiel.id] = { ...jetzt, [regel]: !h.mehrere ? wahl : jetzt[regel].includes(wahl) ? jetzt[regel].filter((w) => w !== wahl) : [...jetzt[regel], wahl] };
     speichern();
     ebeneNeu?.();
     $('ebene').scrollTop = oben;

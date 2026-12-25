@@ -5,7 +5,7 @@
 //
 //  Karten: 0…51 wie überall, das zweite Exemplar hat +52.
 //  Stand: { regeln, spieler: [{ h, punkte, tat }], start, runde, phase: 'vorbehalt' | 'spiel' | 'stich' | 'runde',
-//           art: 'normal' | 'hochzeit' | 'damen' | 'buben' | 'fleischlos' | 'farbe0'…'farbe3',
+//           art: 'normal' | 'hochzeit' | ein Solo aus SOLI,
 //           re: [wer gehört zu Re], offen: [true Re | false Kontra | null noch geheim],
 //           alleine: Platz des Solospielers oder -1, hochzeit: null | { wer, klaerung },
 //           schweine, super: Platz oder -1, stich: [{ p, k }], letzter: { wer, karten }, nr (gespielte Stiche),
@@ -15,6 +15,13 @@
 
 import { mische, farbe, wert, karte } from '../deck.js';
 
+export const SOLI = [
+  ['damen', 'Damen-Solo'], ['buben', 'Buben-Solo'], ['fleischlos', 'Ohne Trumpf'], ['farbe0', 'Kreuz-Solo'], ['farbe1', 'Pik-Solo'], ['farbe2', 'Herz-Solo'], ['farbe3', 'Karo-Solo'],
+  ['koenige', 'Königs-Solo'], ['damenbuben', 'Damen-Buben-Solo'],
+];
+/** Soli, bei denen nur Bilder Trumpf sind: Kartenwerte vom stärksten zum schwächsten */
+const BILDER = { damen: [12], buben: [11], koenige: [13], damenbuben: [12, 11], fleischlos: [] };
+
 export const HAUSREGELN = [
   { id: 'partner', name: 'Wer spielt zusammen?', text: 'Zwei gleiche Karten bestimmen, wer Partner ist. Das ist die Re-Partei.', standard: 'damen', wahl: [['damen', 'Die beiden Kreuz-Damen'], ['zehnen', 'Die beiden Herz 10']] },
   { id: 'schweinchen', name: 'Schweinchen (auch: Schweine)', text: 'Wer beide Karo-Asse (Füchse) hat, sagt „Schweinchen“. Sie sind dann stärker als die Herz 10. Superschweinchen (auch: Hyperschweinchen) sind beide Karo 9, sie schlagen sogar Schweinchen.', standard: 'nein', wahl: [['nein', 'Ohne'], ['ja', 'Schweinchen'], ['super', 'Mit Superschweinchen']] },
@@ -22,6 +29,8 @@ export const HAUSREGELN = [
   { id: 'neunen', name: 'Neunen', text: 'Ohne Neunen hat jeder 10 statt 12 Karten. Superschweinchen sind dann die beiden Karo 10.', standard: true, wahl: [[true, 'Mit Neunen'], [false, 'Ohne Neunen']] },
   { id: 'fuenf', name: 'Fünf Neunen auf der Hand', text: 'Hat jemand fünf oder mehr Neunen, wird bei manchen neu gegeben.', standard: false, wahl: [[false, 'Weiterspielen'], [true, 'Neu geben']] },
   { id: 'karlchen', name: 'Karlchen', text: 'Gewinnt ein Kreuz-Bube den letzten Stich, gibt das einen Extrapunkt.', standard: true, wahl: [[true, 'Zählt'], [false, 'Zählt nicht']] },
+  { id: 'soli', name: 'Erlaubte Soli', text: 'Tippe an, was bei euch gespielt wird. Beim Solo spielt einer allein gegen alle drei. Ganz ohne Haken gibt es kein Solo.', standard: SOLI.slice(0, 7).map(([a]) => a), mehrere: true, wahl: SOLI },
+  { id: 'soloVorn', name: 'Wer fängt beim Solo an?', text: 'Wer legt die erste Karte, wenn jemand ein Solo spielt?', standard: false, wahl: [[false, 'Wer ohnehin dran ist'], [true, 'Wer das Solo spielt']] },
   { id: 'spiele', name: 'Spiele pro Partie', text: 'So oft wird gegeben, dann steht der Sieger fest.', standard: 4, ohneUeblich: true, wahl: [[4, '4'], [8, '8'], [12, '12']] },
 ];
 export const UEBLICH = Object.fromEntries(HAUSREGELN.map((h) => [h.id, h.standard]));
@@ -31,8 +40,9 @@ export const augen = (k) => AUGEN[wert(k)];
 const DAME = karte(0, 12), DULLE = karte(2, 10), FUCHS = karte(3, 1), KARL = karte(0, 11);
 export const TRUMPF = 4;
 export const schluessel = (regeln) => (regeln.partner === 'damen' ? DAME : DULLE);
-export const SOLI = [['damen', 'Damen-Solo'], ['buben', 'Buben-Solo'], ['fleischlos', 'Ohne Trumpf'], ['farbe0', 'Kreuz-Solo'], ['farbe1', 'Pik-Solo'], ['farbe2', 'Herz-Solo'], ['farbe3', 'Karo-Solo']];
 export const soloName = (art) => SOLI.find(([a]) => a === art)?.[1];
+/** Welche Soli sind nach den Hausregeln erlaubt? Ältere Spielstände kennen die Auswahl noch nicht. */
+export const erlaubteSoli = (regeln) => SOLI.filter(([a]) => (regeln.soli ?? UEBLICH.soli).includes(a));
 export const istSolo = (art) => art !== 'normal' && art !== 'hochzeit';
 
 /** Für jede Karte: Farbe zum Bedienen (0…3 oder TRUMPF) und Stärke. Hängt vom Spiel ab. */
@@ -43,10 +53,11 @@ export function tafel(st) {
   if (t) return t;
   const typ = [], rang = [];
   const trumpffarbe = st.art.startsWith('farbe') ? Number(st.art[5]) : istSolo(st.art) ? -1 : 3;
+  const bilder = trumpffarbe >= 0 ? [12, 11] : BILDER[st.art];
   for (let k = 0; k < 52; k++) {
     const f = farbe(k), w = wert(k);
     let r = { 1: 5, 10: 4, 13: 3, 12: 2, 11: 1, 9: 0 }[w] ?? 0, t2 = f;
-    if (w === 12 && (trumpffarbe >= 0 || st.art === 'damen')) { t2 = TRUMPF; r = 33 - f; } else if (w === 11 && (trumpffarbe >= 0 || st.art === 'buben')) { t2 = TRUMPF; r = 23 - f; } else if (k === DULLE && trumpffarbe >= 0) { t2 = TRUMPF; r = 40; } else if (f === trumpffarbe) { t2 = TRUMPF; r += 10; }
+    if (bilder.includes(w)) { t2 = TRUMPF; r = (w === 11 ? 23 : 33) - f; } else if (k === DULLE && trumpffarbe >= 0) { t2 = TRUMPF; r = 40; } else if (f === trumpffarbe) { t2 = TRUMPF; r += 10; }
     if (schwein && k === FUCHS) r = 50;
     if (sau && k === karte(3, st.regeln.neunen ? 9 : 10)) r = 60;
     typ[k] = typ[k + 52] = t2;
@@ -109,6 +120,7 @@ export function beginne(st, wuensche) {
     st.alleine = solo;
     st.re = st.re.map((_, i) => i === solo);
     st.offen = [...st.re];
+    if (st.regeln.soloVorn) st.dran = solo;
     return;
   }
   st.re = st.spieler.map((x) => x.h.includes(s) || x.h.includes(s + 52));
@@ -399,12 +411,12 @@ export function wuensche(st, p, stufe) {
     let summe = 0;
     const solo = istSolo(art), re = solo || h.some((k) => k % 52 === schluessel(st.regeln));
     const x = { ...s, art, alleine: solo ? p : -1, binRe: re, phase: 'spiel', dran: st.start, bekannt: solo ? s.bekannt.map((_, i) => i === p) : art === 'hochzeit' ? s.bekannt.map((_, i) => (i === p ? true : null)) : s.bekannt, hochzeit: art === 'hochzeit' ? { wer: p, klaerung: 0 } : null };
-    for (let n = 0; n < 30; n++) { const z = erfinde(x); z.dran = st.start; summe += nutzen(spieleZuEnde(z), z, p); }
+    for (let n = 0; n < 30; n++) { const z = erfinde(x); z.dran = solo && st.regeln.soloVorn ? p : st.start; summe += nutzen(spieleZuEnde(z), z, p); }
     return summe / 30;
   };
   // Nur Soli ansehen, bei denen das Blatt danach aussieht
   const zaehl = (f) => h.filter(f).length, asse = zaehl((k) => wert(k) === 1);
-  const moeglich = SOLI.map(([a]) => a).filter((a) => (a === 'damen' ? zaehl((k) => wert(k) === 12) >= 3 : a === 'buben' ? zaehl((k) => wert(k) === 11) >= 3 : a === 'fleischlos' ? asse >= 4 : h.filter((k) => tafel({ ...s, art: a }).typ[k] === TRUMPF).length >= 9));
+  const moeglich = erlaubteSoli(st.regeln).map(([a]) => a).filter((a) => (a === 'koenige' ? zaehl((k) => wert(k) === 13) >= 4 : a === 'damenbuben' ? zaehl((k) => wert(k) === 12 || wert(k) === 11) >= 7 : a === 'damen' ? zaehl((k) => wert(k) === 12) >= 3 : a === 'buben' ? zaehl((k) => wert(k) === 11) >= 3 : a === 'fleischlos' ? asse >= 4 : h.filter((k) => tafel({ ...s, art: a }).typ[k] === TRUMPF).length >= 9));
   if (!moeglich.length) return normal;
   const basis = probe(normal);
   let beste = normal, w = basis + (stufe === 3 ? 1.5 : 3);
