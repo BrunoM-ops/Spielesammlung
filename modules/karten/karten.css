@@ -89,6 +89,7 @@ body.optik-dos .platz { border-radius: 0; border-style: dashed; }
   position: fixed; z-index: 2; left: 0; right: 0; bottom: calc(var(--unten) + env(safe-area-inset-bottom) + 6px);
   display: flex; gap: 10px; justify-content: center; align-items: center; pointer-events: none;
 }
+.leiste:has(> :nth-child(7)) { flex-wrap: wrap; }          /* Solo-Auswahl: zwei Zeilen */
 .leiste button { pointer-events: auto; }
 .leiste .gross, .lehrer .gross {
   min-height: 50px; padding: 6px 20px; font-size: 18px; font-weight: 800;
@@ -144,6 +145,9 @@ body.optik-dos .mini img, body.optik-dos .spielkachel .mini img { image-renderin
 
 /* ---------- Hausregeln ---------- */
 .hausregel { text-align: left; margin: 12px 0; }
+.hausregel .mehrere { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.hausregel .mehrere button::before { content: '✕ '; opacity: .55; }
+.hausregel .mehrere button[aria-pressed='true']::before { content: '✓ '; opacity: 1; }
 .hausregel b { font-size: 17px; }
 .hausregel p { margin: 1px 0 6px; font-size: 14px; line-height: 1.35; color: var(--leise); }
 .ebene button.gross:disabled { opacity: .45; }
