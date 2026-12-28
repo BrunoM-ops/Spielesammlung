@@ -37,7 +37,7 @@ button:focus-visible { outline: 4px solid var(--akzent); outline-offset: 3px; }
 small { font-weight: 500; }
 
 /* ---------- Leiste oben ---------- */
-.leiste { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.leiste { display: flex; align-items: center; gap: 10px; padding: 10px 14px; position: sticky; top: 0; z-index: 15; background: inherit; } /* bleibt beim Scrollen stehen */
 .titel { flex: 1; margin: 0; font-size: 24px; font-weight: 800; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .titel small { font-size: 15px; color: var(--leise); margin-left: 6px; }
 .knopf {

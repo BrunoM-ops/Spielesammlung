@@ -24,6 +24,8 @@ const ANSICHTEN = ['kacheln', 'liste', 'dos'];
 const einstellungen = ladeEinstellungen();
 let ansicht = ANSICHTEN.includes(einstellungen.ansicht) ? einstellungen.ansicht : 'kacheln';
 let dosAuswahl = 0;
+let waehltFavoriten = false;      // gerade werden Favoriten ausgesucht
+let zeigtWeitere = false;         // die Spiele hinter den Favoriten sind ausgeklappt
 
 // ---------- Hilfen ----------
 function html(text) {
@@ -59,33 +61,61 @@ function waehleSpieler() {
     spieler = p;
     sessionStorage.setItem('spielesammlung.spielerGewaehlt', '1');
     zeigeSpieler();
+    waehltFavoriten = zeigtWeitere = false;
+    zeichne();
   });
 }
 
 werSpieltKnopf.addEventListener('click', waehleSpieler);
 document.getElementById('statistik').addEventListener('click', () => oeffneStatistik(spieler.id));
 
+// ---------- Favoriten (jedes Profil hat eigene) ----------
+//  Gespeichert in den Einstellungen des Mantels: favoriten: { "<profil-id>": ["schach", "karten"] }
+//  Mit Favoriten stehen nur sie vorn, alles andere klappt man bei Bedarf auf.
+const favoriten = () => (ladeEinstellungen().favoriten?.[spieler.id] ?? []).filter((id) => MODULE.some((m) => m.id === id));
+
+function schalteFavorit(id) {
+  const alle = ladeEinstellungen(), meine = favoriten();
+  const neu = meine.includes(id) ? meine.filter((x) => x !== id) : [...meine, id];
+  speichereEinstellungen({ ...alle, favoriten: { ...alle.favoriten, [spieler.id]: neu } });
+}
+
+/** Was steht auf der Startseite? [{ titel, eintraege }] und wie viele Spiele noch dahinter liegen */
+function abschnitte() {
+  const nach = (liste) => KATEGORIEN.map((kat) => ({ titel: kat.titel, eintraege: liste.filter((m) => m.kategorie === kat.id) })).filter((a) => a.eintraege.length);
+  const meine = favoriten();
+  if (waehltFavoriten || !meine.length) return { teile: nach(MODULE), dahinter: 0 };
+  const andere = MODULE.filter((m) => !meine.includes(m.id));
+  const vorn = { titel: 'Favoriten', eintraege: meine.map((id) => MODULE.find((m) => m.id === id)) };
+  return { teile: [vorn, ...(zeigtWeitere ? nach(andere) : [])], dahinter: andere.length };
+}
+
+const schalter = {
+  waehlen: () => { waehltFavoriten = !waehltFavoriten; zeigtWeitere = false; zeichne(); scrollTo(0, 0); },
+  weitere: () => { zeigtWeitere = !zeigtWeitere; zeichne(); },
+};
+
 // ---------- Kacheln & Liste ----------
 const PFEIL = '<svg class="pfeil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 l7 7 l-7 7"/></svg>';
 
 function zeichneKarten() {
-  inhalt.innerHTML = KATEGORIEN.map((kat) => {
-    const eintraege = MODULE.filter((m) => m.kategorie === kat.id);
-    if (!eintraege.length) return '';
-    return `
+  const { teile, dahinter } = abschnitte(), meine = favoriten();
+  const stern = (m) => (waehltFavoriten ? `<span class="stern" aria-hidden="true">${meine.includes(m.id) ? '★' : '☆'}</span>` : '');
+  inhalt.innerHTML = (waehltFavoriten ? '<p class="favoriten-hilfe">Tippe an, was vorn stehen soll. Alles andere bleibt da und liegt dahinter.</p>' : '')
+    + teile.map((teil, i) => `
       <section class="abschnitt">
-        <h2>${html(kat.titel)}</h2>
+        <div class="abschnitt-kopf"><h2>${html(teil.titel)}</h2>${i ? '' : `<button type="button" class="mehr-knopf${waehltFavoriten ? ' fertig' : ''}" data-schalter="waehlen">${waehltFavoriten ? 'Fertig' : '☆ Favoriten wählen'}</button>`}</div>
         <div class="gitter">
-          ${eintraege.map((m) => `
-            <button type="button" class="eintrag" data-id="${html(m.id)}">
+          ${teil.eintraege.map((m) => `
+            <button type="button" class="eintrag" data-id="${html(m.id)}" ${waehltFavoriten ? `aria-pressed="${meine.includes(m.id)}"` : ''}>${stern(m)}
               <span class="icon" style="--farbe:${html(m.farbe)}">${iconSvg(m)}</span>
               <span class="name">${html(m.name)}</span>
               <span class="info">${html(m.beschreibung)}</span>
-              ${ansicht === 'liste' ? PFEIL : ''}
+              ${ansicht === 'liste' && !waehltFavoriten ? PFEIL : ''}
             </button>`).join('')}
         </div>
-      </section>`;
-  }).join('');
+      </section>`).join('')
+    + (dahinter ? `<button type="button" class="mehr-knopf weitere" data-schalter="weitere">${zeigtWeitere ? 'Weniger zeigen' : `Alle anderen zeigen (${dahinter})`}</button>` : '');
 }
 
 // ---------- DOS ----------
@@ -109,16 +139,20 @@ function zeichneDos() {
     z('Freier Speicher: 640 KB'),
     z(),
   ];
-  for (const kat of KATEGORIEN) {
-    const eintraege = MODULE.filter((m) => m.kategorie === kat.id);
-    if (!eintraege.length) continue;
-    const ordner = dosText(kat.titel).toUpperCase();
+  const { teile: verzeichnisse, dahinter } = abschnitte(), meine = favoriten();
+  const befehl = (id, text) => teile.push(`<button type="button" class="datei" data-schalter="${id}" data-nr="${nr++}">${text}</button>`);
+  if (waehltFavoriten) teile.push(z('Antippen, was vorn stehen soll. [*] = Favorit'), z());
+  befehl('waehlen', waehltFavoriten ? '[ FERTIG ]' : '[ FAVORITEN WAEHLEN ]');
+  teile.push(z());
+  for (const { titel, eintraege } of verzeichnisse) {
+    const ordner = dosText(titel).toUpperCase();
     teile.push(z(`C:\\&gt; DIR ${ordner}`), z(), z(` Verzeichnis von C:\\${ordner}`), z());
     for (const m of eintraege) {
-      teile.push(`<button type="button" class="datei" data-id="${html(m.id)}" data-nr="${nr++}">  ${dosName(m)}   ${dosText(m.beschreibung)}</button>`);
+      teile.push(`<button type="button" class="datei" data-id="${html(m.id)}" data-nr="${nr++}">${waehltFavoriten ? (meine.includes(m.id) ? '[*] ' : '[ ] ') : '  '}${dosName(m)}   ${dosText(m.beschreibung)}</button>`);
     }
     teile.push(z(`        ${eintraege.length} Datei(en)`), z());
   }
+  if (dahinter) { befehl('weitere', zeigtWeitere ? '[ WENIGER ZEIGEN ]' : `[ ALLE ANDEREN ZEIGEN: ${dahinter} ]`); teile.push(z()); }
   teile.push(`<span id="dos-ausgabe"></span>`);
   teile.push(z('C:\\&gt; <span class="cursor">&nbsp;</span>'));
   teile.push(z(), z('Pfeiltasten + ENTER oder antippen'));
@@ -165,10 +199,24 @@ function wechsleAnsicht(neu) {
 ansichtKnoepfe.forEach((k) => k.addEventListener('click', () => wechsleAnsicht(k.dataset.ansicht)));
 
 inhalt.addEventListener('click', (e) => {
+  const s = e.target.closest('[data-schalter]')?.dataset.schalter;
+  if (s) {
+    schalter[s]();
+    dosAuswahl = Math.min(dosAuswahl, Math.max(0, dosDateien().length - 1));
+    inhalt.querySelector(`[data-schalter="${s}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   const el = e.target.closest('[data-id]');
   if (!el) return;
   const modul = MODULE.find((m) => m.id === el.dataset.id);
   if (!modul) return;
+  if (waehltFavoriten) {
+    dosAuswahl = Number(el.dataset.nr ?? 0);
+    schalteFavorit(modul.id);
+    zeichne();
+    inhalt.querySelector(`[data-id="${modul.id}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   if (ansicht === 'dos') {
     dosAuswahl = Number(el.dataset.nr);
     markiereDos();
@@ -220,7 +268,7 @@ function bewege(richtung) {
     dosDateien()[dosAuswahl]?.scrollIntoView({ block: 'nearest' });
     return;
   }
-  const alle = [...inhalt.querySelectorAll('.eintrag')];
+  const alle = [...inhalt.querySelectorAll('.eintrag, .mehr-knopf')];
   const aktuell = alle.includes(document.activeElement) ? document.activeElement : null;
   const ziel = aktuell ? naechstesElement(aktuell, alle, richtung) : alle[0];
   ziel?.focus();
@@ -238,11 +286,11 @@ steuerung.bei('ok', ohneSpiel(() => {
     if (document.activeElement?.matches('.statistik button')) document.activeElement.click();
   } else if (ansicht === 'dos') {
     dosDateien()[dosAuswahl]?.click();
-  } else if (document.activeElement?.matches('.eintrag, [data-ansicht], .statistik-knopf')) {
+  } else if (document.activeElement?.matches('.eintrag, .mehr-knopf, [data-ansicht], .statistik-knopf')) {
     document.activeElement.click();
   }
 }));
-steuerung.bei('zurueck', ohneSpiel(() => { if (statistikOffen()) schliesseStatistik(); }));
+steuerung.bei('zurueck', ohneSpiel(() => { if (statistikOffen()) schliesseStatistik(); else if (waehltFavoriten) schalter.waehlen(); }));
 
 richteVollbildEin(document.getElementById('vollbild'));
 // Zurück aus einem Spiel: Spieler und Kacheln frisch anzeigen

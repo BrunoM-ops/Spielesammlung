@@ -33,7 +33,13 @@ export function erstelleTisch(el, melde) {
     el.append(div);
     return { div, vorn: div.querySelector('.vorn'), hinten: div.querySelector('.hinten') };
   }
-  const setzeBild = (img, src) => { if (img.getAttribute('src') !== src) img.src = src; };
+  /** Bild nur wechseln, wenn wirklich eine andere Karte gezeigt wird (nicht, weil sie inzwischen fertig gemalt ist). */
+  const setzeBild = (img, k) => {
+    const was = `${optik}|${k}`;
+    if (img.dataset.was === was) return;
+    img.dataset.was = was;
+    img.src = bildVon(optik, k);
+  };
   const ort = (k, x = k.x, y = k.y) => { k.div.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`; };
 
   const t = {
@@ -41,8 +47,8 @@ export function erstelleTisch(el, melde) {
     setzeOptik(o) {
       optik = o;
       for (const k of karten.values()) {
-        setzeBild(k.hinten, bildVon(optik, RUECKSEITE));
-        if (k.vorn.hasAttribute('src')) k.vorn.src = bildVon(optik, k.karte);
+        setzeBild(k.hinten, RUECKSEITE);
+        if (k.vorn.hasAttribute('src')) setzeBild(k.vorn, k.karte);
       }
     },
     zeige(liste, plaetze = [], { sofort = false } = {}) {
@@ -55,7 +61,7 @@ export function erstelleTisch(el, melde) {
         if (neu) {
           k = baueKarte(n.id);
           karten.set(n.id, k);
-          setzeBild(k.hinten, bildVon(optik, RUECKSEITE));
+          setzeBild(k.hinten, RUECKSEITE);
           if (n.vonX !== undefined) {
             k.div.style.width = `${n.w}px`;
             k.div.style.height = `${n.w * HOEHE}px`;
@@ -65,7 +71,7 @@ export function erstelleTisch(el, melde) {
         }
         const bewegt = k.x !== n.x || k.y !== n.y || neu;
         Object.assign(k, { karte: n.karte, x: n.x, y: n.y, w: n.w, z: n.z, offen: n.offen });
-        if (n.offen) setzeBild(k.vorn, bildVon(optik, n.karte));
+        if (n.offen) setzeBild(k.vorn, n.karte);
         k.div.style.width = `${n.w}px`;
         k.div.style.height = `${n.w * HOEHE}px`;
         k.div.style.setProperty('--verzug', `${n.verzug ?? 0}s`);

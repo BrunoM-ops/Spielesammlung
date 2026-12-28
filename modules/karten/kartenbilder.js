@@ -2,11 +2,8 @@
 //  KARTENBILDER – die drei Kartendecks
 //    comic: Zootiere (tiere.js)     edel: klassisch (Bildkarten in bilder/)     dos: Pixel
 //
-//  await ladeDeck('comic')  → bereitet alle 52 Karten, Joker und Rückseite vor
+//  await ladeDeck('edel')   → lädt, was das Deck braucht
 //  bildVon('comic', karte)  → Adresse für ein <img> (karte -1 = Rückseite)
-//
-//  Jede Karte wird einmal als fertiges Bild gemalt. Das hält das
-//  Schieben und Austeilen auch auf älteren iPads flüssig.
 // ============================================================
 
 import { FARBEN, farbe, wert, wertZeichen, JOKER } from './deck.js';
@@ -99,8 +96,9 @@ const EDEL_SCHRIFT = "'Iowan Old Style','Palatino Linotype',Palatino,Georgia,ser
 const EDEL_NAME = { 11: 'bube', 12: 'dame', 13: 'koenig' };
 let edelBilder = null;                // die 12 Bildkarten als SVG-Text
 
-async function ladeEdelBilder() {
-  if (edelBilder) return;
+let edelLaedt = null;
+const ladeEdelBilder = () => (edelLaedt ??= holeEdelBilder().catch((e) => { edelLaedt = null; throw e; }));
+async function holeEdelBilder() {
   const neu = {};
   await Promise.all(FARBEN.flatMap((f) => [11, 12, 13].map(async (w) => {
     const name = `${f.id}-${EDEL_NAME[w]}`;
@@ -234,34 +232,51 @@ function pixelKarte(k) {
 
 // ============================================================
 //  Fertige Bilder
+//  Eine Karte wird erst gezeichnet, wenn sie gebraucht wird. Zuerst kommt sie
+//  sofort als SVG auf den Tisch. In Ruhe wird daraus ein fertig gemaltes Bild,
+//  das sich leichter bewegt und beim nächsten Mal genommen wird.
 // ============================================================
-const decks = {};
+const bilder = { comic: new Map(), edel: new Map(), dos: new Map() };
+const MALE = {
+  comic: (k) => (k < 0 ? comicRueckseite() : k === JOKER ? comicJoker() : comicKarte(k)),
+  edel: (k) => (k < 0 ? edelRueckseite() : k === JOKER ? edelJoker() : edelKarte(k)),
+};
 
-function alsBild(quelle) {
-  return new Promise((fertig, fehler) => {
-    const bild = new Image();
-    bild.onload = () => {
-      const c = document.createElement('canvas');
-      c.width = B;
-      c.height = H;
-      c.getContext('2d').drawImage(bild, 0, 0, B, H);
-      c.toBlob((b) => (b ? fertig(URL.createObjectURL(b)) : fehler(new Error('Kartenbild fehlt'))));
-    };
-    bild.onerror = () => fehler(new Error('Kartenbild fehlt'));
-    bild.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(quelle)}`;
-  });
+/** Eine Optik bereit machen. Nur „Edel“ muss dafür etwas laden. */
+export const ladeDeck = (optik) => (optik === 'edel' ? ladeEdelBilder() : Promise.resolve());
+
+export function bildVon(optik, nummer) {
+  const k = nummer < 0 ? RUECKSEITE : nummer === JOKER ? JOKER : nummer % 52, fertig = bilder[optik];
+  if (!fertig.has(k)) {
+    if (optik === 'edel' && !edelBilder) return '';
+    if (optik === 'dos') fertig.set(k, pixelKarte(k).toDataURL());
+    else {
+      fertig.set(k, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(MALE[optik](k))}`);
+      spaeterMalen(optik, k);
+    }
+  }
+  return fertig.get(k);
 }
 
-/** Alle 54 Bilder einer Optik vorbereiten (nur beim ersten Mal Arbeit). */
-export function ladeDeck(optik) {
-  decks[optik] ??= (async () => {
-    const nummern = [RUECKSEITE, JOKER, ...Array.from({ length: 52 }, (_, i) => i)];
-    if (optik === 'edel') await ladeEdelBilder();
-    const male = { comic: (k) => (k < 0 ? comicRueckseite() : k === JOKER ? comicJoker() : comicKarte(k)), edel: (k) => (k < 0 ? edelRueckseite() : k === JOKER ? edelJoker() : edelKarte(k)) }[optik];
-    const bilder = await Promise.all(nummern.map((k) => (optik === 'dos' ? pixelKarte(k).toDataURL() : alsBild(male(k)))));
-    fertig[optik] = new Map(nummern.map((k, i) => [k, bilder[i]]));
-  })().catch((e) => { delete decks[optik]; throw e; });
-  return decks[optik];
+const schlange = [];                  // [optik, karte], die noch gemalt werden sollen
+let maltGerade = false;
+function spaeterMalen(optik, k) {
+  schlange.push([optik, k]);
+  if (maltGerade) return;
+  maltGerade = true;
+  setTimeout(maleNaechste, 2500);     // erst alles anzeigen, dann malen
 }
-const fertig = {};
-export const bildVon = (optik, k) => fertig[optik]?.get(k < 0 ? RUECKSEITE : k === JOKER ? JOKER : k % 52) ?? '';
+function maleNaechste() {
+  const [optik, k] = schlange.shift();
+  const weiter = () => { if (schlange.length) setTimeout(maleNaechste, 60); else maltGerade = false; };
+  const bild = new Image();
+  bild.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = B;
+    c.height = H;
+    c.getContext('2d').drawImage(bild, 0, 0, B, H);
+    c.toBlob((b) => { if (b) bilder[optik].set(k, URL.createObjectURL(b)); weiter(); });
+  };
+  bild.onerror = weiter;              // dann bleibt es beim SVG
+  bild.src = bilder[optik].get(k);
+}

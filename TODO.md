@@ -68,6 +68,13 @@ Punkte, die wir später erledigen wollen. Erledigtes einfach abhaken: `- [x]`.
 - [ ] Wählbare Hausregeln auch für die anderen Kartenspiele, wo es passt (Mau-Mau, Doppelkopf, Canasta und Rommé haben sie schon).
 - [ ] Später: zu mehreren an einem iPad mit Sichtschutz („Gib das iPad an Anna“).
 
+## Favoriten
+
+- [x] Startseite und Kartenspiele: Jedes Profil wählt eigene Favoriten, der Rest liegt dahinter.
+
 ## Handy
 
+- [x] Kopfzeile, Menüs, Kartentische und Blockfall passen ins Hochformat.
+- [ ] Auf einem echten Handy testen.
+- [ ] Kartentische im Querformat (zurzeit bittet ein Hinweis, das Handy zu drehen).
 - [ ] Idee: Eine Auswahl der Spiele fürs Handy anpassen, die dann beim Öffnen auf dem Handy erscheint. Karten-, Brett- und Lernspiele eignen sich gut.

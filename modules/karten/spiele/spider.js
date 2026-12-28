@@ -126,6 +126,7 @@ const uebung = {
 const zug = (von, nach) => (a) => a.art === 'zug' && a.von === von && a.nach === nach;
 
 export default legespiel({
+  hinten: true,          // liegt im Auswahlfenster unter „Weitere Spiele“
   id: 'spider', name: 'Spider', kurz: 'Lange Reihen vom König bis zum Ass', symbol: [P(1), P(12), P(13)],
   nachziehstapel: 'stapel', stapelText: 'Teile neue Karten aus',
   stufen: [[1, 'Leicht', '1 Farbe'], [2, 'Mittel', '2 Farben'], [3, 'Schwer', '4 Farben']],

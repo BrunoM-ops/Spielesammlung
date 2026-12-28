@@ -1,0 +1,46 @@
+/* ============================================================
+   HANDY – gemeinsame Anpassungen für alle Module
+   Wird von js/kopfzeile.js geladen, nach dem CSS des Moduls.
+   ============================================================ */
+
+.knopf.vollbild-dazu { padding: 0 11px; position: relative; z-index: 20; }
+
+@media (max-width: 600px) {
+  /* Kopfzeile: alles in eine Zeile, die Optik ist nur noch ein Knopf */
+  .optik-wahl button:not([aria-pressed="true"]) { display: none; }
+  .hud { gap: 6px; }
+  .hud .schilder { gap: 5px; overflow: hidden; padding: 0 3px 3px 0; }
+  .hud .schild { padding: 0 8px; gap: 5px; font-size: 14px; }
+  .hud .schild b { font-size: 18px; }
+  .hud .hud-titel { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; padding: 0 9px; }
+  header.leiste { gap: 7px; padding-left: 10px; padding-right: 10px; }
+  header.leiste .werkzeuge { gap: 6px; }
+  header.leiste .knopf { padding: 0 10px; }
+  header.leiste .knopf span { display: none; }
+  header.leiste .titel { font-size: 18px; min-width: 0; }
+  header.leiste .titel small, #sterne-anzeige { display: none; }
+  header.leiste:has(.werkzeuge) #titel { display: none; }      /* der Platz reicht nur für die Knöpfe */
+  header.leiste .werkzeuge { margin-left: auto; }
+  header.leiste:has(.status) { gap: 5px; padding-left: 8px; padding-right: 8px; }
+  header.leiste:has(.status) .werkzeuge { gap: 4px; }
+  header.leiste:has(.status) .knopf { padding: 0 7px; }
+  /* Im laufenden Spiel zählt der Platz: Optik und Ton stellt man in der Pause um */
+  body:not(:has(.ebene:not([hidden]))) .hud :is(.optik-wahl, #ton-knopf, #ton) { display: none; }
+  header.leiste .status { font-size: 16px; }
+
+  /* Menüs: mehr Platz für den Inhalt */
+  .ebene { padding-left: 8px; padding-right: 8px; }
+  .ebene .karte { padding-left: 14px; padding-right: 14px; min-width: 0; }
+  .levels { grid-template-columns: repeat(2, 1fr); }
+  .bereich-tab { padding-left: 8px; padding-right: 8px; font-size: 15px; min-width: 0; }
+}
+
+@media (max-height: 500px) {
+  .hand-reihe { margin: 6px 0 0; }
+  .hand-bild { font-size: 64px; }
+}
+
+/* Menüs beginnen unter der Kopfzeile, damit die Überschrift lesbar bleibt */
+@media (max-width: 600px), (max-height: 500px) {
+  .ebene { padding-top: 68px; padding-bottom: 14px; }
+}

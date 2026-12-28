@@ -12,6 +12,7 @@
 //    tutorial: [{ text, lade?, zeige?: [karten oder 'p:platz'], erlaubt?: (aktion) => bool }]
 //      ohne erlaubt gibt es einen Weiter-Knopf, sonst geht es mit dem richtigen Zug weiter
 //    neuText, neuFrage, dauerhaft                      optional, siehe blackjack.js
+//    hinten: true                                      optional, steht erst unter „Weitere Spiele“
 //    erstelle(k) → { neu({ vonVorn }), lade(daten), merke(), kurz(daten), groesse(), beende(),
 //                    tippe(id, platz), greife(id), lege(ids, punkt), zurueck(), tipp(), knopf(id) }
 //  Computergegner bekommen in ihrer Denkfunktion nur, was sie sehen dürfen:
@@ -23,7 +24,7 @@
 //   Speicher: spielesammlung.v1.karten
 //     highscores  wie überall, zusätzlich mit "spiel": "solitaer" (die besten 10 je Spiel)
 //     fortschritt.spieler[<profil>][<spiel>] = { spiele, siege, sterne, bestes: { "<art>-<stufe>": zahl }, … }
-//     fortschritt.einstellungen = { klang, stufen: { solitaer: 1, … }, hausregeln: { maumau: { bube: 'immer', … } } }
+//     fortschritt.einstellungen = { klang, favoriten: { <profil>: ['maumau', …] }, stufen: { solitaer: 1, … }, hausregeln: { maumau: { bube: 'immer', … } } }
 //   Zwischenstand: spielesammlung.v1._laufend.karten
 //     daten = { partien: { "<profil>|<spiel>": { gespeichert, stufe, regeln, partie } } }   ein Platz je Kind und Spiel
 // ============================================================
@@ -57,6 +58,7 @@ const einst = (stand.fortschritt.einstellungen ??= {});
 einst.klang ??= true;
 einst.stufen ??= {};
 einst.hausregeln ??= {};
+einst.favoriten ??= {};             // { <profil>: ['maumau', …] }
 const startStufe = start.difficulty >= 4 ? 3 : start.difficulty >= 3 ? 2 : 1;
 klang.klangAn(einst.klang);
 
@@ -223,24 +225,43 @@ function raeumeAb() {
 
 const minikarten = (karten) => `<span class="mini">${karten.map((k) => `<img src="${bildVon(optik, k)}" alt="" draggable="false">`).join('')}</span>`;
 
+// Ohne eigene Favoriten stehen alle Spiele vorn, die nicht mit „hinten“ markiert sind.
+const stehtVorn = (s) => (einst.favoriten[ich.id]?.length ? einst.favoriten[ich.id].includes(s.id) : !s.hinten);
+let waehltFavoriten = false, zeigtWeitere = false;
+function schalteFavorit(id) {
+  const vorn = SPIELE.filter(stehtVorn).map((s) => s.id);
+  einst.favoriten[ich.id] = vorn.includes(id) ? vorn.filter((x) => x !== id) : [...vorn, id];
+  speichern();
+  ebeneNeu();
+  $('ebene').querySelector(`[data-spiel="${id}"]`)?.focus({ preventScroll: true });
+}
+
 function zeigeAuswahl() {
+  waehltFavoriten = zeigtWeitere = false;
   merkePartie();
   raeumeAb();
   spiel = null;
   setzeModus('auswahl');
   zeigeEbene(() => {
     const offen = partien();
-    return `
-    <div class="karte breit">
-      <h1>Kartenspiele</h1>
-      <p class="untertitel">Was möchtest du spielen, ${html(ich.name)}?</p>
-      <div class="spielwahl">${SPIELE.map((s, i) => {
+    const vorn = SPIELE.filter(stehtVorn), andere = SPIELE.filter((s) => !stehtVorn(s));
+    const kacheln = (liste) => `<div class="spielwahl">${liste.map((s) => {
         const w = stand.fortschritt.spieler[ich.id]?.[s.id];
         const p = offen[platz(s.id)];
         const zeile = s.dauerhaft && w?.punkte ? `${w.punkte.toLocaleString('de-DE')} Punkte` : p ? '▶ Angefangenes Spiel' : w?.sterne ? `★ ${w.sterne}` : '';
-        return `<button type="button" class="spielkachel" data-spiel="${s.id}" ${i ? '' : 'data-standard'}>
-          ${minikarten(s.symbol)}<b>${html(s.name)}</b><span>${html(s.kurz)}</span><small>${zeile}</small></button>`;
-      }).join('')}</div>
+        return `<button type="button" class="spielkachel" data-spiel="${s.id}" ${s === vorn[0] ? 'data-standard' : ''} ${waehltFavoriten ? `aria-pressed="${stehtVorn(s)}"` : ''}>
+          ${waehltFavoriten ? `<i class="stern" aria-hidden="true">${stehtVorn(s) ? '★' : '☆'}</i>` : ''}${minikarten(s.symbol)}<b>${html(s.name)}</b><span>${html(s.kurz)}</span><small>${zeile}</small></button>`;
+      }).join('')}</div>`;
+    return `
+    <div class="karte breit">
+      <h1>Kartenspiele</h1>
+      <p class="untertitel">${waehltFavoriten ? 'Tippe an, was vorn stehen soll. Alles andere liegt dahinter.' : `Was möchtest du spielen, ${html(ich.name)}?`}</p>
+      ${kacheln(waehltFavoriten ? SPIELE : vorn)}
+      ${zeigtWeitere ? `<h3 class="weitere">Weitere Spiele</h3>${kacheln(andere)}` : ''}
+      <div class="reihe">
+        ${andere.length && !waehltFavoriten ? `<button type="button" class="gross klein" data-aktion="weitere">${zeigtWeitere ? 'Weniger zeigen' : `Weitere Spiele (${andere.length})`}</button>` : ''}
+        <button type="button" class="gross klein ${waehltFavoriten ? 'haupt' : ''}" data-aktion="favoriten">${waehltFavoriten ? 'Fertig' : '☆ Favoriten wählen'}</button>
+      </div>
       <p class="bald"><b>Kommt bald:</b> ${KOMMT_BALD.map(html).join(' · ')}</p>
     </div>`;
   });
@@ -518,13 +539,16 @@ const aktionen = {
   los: () => neuesSpiel(), neustart: () => neuesSpiel({ vonVorn: true }), vonvorn: frageVonVorn, fortsetzen: setzeFort, weiter,
   pause: zeigePause, menue: zeigeMenue, auswahl: zeigeAuswahl, regeln: zeigeRegeln, erfolge: zeigeErfolge, tutorial: starteTutorial,
   hausregeln: zeigeHausregeln, standardregeln,
+  favoriten: () => { waehltFavoriten = !waehltFavoriten; zeigtWeitere = false; ebeneNeu(); },
+  weitere: () => { zeigtWeitere = !zeigtWeitere; ebeneNeu(); },
 };
 $('ebene').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   klang.aufwecken();
   klinge('klick');
-  if (b.dataset.spiel) {
+  if (b.dataset.spiel && waehltFavoriten) schalteFavorit(b.dataset.spiel);
+  else if (b.dataset.spiel) {
     spiel = SPIELE.find((s) => s.id === b.dataset.spiel);
     zeigeMenue();
   } else if (b.dataset.stufe) {
@@ -556,6 +580,7 @@ $('tipp-knopf').addEventListener('click', () => { if (modus === 'spiel') partie?
 $('pause-knopf').addEventListener('click', () => (modus === 'pause' ? weiter() : zeigePause()));
 $('tisch').addEventListener('pointerdown', () => klang.aufwecken());
 document.querySelectorAll('[data-optik]').forEach((b) => b.addEventListener('click', () => setzeOptik(b.dataset.optik)));
+$('dreh-hinweis').addEventListener('click', () => { $('dreh-hinweis').hidden = true; });
 $('ton-knopf').addEventListener('click', () => {
   einst.klang = !einst.klang;
   klang.klangAn(einst.klang);
@@ -613,5 +638,3 @@ await setzeOptik(optik);
 spiel = SPIELE.find((s) => s.id === direkt) ?? null;
 if (spiel) zeigeMenue(); else zeigeAuswahl();
 setzeFlaeche();
-// Die anderen beiden Decks im Hintergrund vorbereiten, damit das Umschalten sofort geht
-setTimeout(() => { for (const o of Object.keys(OPTIKEN)) ladeDeck(o).catch(() => {}); }, 1500);
