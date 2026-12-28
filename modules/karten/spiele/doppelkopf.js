@@ -8,7 +8,7 @@ import { karte, kartenName as name52, FARBEN } from '../deck.js';
 import { GEGNER } from '../gegner.js';
 import { HOEHE } from '../tisch.js';
 import {
-  HAUSREGELN, UEBLICH, TRUMPF, SOLI, soloName, istSolo, tafel, erlaubt, fuehrt, neuePartie, teileAus, beginne, lege, raeume, hatHochzeit, schluessel,
+  HAUSREGELN, UEBLICH, TRUMPF, erlaubteSoli, soloName, istSolo, tafel, erlaubt, fuehrt, neuePartie, teileAus, beginne, lege, raeume, hatHochzeit, schluessel,
   naechsteAnsage, sageAn, ansageName, sichtVon, denke, willAnsagen, wuensche, augen,
 } from './doppelkopf-regeln.js';
 
@@ -53,7 +53,10 @@ export default {
       '<b>Ansagen:</b> Mit „Re“ oder „Kontra“ sagst du, dass deine Partei gewinnt. Das gibt 2 Punkte extra, zeigt aber, wer du bist. Danach geht „Keine 90“, „Keine 60“, „Keine 30“ und „Schwarz“. Das geht nur am Anfang.',
       `<b>Punkte:</b> Gewonnen 1, dazu je 1, wenn die anderen unter 90, 60 oder 30 bleiben oder keinen Stich haben. Extrapunkte: gegen Re gewonnen („gegen die Alten“), ein Stich mit 40 Augen oder mehr („Doppelkopf“), ${r.schweinchen === 'nein' ? 'ein gefangenes Karo-Ass („Fuchs“)' : 'ein gefangenes Karo-Ass („Fuchs“), wenn es keine Schweinchen gibt'}${r.karlchen ? ', Kreuz-Bube gewinnt den letzten Stich („Karlchen“)' : ''}.`,
       `<b>Hochzeit:</b> Hast du beide ${paar === 'Herz 10' ? 'Herz 10' : 'Kreuz-Damen'}, sagst du Hochzeit. Wer von den anderen als Erster einen der ersten drei Stiche gewinnt, wird dein Partner. Du kannst auch still allein spielen.`,
-      '<b>Solo:</b> Du spielst allein gegen alle drei und suchst dir die Trümpfe aus. Es zählt für dich dreifach, auch wenn du verlierst.',
+      ...(erlaubteSoli(r).length ? [
+        `<b>Solo:</b> Du spielst allein gegen alle drei und suchst dir die Trümpfe aus. Es zählt für dich dreifach, auch wenn du verlierst. Die erste Karte legt, wer ${r.soloVorn ? 'das Solo spielt' : 'ohnehin dran ist'}.`,
+        `<b>Erlaubte Soli:</b> ${erlaubteSoli(r).map(([, n]) => n).join(', ')}. Beim Damen-, Buben- und Königs-Solo sind nur diese Bilder Trumpf, beim Damen-Buben-Solo beide. Bei Kreuz, Pik, Herz und Karo ist diese Farbe Trumpf, dazu Herz 10, Damen und Buben.`,
+      ] : ['<b>Solo</b> gibt es nicht, nur die stille Hochzeit spielt man allein.']),
       ...(r.fuenf && r.neunen ? ['<b>Fünf Neunen:</b> Hat jemand fünf oder mehr, wird neu gegeben.'] : []),
       `<b>Partie:</b> Nach ${r.spiele} Spielen gewinnt, wer die meisten Punkte hat.`,
       '<b>Faire Gegner:</b> Die Computer sehen nur ihre eigenen Karten und was offen liegt. Bessere Karten bekommen sie nie.',
@@ -137,8 +140,8 @@ export default {
       if (st.phase === 'runde') { k.knoepfe([{ id: 'weiter', text: st.runde >= st.regeln.spiele ? 'Zum Ergebnis' : 'Nächstes Spiel', haupt: true }]); return; }
       if (st.phase === 'vorbehalt') {
         const paar = hatHochzeit(st, 0);
-        k.knoepfe(waehltSolo ? [...SOLI.map(([id, text]) => ({ id, text: text.replace('-Solo', '') })), { id: 'zurueck', text: '← Zurück' }]
-          : [...(paar ? [{ id: 'hochzeit', text: 'Hochzeit', haupt: true }] : []), { id: 'normal', text: paar ? 'Still allein spielen' : 'Normal spielen', haupt: !paar }, { id: 'solo', text: 'Solo …' }]);
+        k.knoepfe(waehltSolo ? [...erlaubteSoli(st.regeln).map(([id, text]) => ({ id, text: text.replace('Königs-Solo', 'Könige').replace('-Solo', '') })), { id: 'zurueck', text: '← Zurück' }]
+          : [...(paar ? [{ id: 'hochzeit', text: 'Hochzeit', haupt: true }] : []), { id: 'normal', text: paar ? 'Still allein spielen' : 'Normal spielen', haupt: !paar }, ...(erlaubteSoli(st.regeln).length ? [{ id: 'solo', text: 'Solo …' }] : [])]);
         return;
       }
       const a = dran() ? naechsteAnsage(st, 0, st.spieler[0].h.length) : 0;
@@ -339,7 +342,7 @@ export default {
       knopf(id) {
         if (!st) return;
         if (st.phase === 'vorbehalt') {
-          if (id === 'solo' || id === 'zurueck') { waehltSolo = id === 'solo'; k.klinge('klick'); frage(); zeichne(); } else if (id === 'normal' || (id === 'hochzeit' && hatHochzeit(st, 0)) || soloName(id)) { k.klinge('klick'); fange(id); }
+          if (id === 'solo' || id === 'zurueck') { waehltSolo = id === 'solo'; k.klinge('klick'); frage(); zeichne(); } else if (id === 'normal' || (id === 'hochzeit' && hatHochzeit(st, 0)) || erlaubteSoli(st.regeln).some(([a]) => a === id)) { k.klinge('klick'); fange(id); }
         } else if (id === 'letzter') { if (dran() && st.letzter) { zeigtStich = !zeigtStich; k.klinge('karte'); zeichne(); } } else mach({ art: id });
       },
       tippe(id) {

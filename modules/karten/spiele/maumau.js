@@ -3,6 +3,7 @@
 //
 //  Stand: { spieler: [{ h: [Karten], punkte, tat }], ablage (letzte = oben), stapel (letzte = nächste),
 //           dran, start, runde, wunsch: null | Farbe, strafe (so viele zieht der Nächste), gezogen,
+//           fertig: [Plätze in der Reihenfolge, in der sie fertig wurden],
 //           fehlt: [[Farben, bei denen jemand ziehen musste]], phase: 'spiel' | 'runde', schluss }
 //    Platz 0 ist der Mensch.
 //  Aktionen: { art: 'leg', karte, wunsch? } | 'ziehen' | 'passen' (nach dem Ziehen) | 'weiter' (nächste Runde)
@@ -16,7 +17,7 @@ import { HOEHE } from '../tisch.js';
 import { zeichenSvg } from '../kartenbilder.js';
 
 const KARTEN = Array.from({ length: 52 }, (_, i) => i).filter((k) => wert(k) >= 7 || wert(k) === 1);
-const BUBE = 11, GRENZE = 100;
+const BUBE = 11, GRENZE = 100, ZIEL = 10;
 const istBube = (k) => wert(k) === BUBE;
 /** Minuspunkte für eine Karte, die am Ende noch auf der Hand ist */
 export const kostet = (k) => ({ 1: 11, 11: 20, 12: 10, 13: 10 }[wert(k)] ?? wert(k));
@@ -24,6 +25,7 @@ const summe = (h) => h.reduce((s, k) => s + kostet(k), 0);
 const oben = (s) => s.ablage[s.ablage.length - 1];
 
 export const HAUSREGELN = [
+  { id: 'ende', name: 'Ende der Runde', text: 'Ist nach dem ersten Mau-Mau Schluss, oder spielen die anderen weiter, bis der Letzte feststeht? Dann gibt es Punkte für den Platz: 3, 2, 1 und 0.', standard: 'erster', wahl: [['erster', 'Beim ersten Mau-Mau'], ['alle', 'Bis zum Letzten spielen']] },
   { id: 'bube', name: 'Bube als Allesleger', text: 'Darf der Bube auf jede Karte? Eine Farbe wünschen darf man sich immer.', standard: 'immer', wahl: [['immer', 'Passt auf alles'], ['farbe', 'Nur bei gleicher Farbe']] },
   { id: 'bubeAufBube', name: 'Bube auf Bube', text: 'Manche sagen: „Bube auf Bube stinkt.“ Dann ist es verboten.', standard: true, wahl: [[true, 'Erlaubt'], [false, 'Verboten']] },
   { id: 'aussetzen', name: 'Aussetzen', text: 'Bei welcher Karte muss der Nächste aussetzen?', standard: 8, wahl: [[8, 'Bei der 8'], [1, 'Beim Ass'], [0, 'Nie']] },
@@ -32,6 +34,8 @@ export const HAUSREGELN = [
   { id: 'karten', name: 'Karten am Anfang', text: 'Mit mehr Karten dauert eine Runde länger.', standard: 5, wahl: [[4, '4'], [5, '5'], [6, '6']] },
 ];
 const UEBLICH = Object.fromEntries(HAUSREGELN.map((h) => [h.id, h.standard]));
+/** Wird weitergespielt, bis der Letzte feststeht? */
+const bisLetzter = (st) => st.regeln.ende === 'alle';
 
 /** Darf Karte k jetzt gelegt werden? (s: Stand oder Sicht) */
 export function passt(k, s) {
@@ -52,11 +56,16 @@ export const neuePartie = (anzahl = 4, regeln = UEBLICH) => ({
 export function teileAus(st) {
   const deck = mische(KARTEN);
   for (const s of st.spieler) { s.h = deck.splice(-st.regeln.karten); s.tat = ''; }
-  Object.assign(st, { ablage: deck.splice(-1), stapel: deck, dran: st.start, wunsch: null, strafe: 0, gezogen: false, fehlt: st.spieler.map(() => []), phase: 'spiel', schluss: null });
+  Object.assign(st, { ablage: deck.splice(-1), stapel: deck, dran: st.start, wunsch: null, strafe: 0, gezogen: false, fertig: [], fehlt: st.spieler.map(() => []), phase: 'spiel', schluss: null });
   st.runde++;
   st.start = (st.start + 1) % st.spieler.length;
 }
-const naechster = (st, i) => (i + 1) % st.spieler.length;
+/** Der Nächste, der noch Karten hat */
+function naechster(st, i) {
+  const n = st.spieler.length;
+  for (let j = 1; j < n; j++) if (st.spieler[(i + j) % n].h.length) return (i + j) % n;
+  return i;
+}
 
 /** Karten vom Stapel nehmen. Ist er leer, wird die Ablage (ohne oberste Karte) neu gemischt. */
 function nimm(st, p, anzahl) {
@@ -75,7 +84,10 @@ export function ziehe(st, a) {
     st.wunsch = istBube(a.karte) ? a.wunsch ?? null : null;
     s.tat = `legt ${kartenName(a.karte)}`;
     if (st.wunsch !== null) s.tat = `wünscht sich ${FARBEN[st.wunsch].name}`;
-    if (!s.h.length) { beendeRunde(st, p); return; }
+    if (!s.h.length) {
+      (st.fertig ??= []).push(p);
+      if (!bisLetzter(st) || st.spieler.filter((x) => x.h.length).length === 1) { beendeRunde(st, st.fertig[0]); return; }
+    }
     let n = naechster(st, p);
     if (wert(a.karte) === 7) st.strafe += 2;
     if (wert(a.karte) === st.regeln.aussetzen) { st.spieler[n].tat = 'setzt aus'; n = naechster(st, n); }
@@ -101,16 +113,19 @@ export function ziehe(st, a) {
   st.gezogen = false;
 }
 function beendeRunde(st, wer) {
-  const dazu = st.spieler.map((s) => summe(s.h));
+  const n = st.spieler.length;
+  // Bis zum Letzten: Plätze bringen Punkte. Sonst zählen die Karten auf der Hand als Minuspunkte.
+  if (bisLetzter(st)) st.fertig.push(st.spieler.findIndex((s) => s.h.length));
+  const dazu = st.spieler.map((s, i) => (bisLetzter(st) ? n - 1 - st.fertig.indexOf(i) : summe(s.h)));
   st.spieler.forEach((s, i) => { s.punkte += dazu[i]; });
   st.phase = 'runde';
   st.schluss = { wer, dazu };
 }
-export const vorbei = (st) => st.spieler.some((s) => s.punkte >= GRENZE);
+export const vorbei = (st) => st.spieler.some((s) => s.punkte >= (bisLetzter(st) ? ZIEL : GRENZE));
 
 /** Nur das, was ein Mensch auf Platz i sehen und sich merken könnte. Reihenfolge der anderen: ab dem Nächsten. */
 export function sichtVon(st, i) {
-  const andere = st.spieler.map((_, n) => (i + 1 + n) % st.spieler.length).slice(0, -1);
+  const andere = st.spieler.map((_, n) => (i + 1 + n) % st.spieler.length).slice(0, -1).filter((n) => st.spieler[n].h.length);
   return {
     regeln: st.regeln, hand: [...st.spieler[i].h], ablage: [...st.ablage], wunsch: st.wunsch, strafe: st.strafe, gezogen: st.gezogen,
     stapel: st.stapel.length, andere: andere.map((n) => st.spieler[n].h.length), fehlt: andere.map((n) => [...st.fehlt[n]]),
@@ -164,7 +179,8 @@ function erfinde(s) {
     while (h.length < anzahl) h.push(rest.pop());
     spieler.push({ h, punkte: 0 });
   });
-  return { regeln: s.regeln, spieler, ablage: [...s.ablage], stapel: rest, dran: 0, wunsch: s.wunsch, strafe: s.strafe, gezogen: s.gezogen, fehlt: spieler.map(() => []), phase: 'spiel' };
+  // Vorausgedacht wird immer nur bis zum nächsten Mau-Mau, alles danach ist zu ungewiss
+  return { regeln: { ...s.regeln, ende: 'erster' }, spieler, ablage: [...s.ablage], stapel: rest, dran: 0, wunsch: s.wunsch, strafe: s.strafe, gezogen: s.gezogen, fertig: [], fehlt: spieler.map(() => []), phase: 'spiel' };
 }
 /** Profis spielen in Gedanken viele mögliche Runden zu Ende und nehmen den Zug, der im Schnitt am besten war. */
 function vorausdenken(s, zuege) {
@@ -175,8 +191,8 @@ function vorausdenken(s, zuege) {
       const st = JSON.parse(tisch);
       ziehe(st, a);
       for (let z = 0; st.phase === 'spiel' && z < 80; z++) ziehe(st, faustregel(sichtVon(st, st.dran)));
-      const p = st.spieler.map((x) => summe(x.h));
-      gut[i] += (p[1] + p[2] + p[3]) / 3 - p[0];
+      const p = st.spieler.map((x) => summe(x.h)), andere = p.slice(1).reduce((x, y) => x + y, 0) / (p.length - 1);
+      gut[i] += andere - p[0];
     });
   }
   return zuege[gut.indexOf(Math.max(...gut))];
@@ -187,7 +203,8 @@ export function denke(sicht, stufe) {
   if (!zuege.length) return { art: sicht.gezogen ? 'passen' : 'ziehen' };
   // Anfänger legen einfach irgendetwas, das passt, und übersehen manchmal, dass etwas passt
   if (stufe === 1 && !sicht.strafe && !sicht.gezogen && Math.random() < 0.2) return { art: 'ziehen' };
-  if (stufe === 1) return zuege[Math.floor(Math.random() * zuege.length)];
+  // Mittel macht ab und zu einen Fehler, Schwer nie
+  if (stufe === 1 || (stufe === 2 && Math.random() < 0.15)) return zuege[Math.floor(Math.random() * zuege.length)];
   if (stufe === 2 || zuege.length === 1) return faustregel(sicht);
   return vorausdenken(sicht, zuege);
 }
@@ -217,19 +234,20 @@ export default {
   stufen: [[1, 'Leicht', 'legen drauflos'], [2, 'Mittel', 'spielen überlegt'], [3, 'Schwer', 'denken voraus']],
   stufenText: {
     1: 'Deine Gegner legen irgendeine Karte, die passt, und übersehen manchmal eine. Deine passenden Karten stehen etwas hoch, und die Lampe hilft dir.',
-    2: 'Deine Gegner heben sich Buben auf und lassen dich im richtigen Moment ziehen oder aussetzen. Die Lampe hilft dir.',
+    2: 'Deine Gegner heben sich Buben auf und lassen dich im richtigen Moment ziehen oder aussetzen. Ab und zu machen sie einen Fehler. Die Lampe hilft dir.',
     3: 'Deine Gegner merken sich gelegte Karten und denken mehrere Züge voraus. Ohne Lampe.',
   },
   hausregeln: HAUSREGELN,
   regeln: (r) => [
-    `<b>Ziel:</b> Werde alle Karten los. Jeder bekommt ${r.karten}, gespielt wird mit 32 Karten.`,
+    `<b>Ziel:</b> Werde ${r.ende === 'alle' ? 'möglichst früh ' : ''}alle Karten los. Jeder bekommt ${r.karten}, gespielt wird mit 32 Karten.`,
     '<b>Legen:</b> Eine Karte passt, wenn sie dieselbe Farbe oder dasselbe Bild hat wie die oberste. Auf Herz 9 passen also alle Herzen und alle Neunen.',
     `<b>Nichts passt?</b> Dann ziehst du eine Karte. ${r.sofort ? 'Passt jetzt etwas, darfst du es sofort legen.' : 'Legen darfst du erst wieder, wenn du das nächste Mal dran bist.'}`,
     `<b>7:</b> Der Nächste zieht zwei Karten und legt nichts. ${r.verlaengern ? 'Hat er selbst eine 7, darf er sie legen. Dann zieht der Übernächste vier, und so weiter.' : 'Eine weitere 7 darauf ist verboten.'}`,
     r.aussetzen ? `<b>${r.aussetzen === 8 ? '8' : 'Ass'}:</b> Der Nächste setzt aus.` : '<b>Aussetzen</b> gibt es nicht, auch die 8 ist eine ganz normale Karte.',
     `<b>Bube:</b> ${r.bube === 'immer' ? 'Passt fast immer, nur nicht gegen eine 7' : 'Passt nur bei gleicher Farbe, oder wenn seine Farbe gewünscht ist'}. ${r.bubeAufBube ? 'Auch Bube auf Bube geht.' : 'Bube auf Bube ist verboten.'} Du wünschst dir eine Farbe, die als Nächstes kommen muss.`,
     '<b>Mau:</b> Bei der letzten Karte ruft das Spiel „Mau“ für dich, vergessen kannst du es nicht.',
-    `<b>Punkte:</b> Wer fertig ist, bekommt keine. Alle anderen zählen ihre Karten: Bube 20, Ass 11, König und Dame 10, sonst die Zahl. Hat jemand ${GRENZE} Punkte, ist Schluss. Die wenigsten Punkte gewinnen.`,
+    r.ende === 'alle' ? `<b>Weiterspielen:</b> Wer fertig ist, schaut zu. Die anderen spielen weiter, bis nur noch einer Karten hat. Der ist Letzter. Eine 7${{ 8: ' oder eine 8', 1: ' oder ein Ass' }[r.aussetzen] ?? ''} als letzte Karte wirkt trotzdem auf den Nächsten.` : '<b>Ende der Runde:</b> Sobald jemand keine Karten mehr hat, ist die Runde vorbei.',
+    r.ende === 'alle' ? `<b>Punkte:</b> Der Erste bekommt 3 Punkte, der Zweite 2, der Dritte 1, der Letzte keinen. Hat jemand ${ZIEL} Punkte, ist Schluss. Die meisten Punkte gewinnen.` : `<b>Punkte:</b> Wer fertig ist, bekommt keine. Alle anderen zählen ihre Karten: Bube 20, Ass 11, König und Dame 10, sonst die Zahl. Hat jemand ${GRENZE} Punkte, ist Schluss. Die wenigsten Punkte gewinnen.`,
     '<b>Die erste Karte</b> in der Mitte hat keine Wirkung, egal welche es ist.',
     '<b>Faire Gegner:</b> Die Computer sehen nur ihre eigenen Karten und was offen liegt. Bessere Karten bekommen sie nie.',
   ],
@@ -246,10 +264,13 @@ export default {
   ],
 
   erstelle(k) {
-    let st = null, uhr = 0, wuenscht = null, hinweis = '', lage = null;
+    let st = null, uhr = 0, wuenscht = null, hinweis = '', lage = null, eilig = false;    // eilig: Du bist fertig und willst nicht zuschauen
     const dran = () => st.phase === 'spiel' && st.dran === 0;
     const wer = (i) => (i === 0 ? 'Du' : GEGNER[i - 1].name);
     const zeichen = (f, groesse) => `<svg viewBox="-14 -14 28 28" width="${groesse}" height="${groesse}" style="vertical-align:middle;color:${FARBEN[f].rot ? '#e5304f' : '#1d1b2e'}">${zeichenSvg(FARBEN[f].id, 0, 0, 1, 'currentColor')}</svg>`;
+
+    /** Erreichter Platz (1, 2 …), wenn bis zum Letzten gespielt wird, sonst 0 */
+    const platzVon = (p) => (bisLetzter(st) ? (st.fertig ?? []).indexOf(p) + 1 : 0);
 
     // ---------- Anzeige ----------
     function zeichne(mehr = {}) {
@@ -285,14 +306,14 @@ export default {
       let extra = '';
       st.spieler.forEach((s, p) => {
         if (!p) return;
-        const o = orte[p], G = GEGNER[p - 1], sieger = auf && st.schluss.wer === p;
+        const o = orte[p], G = GEGNER[p - 1], sieger = auf && st.schluss.wer === p, platz = platzVon(p);
         const x = p === 2 ? o.x + o.breit + 10 : p === 1 ? seite : b - seite, y = p === 2 ? yOben + 4 : ySeite + g * HOEHE + 8;
-        const text = auf ? (sieger ? 'Mau-Mau!' : `+${st.schluss.dazu[p]} Punkte`) : st.dran === p && s.denkt ? 'überlegt …' : s.tat;
+        const text = platz ? `${platz}. Platz${auf ? `, +${st.schluss.dazu[p]}` : ''}` : auf ? (sieger ? 'Mau-Mau!' : `+${st.schluss.dazu[p]} Punkte`) : st.dran === p && s.denkt ? 'überlegt …' : s.tat;
         extra += `<div class="mitspieler${!auf && st.dran === p ? ' dran' : ''}${p === 3 ? ' rechts' : ''}" style="left:${x}px;top:${y}px">
           <span class="avatar" style="--farbe:${G.farbe}">${G.symbol}</span><span><b>${G.name}</b> <span class="stand">${s.punkte} P.</span><small>${text || '&nbsp;'}</small></span></div>`;
       });
-      const mau = eigene.h.length === 1 ? 'Mau!' : `${eigene.h.length} Karten`;
-      extra += `<div class="blatt-info${dran() ? ' dran' : ''}${auf ? (st.schluss.wer ? ' verloren' : ' sieg') : ''}" style="left:${b / 2}px;top:${yHand - 38}px;padding-left:12px"><b>${dran() ? 'Du bist dran' : 'Du'}</b><span>${auf ? (st.schluss.wer ? `+${st.schluss.dazu[0]} Punkte` : 'Mau-Mau!') : mau}</span></div>`;
+      const platz = platzVon(0), mau = platz ? `${platz}. Platz${auf ? `, +${st.schluss.dazu[0]}` : ''}` : eigene.h.length === 1 ? 'Mau!' : `${eigene.h.length} Karten`;
+      extra += `<div class="blatt-info${dran() ? ' dran' : ''}${auf ? ((bisLetzter(st) ? platz === st.spieler.length : st.schluss.wer) ? ' verloren' : ' sieg') : ''}" style="left:${b / 2}px;top:${yHand - 38}px;padding-left:12px"><b>${dran() ? 'Du bist dran' : 'Du'}</b><span>${auf && !platz ? (st.schluss.wer ? `+${st.schluss.dazu[0]} Punkte` : 'Mau-Mau!') : mau}</span></div>`;
       const neben = xAblage + w + (eng ? w * 0.45 : 70), mitteY = yMitte + w * HOEHE / 2;
       if (st.wunsch !== null && !auf) extra += `<div class="summe wunsch" style="left:${neben}px;top:${mitteY}px">${zeichen(st.wunsch, 30)}</div>`;
       if (st.strafe) extra += `<div class="summe wunsch" style="left:${neben}px;top:${mitteY}px">+${st.strafe}</div>`;
@@ -301,6 +322,7 @@ export default {
       k.werte([['Punkte', eigene.punkte], ['Runde', st.runde]]);
       k.tippMoeglich(dran() && !k.lernt && k.einst.stufe < 3);
       if (auf) k.knoepfe(k.lernt ? [] : [{ id: 'weiter', text: vorbei(st) ? 'Zum Ergebnis' : 'Nächste Runde', haupt: true }]);
+      else if (!eigene.h.length) k.knoepfe([{ id: 'eilig', text: 'Schnell zu Ende spielen', aus: eilig }]);
       else if (wuenscht !== null) k.knoepfe(FARBEN.map((f, i) => ({ id: `f${i}`, html: `${zeichen(i, 26)} ${f.name}`, klasse: 'gross farbwahl' })));
       else {
         const zieh = { id: 'ziehen', text: st.strafe && dran() ? `${st.strafe} Karten ziehen` : 'Karte ziehen', aus: !dran() || st.gezogen };
@@ -318,7 +340,9 @@ export default {
       const rest = st.spieler[p].h.length, neben = naechster(st, p);
       k.klinge(a.art === 'leg' ? 'legen' : 'karte');
       if (a.art === 'leg' && st.phase === 'spiel') {
-        if (rest === 1) { k.klinge('ablage'); k.melde(p ? `${wer(p)}: Mau!` : 'Mau!', p ? 'Nur noch eine Karte.' : 'Nur noch eine Karte, gleich hast du es.', 1.5); }
+        const aussetzen = wert(a.karte) === st.regeln.aussetzen && neben === 0 ? 'Du setzt aus.' : '';
+        if (!rest) { k.klinge(p ? 'ablage' : 'gewinn'); if (!eilig) k.melde(p ? `${wer(p)}: Mau-Mau!` : 'Mau-Mau!', `Platz ${st.fertig.length}. ${aussetzen || (p ? '' : 'Die anderen spielen weiter.')}`, 1.8); }
+        else if (rest === 1) { k.klinge('ablage'); k.melde(p ? `${wer(p)}: Mau!` : 'Mau!', p ? 'Nur noch eine Karte.' : 'Nur noch eine Karte, gleich hast du es.', 1.5); }
         else if (wert(a.karte) === st.regeln.aussetzen && neben === 0) k.melde('Du setzt aus', `${wer(p)} legt ${kartenName(a.karte)}.`, 1.5);
         else if (st.wunsch !== null) k.melde(`${wer(p)} ${p ? 'wünscht sich' : 'wünschst dir'} ${FARBEN[st.wunsch].name}`, '', 1.5);
       } else if (a.art === 'ziehen' && !p && !strafe && !st.gezogen) k.melde('Passt leider nicht', '', 1.1);
@@ -330,6 +354,11 @@ export default {
 
     function zeigeSchluss(klang = false) {
       const { wer: held } = st.schluss, ende = vorbei(st);
+      if (bisLetzter(st)) {
+        hinweis = `${st.fertig.map((p, i) => `<b>${i + 1}.</b> ${wer(p)}`).join(' &nbsp; ')}${ende ? `<br>${ZIEL} Punkte sind erreicht, das Spiel ist zu Ende.` : ''}`;
+        if (klang) k.klinge(st.fertig.at(-1) ? 'gewinn' : 'nein');
+        return;
+      }
       hinweis = `<b>Mau-Mau!</b> ${held ? `${wer(held)} ist fertig.` : 'Du bist alle Karten los.'}${ende ? ` Jemand hat ${GRENZE} Punkte erreicht, das Spiel ist zu Ende.` : ''}`;
       if (klang) k.klinge(held ? 'nein' : 'gewinn');
     }
@@ -345,7 +374,7 @@ export default {
         uhr = 0;
         if (!k.laeuft()) return;                     // Pause: geht in groesse() weiter
         fuehreAus(k.lernt ? st.drehbuch.shift() : denke(sichtVon(st, st.dran), k.einst.stufe));
-      }, k.lernt ? 1100 : 1300);
+      }, k.lernt ? 1100 : eilig ? 90 : st.spieler[0].h.length ? 1300 : 900);
     }
 
     function mach(a) {
@@ -379,7 +408,8 @@ export default {
         if (!k.lernt) { hinweis = warumNicht(id); zeichne(); }
         return;
       }
-      if (istBube(id) && st.spieler[0].h.length > 1) {
+      // Auch der letzte Bube wünscht noch etwas, wenn danach weitergespielt wird
+      if (istBube(id) && (st.spieler[0].h.length > 1 || (bisLetzter(st) && st.spieler.filter((s) => s.h.length).length > 2))) {
         if (wuenscht === id) { if (!k.lernt) { wuenscht = null; zeichne(); } return; }
         if (!k.darf({ art: 'bube', karte: id })) return;
         wuenscht = id;
@@ -396,6 +426,7 @@ export default {
       teileAus(st);
       hinweis = '';
       wuenscht = null;
+      eilig = false;
       k.tisch.leer();
       k.klinge('mischen');
       zeichne({ austeilen: true });
@@ -404,13 +435,13 @@ export default {
     }
 
     function schluss() {
-      const p = st.spieler.map((s) => s.punkte), runden = st.runde, platz = 1 + p.filter((x) => x < p[0]).length, sieg = platz === 1;
+      const p = st.spieler.map((s) => s.punkte), runden = st.runde, viel = bisLetzter(st), platz = 1 + p.filter((x) => (viel ? x > p[0] : x < p[0])).length, sieg = platz === 1;
       k.vergiss();
       st = null;
       k.klinge(sieg ? 'sieg' : 'verloren');
       k.ende({
         sieg, titel: sieg ? 'Du hast gewonnen!' : `Platz ${platz} von ${p.length}`, sterne: sieg ? k.einst.stufe : 0,
-        text: p.map((x, i) => [x, wer(i)]).sort((x, y) => x[0] - y[0]).map(([x, n]) => `${n}: ${x}`).join(' · '),
+        text: p.map((x, i) => [x, wer(i)]).sort((x, y) => (viel ? y[0] - x[0] : x[0] - y[0])).map(([x, n]) => `${n}: ${x}`).join(' · '),
         zahlen: [[p[0], 'Punkte'], [runden, runden === 1 ? 'Runde' : 'Runden']],
       });
     }
@@ -424,6 +455,7 @@ export default {
         k.tisch.leer();
         st = JSON.parse(JSON.stringify(daten.st));
         wuenscht = null;
+        eilig = false;
         hinweis = '';
         if (st.phase === 'runde') zeigeSchluss();
         zeichne({ sofort: true });
@@ -443,14 +475,14 @@ export default {
         wuenscht = null;
         if (a.art === 'leg') {
           const w = wert(a.karte), nah = GEGNER[0].name;
-          const warum = a.wunsch !== undefined && st.spieler[0].h.length > 1 ? `und wünsch dir ${FARBEN[a.wunsch].name}` : w === 7 ? `dann muss ${nah} ziehen` : w === st.regeln.aussetzen ? `dann setzt ${nah} aus` : 'das passt gut';
+          const warum = a.wunsch !== undefined && (st.spieler[0].h.length > 1 || bisLetzter(st)) ? `und wünsch dir ${FARBEN[a.wunsch].name}` : w === 7 ? `dann muss ${nah} ziehen` : w === st.regeln.aussetzen ? `dann setzt ${nah} aus` : 'das passt gut';
           hinweis = `<b>${kartenName(a.karte)}</b> legen, ${warum}`;
         } else hinweis = a.art === 'ziehen' ? (st.strafe ? '<b>Ziehen:</b> Daran führt kein Weg vorbei.' : '<b>Ziehen:</b> Keine Karte passt.') : '<b>Weiter</b>';
         zeichne();
         k.tisch.leuchte([a.art === 'leg' ? a.karte : st.stapel[st.stapel.length - 1]]);
       },
       knopf: (id) => {
-        if (id[0] !== 'f') mach({ art: id });
+        if (id === 'eilig') { if (!st || eilig) return; eilig = true; k.klinge('klick'); zeichne(); weiterMachen(); } else if (id[0] !== 'f') mach({ art: id });
         else if (wuenscht !== null) mach({ art: 'leg', karte: wuenscht, wunsch: Number(id[1]) });
       },
       tippe(id) {
