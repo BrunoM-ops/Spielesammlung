@@ -174,6 +174,22 @@ button:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
   .seite { gap: 8px; }
 }
 
+/* Handy hochkant: schmale Kästen, damit der Schacht möglichst groß wird */
+@media (max-width: 600px) and (orientation: portrait) {
+  body { grid-template-columns: minmax(0, 1fr); }
+  .buehne { grid-template-columns: 74px minmax(0, 1fr) 74px; gap: 6px; padding: 4px 6px 8px; }
+  .schacht-rahmen { width: 100%; max-width: none; aspect-ratio: auto; }
+  .kasten { padding: 6px; }
+  .kasten h2 { font-size: 10px; letter-spacing: 0; overflow-wrap: anywhere; }
+  .kasten.rekord, .spieler { display: none; }
+  .werte dl { grid-template-columns: 1fr; gap: 0; }
+  .werte dt { font-size: 11px; }
+  .touch { gap: 8px; padding: 0 8px 12px; }
+  .touch .gruppe { gap: 4px; }
+  .tk { width: 50px; height: 50px; }
+  .tk.klein { width: 42px; height: 42px; }
+}
+
 /* ---------- Bildschirme (Einstellungen, Pause, Ende) ---------- */
 .ebene {
   position: fixed; inset: 0; z-index: 10;

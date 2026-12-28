@@ -10,9 +10,13 @@
 //    Vollbild immer (jede Seite ist neu). Die erste Berührung auf der
 //    neuen Seite holt es zurück. Ganz ohne Unterbrechung geht das nur
 //    als App auf dem Home-Bildschirm bzw. später mit der App-Hülle.
-//  - Der Knopf schaltet um. Wer ihn zum Beenden antippt, schaltet das
-//    automatische Vollbild ab (wird gemerkt); erneutes Antippen schaltet
-//    es wieder an.
+//  - Der Knopf schaltet um und zeigt mit seinem Bild, was passiert.
+//    Wer ihn zum Beenden antippt, schaltet das automatische Vollbild ab
+//    (wird gemerkt); erneutes Antippen schaltet es wieder an.
+//  - Verlässt man das Vollbild anders (Wischen, Esc), bleibt es aus, bis
+//    man den Knopf antippt oder die App neu öffnet.
+//  - Ist der Knopf gerade nicht zu sehen (weggescrollt, verdeckt), springt
+//    ein kleiner Ersatzknopf oben rechts ein.
 //  - Ist die Sammlung als App auf dem Home-Bildschirm gestartet, läuft
 //    sie schon im Vollbild: dann wird der Knopf versteckt.
 //  - Kann der Browser kein Vollbild (z. B. iPhone-Safari), wird der
@@ -55,35 +59,46 @@ function merken(wert) {
 }
 // Ohne gespeicherte Wahl gilt: Vollbild an.
 const gemerkt = () => { try { return localStorage.getItem(SCHLUESSEL) !== '0'; } catch { return true; } };
+// Mit Geste oder Esc verlassen: Bis zum nächsten Öffnen nicht von allein zurückholen
+const PAUSE = 'spielesammlung.vollbildPause';
+const pausiert = () => { try { return sessionStorage.getItem(PAUSE) === '1'; } catch { return false; } };
+function pausiere(ja) { try { if (ja) sessionStorage.setItem(PAUSE, '1'); else sessionStorage.removeItem(PAUSE); } catch { /* egal */ } }
+const PFEILE = { an: 'M4 9 V4 h5 M15 4 h5 v5 M20 15 v5 h-5 M9 20 H4 v-5', aus: 'M9 4 v5 H4 M20 9 h-5 V4 M15 20 v-5 h5 M4 15 h5 v5' };
 const HINWEIS = 'spielesammlung.v1._vollbild_hinweis';
 
 export function richteVollbildEin(knopf) {
   if (!knopf) return;
   if (alsApp() || !kann()) { knopf.hidden = true; return; }
 
+  const ersatz = baueErsatz(knopf);
   const zeige = () => {
     const ist = !!element();
     knopf.setAttribute('aria-pressed', String(ist));
-    knopf.title = ist ? 'Vollbild beenden' : 'Vollbild';
+    for (const b of [knopf, ersatz]) {
+      b.title = ist ? 'Vollbild beenden' : 'Vollbild';
+      b.setAttribute('aria-label', b.title);
+      const bilder = b.querySelectorAll('svg');       // manche Module bringen beide Bilder selbst mit
+      if (bilder.length === 1) bilder[0].querySelector('path').setAttribute('d', ist ? PFEILE.aus : PFEILE.an);
+    }
   };
 
   knopf.addEventListener('click', () => {
     if (element()) { merken(false); aus(); return; }
     merken(true);
+    pausiere(false);
     an();
     if (istIOS() && !hinweisGezeigt()) zeigeAppHinweis();
   });
-  // Fehlt das Vollbild (neue Seite, Wischgeste, Esc), kommt es bei der
-  // nächsten Berührung zurück. Nur der Knopf schaltet es dauerhaft aus.
+  // Beim Öffnen kommt das Vollbild mit der ersten Berührung.
   // Safari zählt erst das Loslassen des Fingers als Berührung, darum
   // pointerup/click statt pointerdown.
   let wartet = false;
   const wieder = (e) => {
     if (!wartet) return;
-    if (element() || !gemerkt()) { scharf(false); return; }
-    if (e.target === knopf || knopf.contains(e.target)) return;
+    if (element() || !gemerkt() || pausiert()) { scharf(false); return; }
+    if (e.target === knopf || knopf.contains(e.target) || ersatz.contains(e.target)) return;
     scharf(false);
-    an().then(() => { if (!element() && gemerkt()) scharf(true); });
+    an().then(() => { if (!element() && gemerkt() && !pausiert()) scharf(true); });
   };
   function scharf(ja) {
     wartet = ja;
@@ -93,7 +108,7 @@ export function richteVollbildEin(knopf) {
   }
   const geaendert = () => {
     zeige();
-    if (!element() && gemerkt()) scharf(true);
+    if (element()) scharf(false); else pausiere(true);
   };
   doc.addEventListener('fullscreenchange', geaendert);
   doc.addEventListener('webkitfullscreenchange', geaendert);
@@ -104,8 +119,22 @@ export function richteVollbildEin(knopf) {
       doc.removeEventListener('webkitfullscreenchange', geaendert);
     });
   }
-  if (gemerkt()) scharf(true);
+  if (gemerkt() && !pausiert() && !element()) scharf(true);
   zeige();
+}
+
+/** Ersatzknopf, der nur erscheint, solange der eigentliche Knopf nicht zu sehen ist. */
+function baueErsatz(knopf) {
+  const ersatz = document.createElement('button');
+  ersatz.type = 'button';
+  ersatz.hidden = true;
+  ersatz.className = 'vollbild-ersatz';
+  ersatz.style.cssText = 'position:fixed;z-index:40;top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 8px);width:44px;height:44px;padding:0;border:0;border-radius:50%;background:rgba(30,26,45,.72);color:#fff;cursor:pointer;';
+  ersatz.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" style="display:block;margin:auto" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path/></svg>';
+  ersatz.addEventListener('click', () => knopf.click());
+  document.body.append(ersatz);
+  new IntersectionObserver(([e]) => { ersatz.style.display = (ersatz.hidden = e.intersectionRatio >= 0.6) ? 'none' : 'block'; }, { threshold: [0, 0.6, 1] }).observe(knopf);
+  return ersatz;
 }
 
 function hinweisGezeigt() {

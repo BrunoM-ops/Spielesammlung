@@ -137,7 +137,7 @@ body.optik-dos .avatar { border-radius: 0; background: #555; }
 @media (max-width: 720px) {
   .hud { gap: 5px; }
   .schild .name, .schild small { display: none; }
-  body.im-spiel .optik-wahl, body.im-spiel #vollbild { display: none; }
+  body.im-spiel .optik-wahl { display: none; }
 }
 
 /* ---------- Kurze Meldung („Lea ist dran“, „TOR!“) ---------- */

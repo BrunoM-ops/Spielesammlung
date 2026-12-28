@@ -141,6 +141,20 @@ body.optik-dos .summe, body.optik-dos .blatt-info { border-radius: 0; }
 body.optik-dos .mini img, body.optik-dos .spielkachel .mini img { image-rendering: pixelated; border-radius: 0; filter: none; transform: none; margin: 0 -14px; }
 .karte:not(.breit) > .mini { height: 92px; margin-bottom: 8px; }
 .karte:not(.breit) > .mini img { width: 60px; height: 84px; margin: 0 -14px; }
+.spielkachel { position: relative; }
+.spielkachel .stern { position: absolute; top: 6px; right: 12px; font-size: 28px; line-height: 1; font-style: normal; opacity: .4; }
+.spielkachel[aria-pressed='true'] .stern { opacity: 1; color: #f0a500; }
+.spielkachel[aria-pressed='false'] > :not(.stern) { opacity: .5; }
+.karte .weitere { margin: 14px 0 0; }
+@media (max-width: 600px) {
+  /* Handy: Kacheln werden flache Zeilen */
+  .spielwahl { grid-template-columns: 1fr; gap: 8px; }
+  .spielkachel { grid-template-columns: 92px 1fr; justify-items: start; text-align: left; padding: 6px 12px; column-gap: 12px; }
+  .spielkachel .mini { grid-row: 1 / 4; height: 62px; padding-top: 2px; justify-self: center; }
+  .spielkachel .mini img { width: 40px; height: 56px; margin: 0 -9px; }
+  .spielkachel b { font-size: 18px; margin-top: 2px; }
+  .spielkachel small { min-height: 0; }
+}
 .karte .bald { font-size: 14px; margin: 4px 0 0; }
 
 /* ---------- Hausregeln ---------- */
@@ -172,7 +186,6 @@ body.optik-dos .lehrer img { image-rendering: pixelated; border-radius: 0; }
   .leiste .gross { padding: 4px 10px; font-size: 15px; }
   .jeton.riesig { width: 46px; height: 46px; }
   .schild .name { display: none; }
-  .spielwahl { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
   .lehrer img { display: none; }
   .lehrer p { font-size: 15px; }
 }
@@ -214,3 +227,20 @@ body.optik-edel .mitspieler.dran em { color: #a01f28; }
 body.optik-dos .mitspieler em { color: #ff5555; }
 body.optik-dos .mitspieler.dran em { color: #aa0000; }
 @media (max-width: 720px) { .mitspieler { font-size: 13px; padding: 2px 6px; } .mitspieler .avatar { display: none; } }
+@media (max-width: 600px) {
+  .mitspieler small { max-width: 25vw; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+  .leiste { padding: 0 6px; }
+  .leiste .gross { padding: 4px 8px; font-size: 14px; line-height: 1.15; }
+  .blatt-info { font-size: 14px; max-width: 96vw; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* ---------- Handy quer: zu niedrig für den Kartentisch ---------- */
+.dreh-hinweis { display: none; }
+@media (orientation: landscape) and (max-height: 430px) {
+  .dreh-hinweis {
+    position: fixed; z-index: 9; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 20px;
+    border: 0; background: var(--flaeche); color: var(--text); font: inherit; font-size: 22px; font-weight: 800;
+  }
+  .dreh-hinweis small { font-size: 15px; opacity: .7; }
+  .dreh-hinweis[hidden], body:has(.ebene:not([hidden])) .dreh-hinweis { display: none; }
+}

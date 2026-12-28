@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v48';
+const VERSION = 'v49';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -16,6 +16,7 @@ const DATEIEN = [
   'index.html',
   'manifest.webmanifest',
   'css/mantel.css',
+  'css/handy.css',
   'css/statistik.css',
   'js/app.js',
   'js/modules.js',
@@ -29,6 +30,7 @@ const DATEIEN = [
   'js/unterbrechung.js',
   'js/spielrahmen.js',
   'js/hausknopf.js',
+  'js/kopfzeile.js',
   'js/zeiterfassung.js',
   'js/statistik.js',
   'js/statistikansicht.js',

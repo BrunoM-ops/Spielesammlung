@@ -14,17 +14,20 @@
 //  dann nichts verloren, wenn iPadOS die Seite später beendet.
 //
 //  Nebenbei startet hier die Zeiterfassung für die Statistik. Ein Modul
-//  mit Haus-Knopf wird dadurch automatisch mitgezählt.
+//  mit Haus-Knopf wird dadurch automatisch mitgezählt. Auch die gemeinsame
+//  Kopfzeile (Vollbild-Knopf, Handy) kommt von hier, siehe kopfzeile.js.
 // ============================================================
 
 import { zurueckZumMantel } from './launch.js';
 import { starteZeiterfassung } from './zeiterfassung.js';
+import { richteKopfzeileEin } from './kopfzeile.js';
 
 export const HAUS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5 L12 4 l8.5 7.5"/><path d="M6 10 v9.5 h4.5 v-5.5 h3 v5.5 H18 V10"/></svg>';
 
 export function richteHausknopfEin(knopf, { speichern = () => {}, vorVerlassen = () => {} } = {}) {
   const sicher = (fn) => { try { fn(); } catch (e) { console.warn(e); } };
   sicher(starteZeiterfassung);
+  sicher(richteKopfzeileEin);
   const zurSammlung = () => {
     sicher(speichern);
     sicher(vorVerlassen);

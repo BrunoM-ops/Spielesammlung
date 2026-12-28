@@ -35,15 +35,17 @@ body {
 
 button { font: inherit; color: inherit; }
 
-/* ---------- Kopfzeile ---------- */
+/* ---------- Kopfzeile (bleibt beim Scrollen stehen) ---------- */
 .kopf {
+  position: sticky; top: 0; z-index: 5;
+  background: var(--hintergrund);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   max-width: 1040px;
   margin: 0 auto;
-  padding: 20px 24px 8px;
+  padding: 14px 24px 10px;
 }
 
 .marke { display: flex; align-items: center; gap: 12px; }
@@ -82,10 +84,11 @@ button { font: inherit; color: inherit; }
 }
 
 @media (max-width: 560px) {
-  .kopf, main { padding-left: 16px; padding-right: 16px; }
+  .kopf, main { padding-left: 14px; padding-right: 14px; }
+  .kopf { gap: 8px; }
+  .kopf-rechts { flex: 1; justify-content: flex-end; gap: 7px; }
   .ansicht-wahl span { display: none; }
   .ansicht-wahl button { padding: 0 10px; }
-  .marke h1 { font-size: 20px; }
   .logo { width: 38px; height: 38px; }
   main.ansicht-kacheln .gitter { grid-template-columns: repeat(2, 1fr); gap: 12px; }
   main.ansicht-kacheln .eintrag { padding: 14px; }
@@ -130,6 +133,27 @@ main {
 
 .name { font-weight: 800; }
 .info { color: var(--text-leise); }
+
+@media (max-width: 800px) { .marke h1 { display: none; } }
+
+/* ---------- Favoriten ---------- */
+.abschnitt-kopf { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.mehr-knopf {
+  min-height: 40px; padding: 0 16px; margin-bottom: 6px;
+  border: 0; border-radius: 12px;
+  background: var(--knopf-bg); color: var(--text);
+  font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.mehr-knopf.fertig { background: var(--akzent); color: #fff; }
+.mehr-knopf.weitere { display: block; width: 100%; min-height: 52px; margin-top: 22px; }
+.mehr-knopf:focus { outline: none; }
+.mehr-knopf:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
+.favoriten-hilfe { margin: 14px 4px 0; font-size: 17px; font-weight: 700; }
+.eintrag { position: relative; }
+.stern { font-size: 28px; line-height: 1; color: #c4bdb0; }
+.eintrag[aria-pressed="true"] .stern { color: #f0a500; }
+.ansicht-kacheln .stern { position: absolute; top: 14px; right: 16px; }
+.eintrag[aria-pressed="false"] .icon { opacity: .55; }
 
 /* ---------- Ansicht: Kacheln ---------- */
 .ansicht-kacheln .gitter {
