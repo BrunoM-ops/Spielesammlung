@@ -223,6 +223,8 @@ button:focus-visible { outline: 3px solid #ffb627; outline-offset: 3px; }
 @keyframes leuchten { 0% { box-shadow: 0 0 0 0 rgba(47, 125, 224, .8); } 100% { box-shadow: 0 0 0 18px rgba(47, 125, 224, 0); } }
 .herzen { color: #e8463b; font-size: 22px; letter-spacing: 2px; }
 .herzen .leer { color: #d9d3e0; }
+/* Halbes Herz: linke Hälfte blassrot, rechte Hälfte grau – zählt erst, wenn es voll ist */
+.herzen .halb { background: linear-gradient(90deg, #f4a0a8 50%, #d9d3e0 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* Spielmodus-Wahl */
 .modus-wahl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }

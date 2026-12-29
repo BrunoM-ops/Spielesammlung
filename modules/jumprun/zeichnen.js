@@ -118,6 +118,12 @@ export function gegenstand(ctx, art, x, y, t) {
     kreis(ctx, -10, 0, 5, '#f2c230');
   } else if (art === 'bonus') {
     muenze(ctx, 0, 0, t, 1.3);
+  } else if (art === 'halbherz') {
+    const herzPfad = () => { ctx.beginPath(); ctx.moveTo(0, 16); ctx.bezierCurveTo(-25, 0, -18, -20, 0, -9); ctx.bezierCurveTo(18, -20, 25, 0, 0, 16); ctx.closePath(); };
+    herzPfad(); ctx.fillStyle = '#efe9f2'; ctx.fill();
+    ctx.save(); herzPfad(); ctx.clip(); ctx.fillStyle = '#f4a0a8'; ctx.fillRect(-30, -30, 30, 60); ctx.restore();
+    herzPfad(); ctx.lineWidth = 3; ctx.strokeStyle = UMRISS; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(0, 16); ctx.setLineDash([4, 3]); ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
   }
   ctx.restore();
 }
