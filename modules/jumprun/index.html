@@ -32,7 +32,7 @@
     </button>
   </header>
 
-  <!-- Waffe wechseln (oben in der Mitte, nur mit Rüstung und Bogen) -->
+  <!-- Waffe wechseln (oben in der Mitte, nur mit Rüstung und Bogen; auf dem iPad stattdessen der runde Knopf über Springen) -->
   <button type="button" class="wechsel-knopf" id="wechsel-knopf" hidden aria-label="Waffe wechseln">
     <span class="w-schwert">🗡️ Schwert</span><span class="w-pfeil">⇄</span><span class="w-bogen">🏹 Bogen</span>
   </button>
@@ -45,6 +45,9 @@
       <span class="punkt" id="steuerkreuz-punkt"></span>
     </div>
     <div class="aktionen">
+      <button type="button" class="aktion wechsel" id="knopf-wechsel" hidden aria-label="Waffe wechseln">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8 h14 M15 4 l4 4 l-4 4 M20 16 H6 M9 12 l-4 4 l4 4"/></svg>
+      </button>
       <button type="button" class="aktion extra" id="knopf-extra" aria-label="Schwert oder Pfeil"></button>
       <button type="button" class="aktion sprung" id="knopf-sprung" aria-label="Springen">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19 V6 M6 11 l6 -6 l6 6"/></svg>

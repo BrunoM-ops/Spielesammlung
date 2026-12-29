@@ -82,12 +82,14 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
     return;
   }
 
-  // Schild: hoch = über den Kopf, runter = nach vorn (in die Hocke)
+  // Schild nur mit dem Schwert: hoch = über den Kopf, runter = nach vorn (in die Hocke).
+  // Mit dem Bogen heißt hoch: nach oben zielen (dafür kein Schild).
   h.schild = null;
-  if (h.ruestung) {
+  h.zieltHoch = false;
+  if (h.ruestung && h.waffe === 'schwert') {
     if (steuer.gedrueckt('hoch')) h.schild = 'oben';
     else if (steuer.gedrueckt('runter')) h.schild = 'vorn';
-  }
+  } else if (h.waffe === 'bogen' && h.bogen > 0 && steuer.gedrueckt('hoch')) h.zieltHoch = true;
 
   // Laufen
   let richtung = (steuer.gedrueckt('rechts') ? 1 : 0) - (steuer.gedrueckt('links') ? 1 : 0);
@@ -191,10 +193,14 @@ export function angreifen(h, spiel) {
   if (spiel.pfeile.length >= max) return;
   h.schussPause = 0.28;
   h.schuss = 0.2;
-  const x = h.x + h.w / 2 + h.blick * 20, y = h.y + 26;
   const winkel = h.bogen === 2 ? [0, -0.26, 0.26] : [0];
-  for (const w of winkel) {
-    spiel.pfeile.push({ x, y, vx: Math.cos(w) * 720 * h.blick, vy: Math.sin(w) * 720, w: 30, h: 8, leben: 1.25, gold: h.bogen === 2 });
+  if (h.zieltHoch) {
+    // Nach oben: gerade hoch, beim Dreifachpfeil zusätzlich leicht schräg links und rechts
+    const x = h.x + h.w / 2 + h.blick * 4, y = h.y - 6;
+    for (const w of winkel) spiel.pfeile.push({ x, y, vx: Math.sin(w) * 720, vy: -Math.cos(w) * 720, leben: 1.25, gold: h.bogen === 2 });
+  } else {
+    const x = h.x + h.w / 2 + h.blick * 20, y = h.y + 26;
+    for (const w of winkel) spiel.pfeile.push({ x, y, vx: Math.cos(w) * 720 * h.blick, vy: Math.sin(w) * 720, leben: 1.25, gold: h.bogen === 2 });
   }
   spiel.klang('pfeil');
   verbrauche(h, 'bogen', spiel.uhr());
@@ -320,6 +326,9 @@ function haltung(h, zeit) {
     p.arm[0] = { b: 2.7 - t * 3.0, e: 0.1 };
     p.neigung = 0.15;
     p.mund = 'offen';
+  } else if (h.zieltHoch) {
+    p.arm[0] = { b: 3.05, e: 0 };
+    p.arm[1] = { b: 2.6, e: 0.5 };
   } else if (h.schuss > 0) {
     p.arm[0] = { b: 1.57, e: 0 };
     p.arm[1] = { b: 1.3, e: 0.9 };
@@ -492,7 +501,13 @@ export function zeichneJunge(ctx, h, p, zeit) {
     glied(ctx, av.hx, av.hy, sx, sy, 5, klingenFarbe(h, [232, 237, 243]));
     glied(ctx, av.hx - Math.cos(w) * 6, av.hy + Math.sin(w) * 6, av.hx + Math.cos(w) * 6, av.hy - Math.sin(w) * 6, 4, '#ffc928');
   }
-  if (h.schuss > 0 && B >= 1) {
+  if (h.zieltHoch && B >= 1) {
+    // Bogen über dem Kopf, Sehne nach unten
+    for (const [lw, farbe] of [[6, UMRISS], [3.5, bogenFarbe(h, B)]]) {
+      ctx.lineWidth = lw; ctx.strokeStyle = farbe; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(av.hx, av.hy + 10, 17, -Math.PI / 2 - 1.1, -Math.PI / 2 + 1.1); ctx.stroke();
+    }
+  } else if (h.schuss > 0 && B >= 1) {
     ctx.lineWidth = 6; ctx.strokeStyle = UMRISS; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(av.hx - 10, av.hy, 17, -1.1, 1.1); ctx.stroke();
     ctx.lineWidth = 3.5; ctx.strokeStyle = bogenFarbe(h, B);
@@ -601,11 +616,12 @@ function zeichneKopf(ctx, h, p, kx, ky, zeit) {
 
 /** Pfeile des Helden. */
 export function zeichnePfeil(ctx, pf) {
-  pfeilForm(ctx, pf.x - (pf.vx > 0 ? 30 : -30) * 0.5, pf.y, Math.atan2(pf.vy, pf.vx), pf.gold ? '#f2c230' : '#a9672e', pf.gold ? '#3aa0e8' : '#e8463b', 26);
+  const v = Math.hypot(pf.vx, pf.vy) || 1;
+  pfeilForm(ctx, pf.x - (pf.vx / v) * 15, pf.y - (pf.vy / v) * 15, Math.atan2(pf.vy, pf.vx), pf.gold ? '#f2c230' : '#a9672e', pf.gold ? '#3aa0e8' : '#e8463b', 26);
 }
 
 export const HELD_TIPPS = {
-  1: { titel: 'Rüstung', text: 'Helm, Panzer, Schild und Schwert. <b>Extra-Taste</b> = Schwert: 3 schnelle Schläge, dann 1,5 Sekunden Pause (die Punkte über Theos Kopf zeigen es). <b>Hoch</b> halten = Schild über den Kopf, <b>Runter</b> halten = Schild nach vorn, dabei kannst du langsam kriechen. Zerschlägt Ziegel von unten – manchmal ist etwas darunter versteckt.' },
-  2: { titel: 'Bogen', text: 'Pfeile fliegen geradeaus. Mit dem <b>Wechseln-Knopf</b> oben in der Mitte wählst du zwischen Schwert und Bogen. Solange du Herzen hast, kostet ein Treffer nur ein Herz. Sind alle Herzen weg, verlierst du das, was du gerade benutzt, und wechselst automatisch aufs andere.' },
-  3: { titel: 'Dreifachpfeil', text: 'Jetzt fliegen drei Pfeile: geradeaus, schräg nach oben und schräg nach unten. So triffst du auch Gegner eine Etage höher oder tiefer.' },
+  1: { titel: 'Rüstung', text: 'Helm, Panzer, Schild und Schwert. <b>Extra-Taste</b> = Schwert: 3 schnelle Schläge, dann 1,5 Sekunden Pause (die Punkte über Theos Kopf zeigen es). Das Schild hast du nur, solange du das Schwert benutzt: <b>Hoch</b> halten = Schild über den Kopf, <b>Runter</b> halten = Schild nach vorn, dabei kannst du langsam kriechen. Zerschlägt Ziegel von unten – manchmal ist etwas darunter versteckt.' },
+  2: { titel: 'Bogen', text: 'Pfeile fliegen geradeaus. <b>Hoch</b> halten und schießen = Pfeil fliegt nach oben (dafür hast du mit dem Bogen kein Schild). Mit dem <b>Wechseln-Knopf</b> (auf dem iPad über dem Springen-Knopf, sonst Taste C) wählst du zwischen Schwert und Bogen. Solange du Herzen hast, kostet ein Treffer nur ein Herz. Sind alle Herzen weg, verlierst du das, was du gerade benutzt, und wechselst automatisch aufs andere.' },
+  3: { titel: 'Dreifachpfeil', text: 'Jetzt fliegen drei Pfeile: geradeaus, schräg nach oben und schräg nach unten. So triffst du auch Gegner eine Etage höher oder tiefer. Mit <b>Hoch</b> fliegen alle drei nach oben.' },
 };

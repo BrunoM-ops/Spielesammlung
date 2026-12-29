@@ -113,6 +113,9 @@ button:focus-visible { outline: 3px solid #ffb627; outline-offset: 3px; }
 .aktion.sprung { right: 0; bottom: 6px; width: 112px; height: 112px; background: #ffb627; }
 .aktion.extra { left: 0; top: 0; width: 92px; height: 92px; background: #e8f0ff; }
 .aktion.extra.aus { opacity: .35; }
+.aktion.wechsel { right: 14px; bottom: 132px; width: 84px; height: 84px; background: #e8f0ff; }
+.aktion.wechsel[hidden] { display: none; }
+.aktion.wechsel:active { transform: translateY(4px); box-shadow: 0 1px 0 #2b2338; filter: brightness(.92); }
 .aktion svg { width: 52%; height: 52%; fill: none; stroke: #2b2338; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
 .aktion.gedrueckt { transform: translateY(4px); box-shadow: 0 1px 0 #2b2338; filter: brightness(.92); }
 

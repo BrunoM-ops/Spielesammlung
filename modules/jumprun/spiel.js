@@ -178,6 +178,7 @@ beiUnterbrechung(() => { if (modus === 'spiel') zeigePause(); });
 document.getElementById('pause-knopf').addEventListener('click', () => { if (modus === 'spiel') zeigePause(); });
 document.getElementById('info-knopf').addEventListener('click', () => zeigeLexikon('spiel'));
 document.getElementById('wechsel-knopf').addEventListener('click', waffeWechseln);
+document.getElementById('knopf-wechsel').addEventListener('pointerdown', (e) => { e.preventDefault(); waffeWechseln(); });
 // Ton-Knopf: schaltet Musik und Geräusche zusammen stumm
 const tonKnopf = document.getElementById('ton-knopf');
 function tonAnzeigen() {
@@ -605,14 +606,15 @@ function pfeileSchritt(dt) {
     p.leben -= dt;
     if (p.abgeprallt) p.vy += 1800 * dt;
     p.x += p.vx * dt; p.y += p.vy * dt;
-    const spitzeX = p.x + Math.sign(p.vx) * 14;
-    if (p.leben <= 0 || istFest(feld(welt, Math.floor(spitzeX / T), Math.floor(p.y / T)))) {
-      if (p.leben > 0) funken(spitzeX, p.y);
+    const v = Math.hypot(p.vx, p.vy) || 1;
+    const spitzeX = p.x + (p.vx / v) * 14, spitzeY = p.y + (p.vy / v) * 14;
+    if (p.leben <= 0 || istFest(feld(welt, Math.floor(spitzeX / T), Math.floor(spitzeY / T)))) {
+      if (p.leben > 0) funken(spitzeX, spitzeY);
       liste.splice(i, 1);
       continue;
     }
     if (p.abgeprallt) continue;
-    const spitze = { x: spitzeX - 8, y: p.y - 6, w: 16, h: 12 };
+    const spitze = { x: spitzeX - 8, y: spitzeY - 8, w: 16, h: 16 };
     let weg = false;
     for (const g of gegner) {
       if (g.weg || g.tot || !g.aktiv || !ueberlappt(spitze, g, -4)) continue;
@@ -620,8 +622,8 @@ function pfeileSchritt(dt) {
       if ((typ.schildVorn && Math.sign(p.vx) === -g.blick) || typ.gepanzert?.(g)) {
         p.abgeprallt = true; p.vx *= -0.35; p.vy = -380;
         spiel.klang('abprall');
-        funken(spitzeX, p.y);
-      } else { besiege(g, Math.sign(p.vx)); weg = true; }
+        funken(spitzeX, spitzeY);
+      } else { besiege(g, Math.sign(p.vx) || spiel.held.blick); weg = true; }
       break;
     }
     if (!weg && boss && bossKoerper(boss) && ueberlappt(spitze, boss, 4)) {
@@ -897,7 +899,10 @@ function hudSetze(id, wert) {
   hudWerte[id] = wert;
   const el = document.getElementById(id);
   if (id === 'wechsel-knopf') {
-    el.hidden = !wert;
+    el.hidden = !wert || istTouch;
+    const rund = document.getElementById('knopf-wechsel');
+    rund.hidden = !wert;
+    rund.dataset.waffe = wert;
     el.dataset.waffe = wert;
     return;
   }
@@ -1078,7 +1083,7 @@ function zeigeHilfe(zurueck = 'titel') {
         <li><b>iPad:</b> links das Steuerkreuz (laufen, Schild hoch/runter), rechts der große Knopf zum Springen und der kleine für Schwert oder Pfeil.</li>
         <li><b>Tastatur:</b> Pfeiltasten laufen, Leertaste springt, X schlägt/schießt, Esc = Pause.</li>
         <li><b>Controller:</b> Steuerkreuz/Stick laufen, A springt, B/X/Y schlägt/schießt, Start = Pause.</li>
-        <li><b>Waffe wechseln:</b> Knopf oben in der Mitte, Taste C/Q oder Controller Y/Schultertaste – sobald du Rüstung und Bogen hast.</li>
+        <li><b>Waffe wechseln:</b> Knopf oben in der Mitte (auf dem iPad über dem Springen-Knopf), Taste C/Q oder Controller Y/Schultertaste – sobald du Rüstung und Bogen hast.</li>
         <li><b>Schwert und Bogen</b> (Normal und Hardcore): 3 schnelle Schläge oder Schüsse, dann 1,5 Sekunden Pause. Wer langsamer kämpft, kann immer weiter. Im leichten Modus gibt es keine Pause.</li>
         <li><b>Doppelsprung:</b> In der Luft nochmal springen – so kommst du an hohe Kisten und Ausrüstung.</li>
         <li><b>Länger drücken</b> = höher springen. Auf Gegner springen und dabei den Sprungknopf halten = extra hoch.</li>
