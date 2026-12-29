@@ -18,7 +18,7 @@ import { erstelleSteuerung } from '../../js/input.js';
 import { profil } from '../../js/profile.js';
 import { richteVollbildEin } from '../../js/vollbild.js';
 import { beiUnterbrechung } from '../../js/unterbrechung.js';
-import { T, DISTEL_INFO, KRISTALL_INFO, HELFER_INFO, FEDER_HOEHE, zeichneFeder, ladeLevel, feld, istFest, zeichneKacheln, zeichneHintergrund, zeichneDeko, zeichneZiel, zeichneHecke } from './welt.js';
+import { T, DISTEL_INFO, KRISTALL_INFO, HELFER_INFO, FEDER_HOEHE, zeichneFeder, ladeLevel, feld, istFest, zeichneKacheln, zeichneHintergrund, zeichneDeko, zeichneZiel, zeichneHecke, zeichneSeil, zeichneScheibe } from './welt.js';
 import { abkuehlungAn, neuerHeld, bewegeHeld, angreifen, schwertBereich, zeichneHeld, zeichneJunge, zeichnePfeil, HELD_TIPPS, STUFEN,
   ausStufe, stufeVon, wechseln, verliereAusruestung, naechsteAusruestung, nimmAusruestung } from './held.js';
 import { GEGNER, BOSS_INFOS, neuerBoss, bewegeBoss, bossOben, bossKoerper, bossGefaehrlich, bossGetroffen, zeichneBoss, zeichneGeschoss, zeichneVorschau, stern } from './gegner.js';
@@ -30,6 +30,7 @@ import LEVEL_2 from './level/level-2.js';
 import LEVEL_3 from './level/level-3.js';
 import LEVEL_4 from './level/level-4.js';
 import LEVEL_5 from './level/level-5.js';
+import LEVEL_6 from './level/level-6.js';
 
 const HELD_NAME = 'Theo';             // Name des Jungen – hier änderbar
 const SCHRITT = 1 / 120;              // Physik rechnet 120-mal pro Sekunde
@@ -42,7 +43,7 @@ const LEVELS = [
   { nummer: 3, welt: 'Wald', name: 'Der Flüsterwald', farbe: '#9fd6a0', def: LEVEL_3 },
   { nummer: 4, welt: 'Wald', name: 'Pilzdorf', farbe: '#c7e6a3', def: LEVEL_4 },
   { nummer: 5, welt: 'Untergrund', name: 'Die Wurzelhöhlen', farbe: '#c9b7a3', def: LEVEL_5 },
-  { nummer: 6, welt: 'Strand', name: 'Sandburg-Strand', farbe: '#ffe7a8' },
+  { nummer: 6, welt: 'Strand', name: 'Sandburg-Strand', farbe: '#ffe7a8', def: LEVEL_6 },
   { nummer: 7, welt: 'Strand', name: 'Die Kokos-Küste', farbe: '#ffd98a' },
   { nummer: 8, welt: 'Unterwasser', name: 'Das Blubbermeer', farbe: '#a8dcf5' },
   { nummer: 9, welt: 'Steine', name: 'Der Klapperberg', farbe: '#cfd3dc' },
@@ -58,6 +59,7 @@ const spieler = profil(start.player);
 const stand = ladeSpielstand(GAME_ID);
 stand.fortschritt.spieler ??= {};
 stand.fortschritt.einstellungen ??= { musik: true, toene: true };
+stand.fortschritt.einstellungen.doppeltaste ??= false;   // eigener Doppelsprung-Knopf auf dem iPad (Standard: aus)
 const mein = (stand.fortschritt.spieler[spieler.id] ??= { freigeschaltet: 1, level: {}, gesehen: [] });
 const einst = stand.fortschritt.einstellungen;
 klang.einstellen({ musik: einst.musik, toene: einst.toene });
@@ -180,6 +182,16 @@ beiUnterbrechung(() => { if (modus === 'spiel') zeigePause(); });
 document.getElementById('pause-knopf').addEventListener('click', () => { if (modus === 'spiel') zeigePause(); });
 document.getElementById('info-knopf').addEventListener('click', () => zeigeLexikon('spiel'));
 document.getElementById('wechsel-knopf').addEventListener('click', waffeWechseln);
+// Doppelsprung-Knopf (im Pause-Menü einschaltbar): wirkt nur in der Luft wie ein zweiter Sprung
+const doppelKnopf = document.getElementById('knopf-doppel');
+const doppelKnopfZeigen = () => { doppelKnopf.hidden = !einst.doppeltaste; };
+doppelKnopf.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); doppelKnopf.setPointerCapture(e.pointerId); doppelKnopf.classList.add('gedrueckt');
+  if (modus === 'spiel' && !spiel.held.amBoden) { steuerung.loslassen('ok'); steuerung.druecke('ok'); }
+});
+for (const art of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  doppelKnopf.addEventListener(art, () => { doppelKnopf.classList.remove('gedrueckt'); steuerung.loslassen('ok'); });
+}
 document.getElementById('knopf-wechsel').addEventListener('pointerdown', (e) => { e.preventDefault(); waffeWechseln(); });
 // Ton-Knopf: schaltet Musik und Geräusche zusammen stumm
 const tonKnopf = document.getElementById('ton-knopf');
@@ -256,6 +268,7 @@ function starteLevel(nr, ausruestung = {}, neuerVersuch = false, zwischen = null
   hudAktualisieren(true);
   document.getElementById('hud').hidden = false;
   document.getElementById('touch').hidden = !istTouch;
+  doppelKnopfZeigen();
   touch.symbol(spiel.held);
 
   modus = 'start';
@@ -292,6 +305,8 @@ function merkeZwischenstand() {
     muenzenWeg: w.muenzen.map((m) => m.weg),
     herzenWeg: w.herzen.map((h) => h.weg),
     herzenListe: w.herzen,
+    seileOffen: w.seile.map((s) => s.offen),
+    scheibenGetroffen: w.scheiben.map((z) => z.getroffen),
     muenzenListe: w.muenzen,
     kisten: [...w.kisten],
   }, spieler.id);
@@ -305,7 +320,9 @@ function setzeFort(d) {
   if (Array.isArray(d.herzenListe)) w.herzen = d.herzenListe;
   else d.herzenWeg?.forEach((weg, i) => { if (w.herzen[i]) w.herzen[i].weg = weg; });
   w.kisten = new Map(d.kisten);
-  Object.assign(spiel.held, d.held, { sprungPuffer: 0, schild: null });
+  d.seileOffen?.forEach((o, i) => { const s = w.seile[i]; if (s && o) { s.offen = true; s.laenge = s.unten - s.oben; } });
+  d.scheibenGetroffen?.forEach((g, i) => { if (w.scheiben[i]) w.scheiben[i].getroffen = g; });
+  Object.assign(spiel.held, d.held, { sprungPuffer: 0, schild: null, klettert: false });
   gegner = d.gegner;
   gegenstaende = d.gegenstaende;
   boss = d.boss;
@@ -359,6 +376,7 @@ function schritt(dt) {
     }
   }
   federnSchritt(dt);
+  sandUndSeile(dt);
   kistenStoss(dt);
   sammeln();
   if (modus === 'spiel') {
@@ -446,6 +464,8 @@ function kisteGestossen(fx, fy) {
     } else {
       gegenstandAus(fx, fy);
     }
+  } else if (c === 's') {
+    sandWeg(fx, fy);
   } else if ((c === '=' || c === '%') && held.ruestung) {
     welt.karte[fy][fx] = ' ';
     if (c === '%') gegenstandAus(fx, fy, true);      // versteckt unter dem Ziegel
@@ -458,6 +478,51 @@ function kisteGestossen(fx, fy) {
     welt.stoss.set(schluessel, 0);
     spiel.klang('kiste');
   }
+}
+
+/** Sandblock zerbröselt (Schwert, Pfeil oder Kopfstoß). */
+function sandWeg(fx, fy) {
+  const welt = spiel.welt;
+  if (feld(welt, fx, fy) !== 's') return;
+  welt.karte[fy][fx] = ' ';
+  punkte += 20;
+  spiel.klang('ziegel');
+  for (let i = 0; i < 10; i++) {
+    partikel.push({ art: 'funke', x: fx * T + 8 + Math.random() * 32, y: fy * T + 8 + Math.random() * 32, vx: (Math.random() - 0.5) * 260, vy: -120 - Math.random() * 260, leben: 0.6, max: 0.6, farbe: i % 2 ? '#e8c27c' : '#c99a55' });
+  }
+}
+
+/** Schwert gegen Sandblöcke; eingerollte Seile fallen herunter. */
+function sandUndSeile(dt) {
+  const { held, welt } = spiel;
+  const schwert = schwertBereich(held);
+  if (schwert) {
+    for (let fy = Math.floor(schwert.y / T); fy <= Math.floor((schwert.y + schwert.h) / T); fy++) {
+      for (let fx = Math.floor(schwert.x / T); fx <= Math.floor((schwert.x + schwert.w) / T); fx++) sandWeg(fx, fy);
+    }
+  }
+  for (const s of welt.seile) {
+    if (s.offen) s.laenge = Math.min(s.unten - s.oben, s.laenge + 900 * dt);
+    // Auch mit dem Schwert oder einem Kopfstoß (Doppelsprung!) bekommt man die Rolle los
+    else if (!held.tot) {
+      const rolle = { x: s.x - 18, y: s.oben + 8, w: 36, h: 42 };
+      if ((schwert && ueberlappt(rolle, schwert)) || (held.vy < 0 && ueberlappt(rolle, { x: held.x, y: held.y - 6, w: held.w, h: 14 }))) seilFaellt(s);
+    }
+    if (modus === 'spiel' && !gesehen.has('seil') && s.x > kam.x + 60 && s.x < kam.x + sichtB - 60) entdeckt('seil', s.x, s.oben + 30);
+  }
+  if (!gesehen.has('sandblock') && modus === 'spiel') {
+    const x0 = Math.floor((kam.x + 60) / T), x1 = Math.floor((kam.x + sichtB - 60) / T);
+    for (let fx = x0; fx <= x1; fx++) for (let fy = 0; fy < welt.hoehe; fy++) {
+      if (welt.karte[fy]?.[fx] === 's') { entdeckt('sandblock', fx * T + T / 2, fy * T); return; }
+    }
+  }
+}
+
+function seilFaellt(s) {
+  if (!s || s.offen) return;
+  s.offen = true;
+  spiel.klang('erscheint');
+  textPartikel(s.x, s.oben + 20, 'Seil!');
 }
 
 /** Ausrüstung kommt aus einer Kiste (oder einem zerbrochenen Ziegel) heraus. */
@@ -668,6 +733,19 @@ function pfeileSchritt(dt) {
     p.x += p.vx * dt; p.y += p.vy * dt;
     const v = Math.hypot(p.vx, p.vy) || 1;
     const spitzeX = p.x + (p.vx / v) * 14, spitzeY = p.y + (p.vy / v) * 14;
+    if (!p.abgeprallt) {
+      // Eingerolltes Seil oder Zielscheibe getroffen?
+      const seil = welt.seile.find((s) => !s.offen && Math.abs(spitzeX - s.x) < 22 && spitzeY > s.oben - 6 && spitzeY < s.oben + 52);
+      const scheibe = welt.scheiben.find((z) => !z.getroffen && Math.hypot(spitzeX - z.x, spitzeY - z.y) < 22);
+      if (seil || scheibe) {
+        if (scheibe) { scheibe.getroffen = true; spiel.klang('kiste'); }
+        seilFaellt(seil ?? scheibe.seil);
+        liste.splice(i, 1);
+        continue;
+      }
+      const fx = Math.floor(spitzeX / T), fy = Math.floor(spitzeY / T);
+      if (feld(welt, fx, fy) === 's') { sandWeg(fx, fy); liste.splice(i, 1); continue; }
+    }
     if (p.leben <= 0 || istFest(feld(welt, Math.floor(spitzeX / T), Math.floor(spitzeY / T)))) {
       if (p.leben > 0) funken(spitzeX, spitzeY);
       liste.splice(i, 1);
@@ -870,6 +948,8 @@ function zeichne() {
   if (welt.ziel && sichtbar(welt.ziel.x)) zeichneZiel(ctx, welt.ziel, zeit, fahnenHoehe());
   for (const g of gegenstaende) if (g.steigt) gegenstand(ctx, g.art, g.x, g.y, zeit);
   zeichneKacheln(ctx, welt, px / skala, py / skala, sichtB, SICHT_H, skala, zeit);
+  for (const s of welt.seile) if (sichtbar(s.x)) zeichneSeil(ctx, s, zeit);
+  for (const z of welt.scheiben) if (sichtbar(z.x)) zeichneScheibe(ctx, z, zeit);
   for (const d of welt.deko) if (sichtbar(d.x)) zeichneDeko(ctx, d, zeit, true);
   for (const f of welt.federn) if (sichtbar(f.x)) zeichneFeder(ctx, f, zeit);
   for (const s of welt.schilder) if (sichtbar(s.x)) schild(ctx, s, held);
@@ -1059,9 +1139,9 @@ ebene.addEventListener('click', (e) => {
   else if (a === 'infos') zeigeLexikon('titel');
   else if (a === 'modus') { mein.modus = knopf.dataset.wert; speichern(); if (knopf.dataset.zurueck === 'levelwahl') zeigeLevelwahl(); else zeigeTitel(); }
   else if (a === 'naechstes') { const h = spiel.held; starteLevel(levelNr + 1, { ruestung: h.ruestung, bogen: h.bogen, waffe: h.waffe }, false, null, { herzen, halb: halbesHerz }); }
-  else if (a === 'musik' || a === 'toene') {
+  else if (a === 'musik' || a === 'toene' || a === 'doppeltaste') {
     einst[a] = !einst[a];
-    klang.einstellen({ [a]: einst[a] });
+    if (a === 'doppeltaste') doppelKnopfZeigen(); else klang.einstellen({ [a]: einst[a] });
     knopf.setAttribute('aria-pressed', String(einst[a]));
     knopf.textContent = einst[a] ? 'An' : 'Aus';
     speichern();
@@ -1147,9 +1227,10 @@ function zeigeHilfe(zurueck = 'titel') {
         <li><b>Controller:</b> Steuerkreuz/Stick laufen, A springt, B/X/Y schlägt/schießt, Start = Pause.</li>
         <li><b>Waffe wechseln:</b> Knopf oben in der Mitte (auf dem iPad über dem Springen-Knopf), Taste C/Q oder Controller Y/Schultertaste – sobald du Rüstung und Bogen hast.</li>
         <li><b>Schwert und Bogen</b> (Normal und Hardcore): 3 schnelle Schläge oder Schüsse, dann 1,5 Sekunden Pause. Wer langsamer kämpft, kann immer weiter. Im leichten Modus gibt es keine Pause.</li>
-        <li><b>Doppelsprung:</b> In der Luft nochmal springen – so kommst du an hohe Kisten und Ausrüstung.</li>
+        <li><b>Doppelsprung:</b> In der Luft nochmal springen – so kommst du an hohe Kisten und Ausrüstung. Im Pause-Menü kannst du dafür einen eigenen Knopf einschalten.</li>
+        <li><b>Klettern:</b> Vor einem Seil <b>hoch</b> halten, <b>runter</b> = hinab, Springen oder zur Seite = loslassen.</li>
         <li><b>Länger drücken</b> = höher springen. Auf Gegner springen und dabei den Sprungknopf halten = extra hoch.</li>
-        <li><b>Schild:</b> Mit Rüstung <b>hoch</b> halten = Schild über den Kopf, <b>runter</b> halten = Schild nach vorn.</li>
+        <li><b>Schild:</b> Mit Rüstung und Schwert <b>hoch</b> halten = Schild über den Kopf, <b>runter</b> halten = Schild nach vorn. Mit dem Bogen heißt <b>hoch</b>: nach oben schießen.</li>
         <li><b>Treffer:</b> Zuerst ist ein Herz weg – deine Ausrüstung behältst du. Erst ohne Herzen verlierst du die Waffe in der Hand. Ohne Herzen und ohne Ausrüstung beginnt das Level von vorn.</li>
         <li><b>Herzchen</b> im Level geben ein Herz dazu – bis zu 8.</li>
       </ul>
@@ -1169,6 +1250,7 @@ function zeigePause() {
       <h2>Pause</h2>
       ${schalter('musik', 'Musik')}
       ${schalter('toene', 'Geräusche')}
+      ${schalter('doppeltaste', 'Extra-Knopf für den Doppelsprung (iPad)')}
       <div class="reihe">
         <button class="gross haupt" data-aktion="weiter" data-standard>Weiter</button>
         <button class="gross" data-aktion="neu">Level neu starten</button>
@@ -1253,7 +1335,7 @@ const LEXIKON = [
   { art: 'stufe1', gruppe: 'Ausrüstung' }, { art: 'stufe2', gruppe: 'Ausrüstung' }, { art: 'stufe3', gruppe: 'Ausrüstung' },
   ...Object.keys(GEGNER).map((art) => ({ art, gruppe: 'Gegner' })),
   { art: 'distel', gruppe: 'Gefahren' }, { art: 'kristall', gruppe: 'Gefahren' },
-  { art: 'pusteblume', gruppe: 'Helfer' }, { art: 'sprungpilz', gruppe: 'Helfer' },
+  { art: 'pusteblume', gruppe: 'Helfer' }, { art: 'sprungpilz', gruppe: 'Helfer' }, { art: 'seil', gruppe: 'Helfer' }, { art: 'sandblock', gruppe: 'Helfer' },
   { art: 'maulwurf', gruppe: 'Endgegner' }, { art: 'eule', gruppe: 'Endgegner' },
 ];
 
@@ -1478,6 +1560,6 @@ requestAnimationFrame(schleife);
 window.jumprun = {
   spiel, starteLevel,
   get modus() { return modus; }, get kam() { return kam; }, get boss() { return boss; },
-  allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'eule', 'distel', 'kristall', 'pusteblume', 'sprungpilz', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
+  allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'eule', 'distel', 'kristall', 'pusteblume', 'sprungpilz', 'seil', 'sandblock', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
   get herzen() { return herzen; }, get gegner() { return gegner; }, set herzen(v) { herzen = v; },
 };

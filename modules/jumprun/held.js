@@ -82,6 +82,14 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
     return;
   }
 
+  // Klettern am Seil: davor stehen und Hoch halten
+  const seil = seilBeimHelden(h, welt);
+  if (h.klettert && !seil) h.klettert = false;
+  if (!h.klettert && seil && steuer.gedrueckt('hoch') && h.angriff <= 0) {
+    h.klettert = true; h.vx = 0; h.vy = 0; h.schweben = 0;
+  }
+  if (h.klettert) { klettern(h, steuer, welt, dt, spiel, seil); return; }
+
   // Schild nur mit dem Schwert: hoch = über den Kopf, runter = nach vorn (in die Hocke).
   // Mit dem Bogen heißt hoch: nach oben zielen (dafür kein Schild).
   h.schild = null;
@@ -149,6 +157,41 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
   // Ins Loch gefallen? Auf Distel getreten?
   if (h.y > welt.pxHoehe + 40) spiel.heldStirbt(true);
   else if (stichtDistel(h, welt)) spiel.heldGetroffen();
+}
+
+/** Offenes Seil, vor dem der Held gerade hängt oder steht (oder null). */
+function seilBeimHelden(h, welt) {
+  const mitte = h.x + h.w / 2;
+  for (const s of welt.seile ?? []) {
+    if (!s.offen || s.laenge < s.unten - s.oben - 2) continue;
+    if (Math.abs(mitte - s.x) < 20 && h.y + h.h > s.oben - 2 && h.y < s.unten) return s;
+  }
+  return null;
+}
+
+const KLETTER = 230;
+function klettern(h, steuer, welt, dt, spiel, seil) {
+  h.schild = null; h.zieltHoch = false; h.doppel = false; h.amBoden = false;
+  const richtung = (steuer.gedrueckt('rechts') ? 1 : 0) - (steuer.gedrueckt('links') ? 1 : 0);
+  // Springen oder zur Seite: loslassen
+  if (h.sprungPuffer > 0) {
+    h.klettert = false; h.sprungPuffer = 0;
+    h.vy = -SPRUNG * 0.8; h.vx = richtung * LAUF; if (richtung) h.blick = richtung;
+    spiel.klang('sprung');
+    return;
+  }
+  if (richtung) {
+    h.klettert = false; h.blick = richtung;
+    h.vx = richtung * 180; h.vy = h.y + h.h <= seil.oben + 6 ? -260 : 0;   // oben: kleiner Hopser auf den Absatz
+    return;
+  }
+  const dy = (steuer.gedrueckt('runter') ? 1 : 0) - (steuer.gedrueckt('hoch') ? 1 : 0);
+  h.x += (seil.x - h.w / 2 - h.x) * Math.min(1, dt * 18);
+  h.vx = 0; h.vy = dy * KLETTER;
+  const r = bewege(h, welt, 0, h.vy * dt);
+  if (h.y + h.h < seil.oben) h.y = seil.oben - h.h;          // oben am Haken ist Schluss
+  if (r.boden && dy > 0) { h.klettert = false; h.amBoden = true; }
+  h.phase += Math.abs(h.vy) * dt * 0.05;
 }
 
 /** Abkühlung (Normal/Hardcore): höchstens 3 Schläge bzw. Schüsse in 2 Sekunden,
@@ -307,6 +350,13 @@ function haltung(h, zeit) {
   }
   if (h.lande > 0) { p.bob += 5 * (h.lande / 0.14); p.bein[0].k += 0.6; p.bein[1].k += 0.6; }
 
+  if (h.klettert) {
+    const k = Math.sin(h.phase * 2);
+    p.arm[0] = { b: 2.9 + k * 0.25, e: 0.3 }; p.arm[1] = { b: 2.9 - k * 0.25, e: 0.3 };
+    p.bein = [{ a: 0.3 + k * 0.3, k: 0.9 }, { a: -0.1 - k * 0.3, k: 0.9 }];
+    p.bob = 0; p.neigung = 0;
+    return p;
+  }
   // Schild und Angriffe überschreiben die Arme
   if (h.schild === 'vorn') {
     if (h.amBoden) {

@@ -13,12 +13,16 @@ export const DISTEL_INFO = {
   angriff: 'Wer hineinläuft oder darauf springt, wird gestochen.',
   schwachstelle: 'Nicht zu besiegen – drüberspringen!',
 };
-const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U', '&', '$']);   // & und $ = versteckte Kiste in der Decke (sieht aus wie Fels)
+const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U', '&', '$', 's', 'W']);
+// & und $ = versteckte Kiste in der Decke (sieht aus wie Fels)
+// s = Sandblock (Schwert, Pfeil oder Kopfstoß zerbröseln ihn), W = Sandburg-Mauer
+// L = eingerolltes Seil (Pfeil drauf: es fällt herunter, mit Hoch klettern), B = Zielscheibe (lässt das nächste Seil fallen)
 const GEGNER_ZEICHEN = {
   k: 'kaefer', r: 'frosch', i: 'biene', e: 'eichhorn', y: 'igel', R: 'ritter',
-  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule',
+  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule', j: 'sandhuepfer',
 };
-const DEKO_ZEICHEN = { f: 'blumen', b: 'busch', g: 'gras', t: 'baum', T: 'tanne', h: 'pilze', w: 'farn', D: 'pilzhaus' };
+const DEKO_ZEICHEN = { f: 'blumen', b: 'busch', g: 'gras', t: 'baum', T: 'tanne', h: 'pilze', w: 'farn', D: 'pilzhaus',
+  l: 'palme', C: 'burgturm', m: 'muscheln', A: 'hoehleneingang', G: 'lichtausgang' };
 const FEDER_ZEICHEN = { u: 'pusteblume', n: 'sprungpilz' };
 
 export const HELFER_INFO = {
@@ -27,6 +31,18 @@ export const HELFER_INFO = {
     faehigkeit: 'Spring drauf: Sie schießt dich hoch in die Luft.',
     angriff: 'Keiner – sie hilft dir!',
     schwachstelle: 'Sprungtaste gedrückt halten: Du fliegst besonders hoch und gleitest ganz langsam und weit – die Schirmchen tragen dich, bis du landest. Sie wächst nach 10 Sekunden nach.',
+  },
+  seil: {
+    name: 'Kletterseil',
+    faehigkeit: 'Hängt eingerollt oben fest. Triff es mit einem Pfeil nach oben (Hoch halten und schießen) oder triff die Zielscheibe daneben – dann fällt es herunter.',
+    angriff: 'Keiner – es hilft dir!',
+    schwachstelle: 'Stell dich davor und halte Hoch: Du kletterst hinauf. Runter = wieder hinab, Springen oder zur Seite = loslassen.',
+  },
+  sandblock: {
+    name: 'Sandblock',
+    faehigkeit: 'Lockerer Sand versperrt den Weg.',
+    angriff: 'Keiner.',
+    schwachstelle: 'Mit dem Schwert draufhauen, einen Pfeil hineinschießen oder von unten dagegen springen – schon zerbröselt er.',
   },
   sprungpilz: {
     name: 'Sprungpilz',
@@ -46,7 +62,7 @@ export function ladeLevel(def) {
     def, karte, breite, hoehe,
     pxBreite: breite * T, pxHoehe: hoehe * T,
     start: { x: 2 * T, y: (hoehe - 3) * T },
-    gegner: [], muenzen: [], herzen: [], deko: [], federn: [], kisten: new Map(),
+    gegner: [], muenzen: [], herzen: [], deko: [], federn: [], kisten: new Map(), seile: [], scheiben: [],
     ziel: null, arena: null, boss: null, muenzenGesamt: 0,
     stoss: new Map(),             // Kisten, die gerade angestoßen wurden
   };
@@ -56,6 +72,8 @@ export function ladeLevel(def) {
       const c = karte[y][x];
       const leer = () => { karte[y][x] = ' '; };
       if (c === 'P') { w.start = { x: x * T + T / 2, y: (y + 1) * T }; leer(); }
+      else if (c === 'L') { w.seile.push({ x: x * T + T / 2, oben: (y + 1) * T, unten: 0, offen: false, laenge: 0 }); leer(); }
+      else if (c === 'B') { w.scheiben.push({ x: x * T + T / 2, y: y * T + T / 2, getroffen: false }); leer(); }
       else if (c === 'H') { w.herzen.push({ x: x * T + T / 2, y: y * T + T / 2, weg: false }); leer(); }
       else if (c === 'o') { w.muenzen.push({ x: x * T + T / 2, y: y * T + T / 2, weg: false }); leer(); }
       else if (c === 'Z') { w.ziel = { x: x * T + T / 2, y: (y + 1) * T }; leer(); }
@@ -75,6 +93,17 @@ export function ladeLevel(def) {
     }
   }
   w.muenzenGesamt += w.muenzen.length;
+  // Seile hängen bis zum Boden; jede Zielscheibe gehört zum nächsten Seil
+  for (const s of w.seile) {
+    let fy = Math.floor(s.oben / T);
+    while (fy < hoehe && !istFest(feld(w, Math.floor(s.x / T), fy))) fy++;
+    s.unten = fy * T;
+  }
+  for (const z of w.scheiben) {
+    let best = null, d = Infinity;
+    for (const s of w.seile) { const e = Math.hypot(s.x - z.x, s.oben - z.y); if (e < d) { d = e; best = s; } }
+    z.seil = best;
+  }
   return w;
 }
 
@@ -176,6 +205,7 @@ const BODEN_FARBEN = {
   wiese: { erde: '#b4733f', dunkel: '#9c5f31', hell: '#c98a52', gras: '#5cc64a', grasHell: '#8be06a' },
   wald: { erde: '#7d5536', dunkel: '#5f3f27', hell: '#94694a', gras: '#3e9a52', grasHell: '#6cc46e' },
   hoehle: { erde: '#6b5848', dunkel: '#54443a', hell: '#86705e', gras: '#8e8a9c', grasHell: '#b4b0c2' },
+  strand: { erde: '#e3b66a', dunkel: '#cf9d52', hell: '#f1cf8d', gras: '#f6dc9b', grasHell: '#fff0c4' },
 };
 
 function malBoden(c, oben, links, rechts, sorte, thema = 'wiese', unten = false) {
@@ -232,7 +262,13 @@ function malBoden(c, oben, links, rechts, sorte, thema = 'wiese', unten = false)
     // heller Streifen oben
     c.fillStyle = F.grasHell;
     c.fillRect(links ? 2 : 0, 1, T - (links ? 2 : 0) - (rechts ? 2 : 0), 4);
-    // Grashalme
+    // Grashalme (am Strand: kleine Muscheln statt Gras)
+    if (thema === 'strand') {
+      c.fillStyle = sorte ? '#ff9e8a' : '#fff';
+      c.beginPath(); c.ellipse(14 + sorte * 18, 8, 4, 3, 0.3, 0, 7); c.fill();
+      c.lineWidth = 1.5; c.strokeStyle = UMRISS; c.stroke();
+      return;
+    }
     c.strokeStyle = UMRISS; c.lineWidth = 2.5;
     c.fillStyle = F.gras;
     for (const hx of [10 + sorte * 4, 30 - sorte * 3]) {
@@ -275,6 +311,40 @@ function malZiegel(c) {
   c.stroke();
   c.fillStyle = '#f08a5e';
   c.fillRect(5, 5, T / 2 - 8, 4); c.fillRect(T / 2 + 3, 5, T / 2 - 8, 4);
+}
+
+/** Sandblock: krümeliger Sand mit Rissen – zerbröselt bei einem Treffer. */
+export function malSandblockAussen(c) { malSandblock(c); }
+function malSandblock(c) {
+  rundesRechteck(c, 2, 2, T - 4, T - 4, 10);
+  fuelle(c, '#e8c27c');
+  c.fillStyle = '#f6dca3';
+  rundesRechteck(c, 7, 6, T - 20, 8, 4); c.fill();
+  c.fillStyle = '#c99a55';
+  for (const [x, y, r] of [[12, 30, 2.5], [30, 22, 2], [36, 36, 3], [20, 40, 2], [28, 12, 1.6]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+  c.strokeStyle = '#a8793d'; c.lineWidth = 2; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(T - 10, 8); c.lineTo(T - 18, 18); c.lineTo(T - 14, 26); c.moveTo(8, T - 14); c.lineTo(16, T - 20); c.stroke();
+}
+
+/** Sandburg-Mauer: Sandziegel, oben mit Zinnen-Rand. */
+function malSandmauer(c, oben, links, rechts) {
+  c.fillStyle = '#d9a95c'; c.fillRect(0, 0, T, T);
+  c.strokeStyle = '#b5833f'; c.lineWidth = 2.5;
+  c.beginPath();
+  for (const y of [T / 3, (2 * T) / 3]) { c.moveTo(0, y); c.lineTo(T, y); }
+  c.moveTo(T / 2, 0); c.lineTo(T / 2, T / 3); c.moveTo(T / 4, T / 3); c.lineTo(T / 4, (2 * T) / 3); c.moveTo((3 * T) / 4, T / 3); c.lineTo((3 * T) / 4, (2 * T) / 3);
+  c.moveTo(T / 2, (2 * T) / 3); c.lineTo(T / 2, T);
+  c.stroke();
+  c.fillStyle = 'rgba(255,240,200,.45)'; c.fillRect(2, 2, T - 4, 4);
+  c.strokeStyle = UMRISS; c.lineWidth = 3;
+  if (links) { c.beginPath(); c.moveTo(1.5, 0); c.lineTo(1.5, T); c.stroke(); }
+  if (rechts) { c.beginPath(); c.moveTo(T - 1.5, 0); c.lineTo(T - 1.5, T); c.stroke(); }
+  if (oben) {
+    c.fillStyle = '#e8bd72';
+    c.fillRect(0, 0, T, 6);
+    c.strokeStyle = UMRISS; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(0, 1.5); c.lineTo(T, 1.5); c.stroke();
+  }
 }
 
 function malStein(c) {
@@ -346,6 +416,11 @@ export function zeichneKacheln(ctx, welt, kamX, kamY, sichtB, sichtH, skala, zei
       } else if (c === '?' || c === '!' || c === 'U') bild = kachelBild(c === 'U' ? 'U' : '?', skala, (cc) => malKiste(cc, c));
       else if (c === '=' || c === '%') bild = kachelBild('=', skala, malZiegel);
       else if (c === 'X') bild = kachelBild('X', skala, malStein);
+      else if (c === 's') bild = kachelBild('s', skala, malSandblock);
+      else if (c === 'W') {
+        const ob = feld(welt, fx, fy - 1) !== 'W', li = feld(welt, fx - 1, fy) !== 'W', re = feld(welt, fx + 1, fy) !== 'W';
+        bild = kachelBild(`W${+ob}${+li}${+re}`, skala, (cc) => malSandmauer(cc, ob, li, re));
+      }
       else if (c === '-') bild = kachelBild('-', skala, malBrett);
       else if (c === '^') bild = thema === 'hoehle' ? kachelBild('^k', skala, malKristall) : kachelBild('^', skala, malDistel);
       if (!bild) continue;
@@ -449,6 +524,68 @@ export function zeichneDeko(ctx, d, zeit, vorne) {
       ctx.restore();
     }
     ctx.restore();
+  } else if (d.art === 'palme' && !vorne) {
+    ctx.save(); ctx.translate(x, y);
+    ctx.beginPath(); ctx.moveTo(-9, 0); ctx.quadraticCurveTo(-2, -80, 18, -150); ctx.lineTo(28, -148); ctx.quadraticCurveTo(10, -80, 9, 0); ctx.closePath();
+    fuelle(ctx, '#b07a45');
+    ctx.strokeStyle = '#8a5a30'; ctx.lineWidth = 2;
+    for (let i = 1; i < 8; i++) { const t = i / 8; ctx.beginPath(); ctx.moveTo(-8 + t * 26, -t * 150); ctx.lineTo(8 + t * 18, -t * 150 + 3); ctx.stroke(); }
+    ctx.translate(23, -150); ctx.rotate(wiegen * 0.6);
+    for (const a of [-2.7, -2.1, -1.2, -0.4, 0.3]) {
+      ctx.save(); ctx.rotate(a);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(40, -22, 78, 10); ctx.quadraticCurveTo(40, -2, 0, 0);
+      fuelle(ctx, '#3fae55', true, 2.5);
+      ctx.restore();
+    }
+    for (const [kx, ky] of [[-6, 8], [6, 10], [0, 16]]) kreis(ctx, kx, ky, 7, '#7a4a28');
+    ctx.restore();
+  } else if (d.art === 'burgturm' && !vorne) {
+    // Sandburg-Turm im Hintergrund mit Fähnchen
+    ctx.save(); ctx.translate(x, y);
+    rundesRechteck(ctx, -34, -190, 68, 190, 6); fuelle(ctx, '#e8c27c');
+    for (let i = 0; i < 4; i++) { rundesRechteck(ctx, -34 + i * 19, -206, 12, 18, 3); fuelle(ctx, '#e8c27c'); }
+    ctx.fillStyle = '#c99a55';
+    for (const [px, py] of [[-14, -150], [12, -110], [-8, -70], [16, -40]]) { ctx.beginPath(); ctx.arc(px, py, 3, 0, 7); ctx.fill(); }
+    rundesRechteck(ctx, -10, -140, 20, 28, 10); fuelle(ctx, '#5a4030');
+    glied(ctx, 0, -206, 0, -250, 3, '#8a5a30');
+    ctx.beginPath(); ctx.moveTo(0, -250); ctx.lineTo(28 + Math.sin(zeit * 5) * 3, -242); ctx.lineTo(0, -232); ctx.closePath(); fuelle(ctx, '#e8463b');
+    ctx.restore();
+  } else if (d.art === 'muscheln' && vorne) {
+    ctx.save(); ctx.translate(x, y);
+    ctx.beginPath(); ctx.moveTo(-16, 0); ctx.quadraticCurveTo(-16, -16, -6, -16); ctx.quadraticCurveTo(4, -16, 4, 0); ctx.closePath(); fuelle(ctx, '#ffb3a6', true, 2);
+    ctx.strokeStyle = '#e07f70'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-6, -14); ctx.lineTo(-6, -1); ctx.moveTo(-11, -12); ctx.lineTo(-12, -1); ctx.moveTo(-1, -12); ctx.lineTo(0, -1); ctx.stroke();
+    // Seestern
+    ctx.translate(16, -6); ctx.rotate(wiegen);
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? 4 : 10, a = (i / 10) * Math.PI * 2 - Math.PI / 2; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    ctx.closePath(); fuelle(ctx, '#ff8a3d', true, 2);
+    ctx.restore();
+  } else if (d.art === 'hoehleneingang' && !vorne) {
+    // dunkler Höhleneingang im Felsen: Hier geht es in den Untergrund
+    ctx.save(); ctx.translate(x, y);
+    ctx.beginPath(); ctx.moveTo(-120, 0); ctx.quadraticCurveTo(-130, -200, 0, -220); ctx.quadraticCurveTo(130, -200, 120, 0); ctx.closePath();
+    fuelle(ctx, '#7a6a5c');
+    ctx.beginPath(); ctx.moveTo(-70, 0); ctx.quadraticCurveTo(-72, -130, 0, -140); ctx.quadraticCurveTo(72, -130, 70, 0); ctx.closePath();
+    fuelle(ctx, '#1d1826');
+    for (let i = 0; i < 3; i++) {
+      const hell = 0.5 + 0.5 * Math.sin(zeit * 1.5 + i * 2);
+      ctx.fillStyle = `rgba(120, 220, 255, ${0.4 + 0.4 * hell})`;
+      ctx.beginPath(); ctx.arc(-30 + i * 30, -40 - (i % 2) * 30, 3.5, 0, 7); ctx.fill();
+    }
+    ctx.strokeStyle = '#5a4234'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-40, -130); ctx.bezierCurveTo(-30, -100, -50, -80, -38, -60); ctx.stroke();
+    ctx.restore();
+  } else if (d.art === 'lichtausgang' && !vorne) {
+    // helles Loch im Fels: Dahinter warten Sonne, Sand und Meer
+    ctx.save(); ctx.translate(x, y);
+    const g = ctx.createLinearGradient(0, -200, 0, 0);
+    g.addColorStop(0, '#7cc8ff'); g.addColorStop(0.6, '#bfe6ff'); g.addColorStop(0.75, '#3aa0e8'); g.addColorStop(0.8, '#f1cf8d'); g.addColorStop(1, '#e3b66a');
+    ctx.beginPath(); ctx.moveTo(-80, 0); ctx.quadraticCurveTo(-84, -190, 0, -200); ctx.quadraticCurveTo(84, -190, 80, 0); ctx.closePath();
+    ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = UMRISS; ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 250, 210, .25)';
+    ctx.beginPath(); ctx.moveTo(-80, 0); ctx.lineTo(-200, 0); ctx.lineTo(-60, -180); ctx.closePath(); ctx.fill();
+    kreis(ctx, 34, -150, 16, '#ffd84a');
+    ctx.restore();
   } else if (d.art === 'gras' && vorne) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(wiegen * 2);
     ctx.beginPath();
@@ -538,6 +675,7 @@ export const KRISTALL_INFO = {
 export function zeichneHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit, thema = 'wiese') {
   if (thema === 'wald') return waldHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   if (thema === 'hoehle') return hoehlenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
+  if (thema === 'strand') return strandHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   wiesenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
 }
 
@@ -604,6 +742,47 @@ function hoehlenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
     ctx.fillStyle = `rgba(${f}, ${0.15 * hell})`; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill();
     ctx.fillStyle = `rgba(${f}, ${0.5 + 0.4 * hell})`;
     ctx.beginPath(); ctx.moveTo(x, y - 7); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 7); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.fill();
+  }
+}
+
+/** Strand: warmer Himmel, Meer mit Wellen, ferne Sandburgen und Palmen. */
+function strandHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
+  const himmel = ctx.createLinearGradient(0, 0, 0, sichtH);
+  himmel.addColorStop(0, '#4fb0ff'); himmel.addColorStop(0.55, '#bfe9ff'); himmel.addColorStop(1, '#fff1cf');
+  ctx.fillStyle = himmel; ctx.fillRect(0, 0, sichtB, sichtH);
+  const sx = sichtB - 150;
+  kreis(ctx, sx, 100, 46, '#ffd84a');
+  ctx.fillStyle = '#ffe98a'; ctx.beginPath(); ctx.arc(sx - 13, 87, 18, 0, 7); ctx.fill();
+  const wv = kamX * 0.12 + zeit * 6;
+  for (let i = Math.floor(wv / 560) - 1; i <= Math.floor((wv + sichtB) / 560) + 1; i++) wolke(ctx, i * 560 - wv + ((i * 137) % 200), 60 + ((i * 89) % 110), 0.7);
+  // Meer
+  const meerY = sichtH - 230 - kamY * 0.1;
+  const m = ctx.createLinearGradient(0, meerY, 0, meerY + 200);
+  m.addColorStop(0, '#2f9be0'); m.addColorStop(1, '#5cc6f0');
+  ctx.fillStyle = m; ctx.fillRect(0, meerY, sichtB, 400);
+  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  for (let r = 0; r < 3; r++) {
+    const y = meerY + 18 + r * 34;
+    for (let i = -1; i < sichtB / 90 + 1; i++) {
+      const x = i * 90 - ((kamX * (0.2 + r * 0.08) + zeit * (12 + r * 6)) % 90) + r * 30;
+      ctx.beginPath(); ctx.arc(x, y + Math.sin(zeit * 2 + i + r) * 2, 10, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    }
+  }
+  // ferne Sandburgen auf einer Düne (0.3)
+  const v = kamX * 0.3, basis = sichtH - 110 - kamY * 0.2;
+  ctx.fillStyle = '#efcf8e';
+  ctx.beginPath(); ctx.moveTo(0, basis + 400);
+  for (let x = 0; x <= sichtB + 20; x += 20) ctx.lineTo(x, basis - 18 * Math.sin((x + v) * 0.006));
+  ctx.lineTo(sichtB + 20, basis + 400); ctx.closePath(); ctx.fill();
+  for (let i = Math.floor(v / 700) - 1; i < (v + sichtB) / 700 + 1; i++) {
+    const x = i * 700 - v + ((i * 211) % 260);
+    const by = basis - 18 * Math.sin((x + v) * 0.006) + 6;
+    ctx.fillStyle = '#e2b971';
+    ctx.fillRect(x - 60, by - 70, 120, 70);
+    for (const tx of [-60, 30]) { ctx.fillRect(x + tx, by - 120, 30, 120); for (let z = 0; z < 3; z++) ctx.fillRect(x + tx + z * 11, by - 130, 8, 12); }
+    for (let z = 0; z < 6; z++) ctx.fillRect(x - 60 + z * 21, by - 80, 13, 12);
+    ctx.fillStyle = '#e8463b';
+    ctx.beginPath(); ctx.moveTo(x - 45, by - 130); ctx.lineTo(x - 45, by - 155); ctx.lineTo(x - 25, by - 148); ctx.closePath(); ctx.fill();
   }
 }
 
@@ -730,6 +909,42 @@ export function zeichneZiel(ctx, ziel, zeit, hoch = 0) {
       ctx.fillText('✦', x + 36 + Math.cos(w) * 52, fy + 20 + Math.sin(w) * 30);
     }
   }
+}
+
+/** Kletterseil: eingerollt unter einem Haken – oder heruntergefallen bis zum Boden. */
+export function zeichneSeil(ctx, s, zeit) {
+  const { x, oben } = s;
+  // Holzbalken mit Haken
+  rundesRechteck(ctx, x - 22, oben - 12, 44, 12, 4); fuelle(ctx, '#9a6a3c');
+  ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, oben + 4, 5, Math.PI, 0, true); ctx.stroke();
+  if (!s.offen) {
+    // Rolle mit Knoten
+    const w = Math.sin(zeit * 2) * 2;
+    glied(ctx, x, oben, x + w, oben + 14, 4, '#d9b27a');
+    ctx.save(); ctx.translate(x + w, oben + 30);
+    ellipse(ctx, 0, 0, 16, 18, '#d9b27a');
+    ctx.strokeStyle = '#a8793d'; ctx.lineWidth = 2.5;
+    for (const r of [11, 6]) { ctx.beginPath(); ctx.ellipse(0, 0, r, r * 1.1, 0, 0, 7); ctx.stroke(); }
+    ctx.restore();
+    return;
+  }
+  const ende = oben + s.laenge;
+  ctx.strokeStyle = UMRISS; ctx.lineWidth = 8; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, oben); ctx.lineTo(x + Math.sin(zeit * 1.5) * 2, ende); ctx.stroke();
+  ctx.strokeStyle = '#d9b27a'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(x, oben); ctx.lineTo(x + Math.sin(zeit * 1.5) * 2, ende); ctx.stroke();
+  ctx.strokeStyle = '#a8793d'; ctx.lineWidth = 2;
+  for (let y = oben + 10; y < ende - 4; y += 16) { ctx.beginPath(); ctx.moveTo(x - 3, y); ctx.lineTo(x + 3, y + 6); ctx.stroke(); }
+}
+
+/** Zielscheibe an der Wand: Ein Pfeil hinein lässt das Seil fallen. */
+export function zeichneScheibe(ctx, z, zeit) {
+  ctx.save(); ctx.translate(z.x, z.y);
+  if (z.getroffen) ctx.rotate(0.25);
+  for (const [r, f] of [[19, '#fff'], [14, '#e8463b'], [9, '#fff'], [4, '#e8463b']]) kreis(ctx, 0, 0, r, f, r === 19);
+  if (!z.getroffen && Math.sin(zeit * 3) > 0.6) { ctx.strokeStyle = 'rgba(255,230,120,.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 24, 0, 7); ctx.stroke(); }
+  if (z.getroffen) glied(ctx, -18, 4, 2, 0, 3, '#a9672e');
+  ctx.restore();
 }
 
 /** Dornenhecke, die die Arena schließt. */

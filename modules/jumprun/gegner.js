@@ -9,7 +9,7 @@
 //    zeichne()   Comic-Zeichnung (Füße bei 0,0, Blick nach rechts)
 // ============================================================
 
-import { T, bewege, kanteVoraus, malDistel, malKristall, zeichneFeder, HELFER_INFO } from './welt.js';
+import { T, bewege, kanteVoraus, malDistel, malKristall, zeichneFeder, zeichneSeil, malSandblockAussen, HELFER_INFO } from './welt.js';
 import { UMRISS, fuelle, kreis, ellipse, rundesRechteck, glied, auge, bodenSchatten } from './zeichnen.js';
 
 const SCHWERKRAFT = 2200;
@@ -39,6 +39,37 @@ function beinchen(ctx, x, y, zeit, versatz, farbe = UMRISS) {
 function boeseBrauen(ctx, x, y, breite = 8) {
   ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(x - breite / 2, y - 3); ctx.lineTo(x + breite / 2, y + 1); ctx.stroke();
+}
+
+const FROSCH_FARBEN = {
+  gruen: { bein: '#3f9e48', koerper: '#5cc64a', bauch: '#d9f5a8', punkte: null },
+  sand: { bein: '#c99a3c', koerper: '#eac15a', bauch: '#fff1c4', punkte: '#c98a2e' },
+};
+
+function froschBild(ctx, g, zeit, F) {
+  const sprung = !g.amBoden;
+  const s = sprung ? 1.15 : 1 - Math.max(0, Math.sin(zeit * 3)) * 0.06;
+  if (!sprung) bodenSchatten(ctx, 0, 0, 38);
+  ctx.save(); ctx.scale(1 / s, s);
+  if (sprung) {
+    glied(ctx, -10, -10, -22, 4, 6, F.bein);
+    glied(ctx, 8, -10, 18, 4, 6, F.bein);
+  } else {
+    ellipse(ctx, -12, -6, 10, 6, F.bein);
+    ellipse(ctx, 10, -4, 7, 4, F.bein);
+  }
+  ellipse(ctx, 0, -15, 19, 14, F.koerper);
+  ellipse(ctx, 4, -10, 11, 7, F.bauch, false);
+  if (F.punkte) {
+    ctx.fillStyle = F.punkte;
+    for (const [x, y, r] of [[-10, -20, 3], [-3, -24, 2.2], [-13, -12, 2]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+  }
+  kreis(ctx, -4, -29, 7, F.koerper); kreis(ctx, 9, -29, 7, F.koerper);
+  auge(ctx, -4, -30, 4.5, 4.5, 1, 0); auge(ctx, 9, -30, 4.5, 4.5, 1, 0);
+  ctx.strokeStyle = UMRISS; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(9, -16, 8, 0.2, Math.PI - 0.8); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,120,110,.45)'; ctx.beginPath(); ctx.ellipse(15, -18, 3, 2, 0, 0, 7); ctx.fill();
+  ctx.restore();
 }
 
 // ============================================================
@@ -86,27 +117,20 @@ export const GEGNER = {
       }
       fallen(g, welt, dt);
     },
-    zeichne(ctx, g, zeit) {
-      const sprung = !g.amBoden;
-      const s = sprung ? 1.15 : 1 - Math.max(0, Math.sin(zeit * 3)) * 0.06;
-      if (!sprung) bodenSchatten(ctx, 0, 0, 38);
-      ctx.save(); ctx.scale(1 / s, s);
-      if (sprung) {
-        glied(ctx, -10, -10, -22, 4, 6, '#3f9e48');
-        glied(ctx, 8, -10, 18, 4, 6, '#3f9e48');
-      } else {
-        ellipse(ctx, -12, -6, 10, 6, '#3f9e48');
-        ellipse(ctx, 10, -4, 7, 4, '#3f9e48');
-      }
-      ellipse(ctx, 0, -15, 19, 14, '#5cc64a');
-      ellipse(ctx, 4, -10, 11, 7, '#d9f5a8', false);
-      kreis(ctx, -4, -29, 7, '#5cc64a'); kreis(ctx, 9, -29, 7, '#5cc64a');
-      auge(ctx, -4, -30, 4.5, 4.5, 1, 0); auge(ctx, 9, -30, 4.5, 4.5, 1, 0);
-      ctx.strokeStyle = UMRISS; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(9, -16, 8, 0.2, Math.PI - 0.8); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,120,110,.45)'; ctx.beginPath(); ctx.ellipse(15, -18, 3, 2, 0, 0, 7); ctx.fill();
-      ctx.restore();
+    zeichne(ctx, g, zeit) { froschBild(ctx, g, zeit, FROSCH_FARBEN.gruen); },
+  },
+
+  // Am Strand: der gleiche Hüpfer, nur sandgelb mit Punkten
+  sandhuepfer: {
+    info: {
+      name: 'Sandhüpfer',
+      faehigkeit: 'Ein sandgelber Hüpfer vom Strand – springt dir hinterher.',
+      angriff: 'Landet auf dir.',
+      schwachstelle: 'Draufspringen, Schwert oder Pfeil.',
     },
+    groesse: [38, 32], stampfbar: true, punkte: 150,
+    bewege(g, welt, dt, spiel) { GEGNER.frosch.bewege(g, welt, dt, spiel); },
+    zeichne(ctx, g, zeit) { froschBild(ctx, g, zeit, FROSCH_FARBEN.sand); },
   },
 
   biene: {
@@ -853,6 +877,14 @@ export function zeichneVorschau(canvas, art, zeit = 0) {
     const s = Math.min(1.3, (h - 8) / 118);
     ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s);
     zeichneBoss(ctx, b, zeit);
+    ctx.restore();
+    return;
+  }
+  if (art === 'seil' || art === 'sandblock') {
+    const s = Math.min(1.6, (h - 8) / 70);
+    ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s);
+    if (art === 'seil') zeichneSeil(ctx, { x: 0, oben: -66, offen: true, laenge: 66 }, zeit);
+    else { ctx.translate(-24, -48); malSandblockAussen(ctx); }
     ctx.restore();
     return;
   }
