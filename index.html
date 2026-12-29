@@ -12,10 +12,12 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon-192.png">
+  <script>if (navigator.standalone) document.documentElement.classList.add('als-app');</script>
   <link rel="stylesheet" href="css/mantel.css">
   <link rel="stylesheet" href="css/statistik.css">
 </head>
 <body>
+  <div class="statusband" aria-hidden="true"></div>
   <header class="kopf">
     <div class="marke">
       <span class="logo" aria-hidden="true">
