@@ -157,6 +157,22 @@ body.optik-dos .mini img, body.optik-dos .spielkachel .mini img { image-renderin
 }
 .karte .bald { font-size: 14px; margin: 4px 0 0; }
 
+/* ---------- Übersicht (Spickzettel) ---------- */
+.karte.uebersicht { padding-top: 14px; padding-bottom: 14px; }
+.uebersicht ol { list-style: none; margin: 6px 0; padding: 0; text-align: left; }
+.uebersicht li { display: flex; align-items: center; gap: 16px; padding: 3px 8px; line-height: 1.2; border-radius: 10px; border-top: 1px solid rgba(128, 128, 128, .3); }
+.uebersicht li.meins { background: var(--haupt); color: var(--haupt-text); }
+.uebersicht li b { font-size: 18px; }
+.uebersicht li em { font-style: normal; font-weight: 800; font-size: 13px; margin-left: 8px; }
+.uebersicht li small { display: block; font-size: 14px; opacity: .8; }
+.kartenreihe { display: flex; gap: 3px; flex: none; }
+.kartenreihe img { width: 35px; height: 49px; border-radius: 4px; box-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
+.kartenreihe img.egal { opacity: .35; }
+body.optik-dos .uebersicht li { border-radius: 0; }
+body.optik-dos .kartenreihe img { image-rendering: pixelated; border-radius: 0; }
+@media (max-width: 600px) { .uebersicht li { gap: 9px; padding: 4px; } .kartenreihe { gap: 1px; } .kartenreihe img { width: 28px; height: 39px; } .uebersicht li b { font-size: 15px; } .uebersicht li small { font-size: 12px; } }
+.leiste .unter { display: block; font-size: 12px; font-weight: 700; opacity: .8; }
+
 /* ---------- Hausregeln ---------- */
 .hausregel { text-align: left; margin: 12px 0; }
 .hausregel .mehrere { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }

@@ -8,7 +8,7 @@
 //   2. VERSION um eins erhöhen – sonst behält das iPad die alte Fassung.
 // ============================================================
 
-const VERSION = 'v49';
+const VERSION = 'v50';
 const CACHE = `spielesammlung-${VERSION}`;
 
 const DATEIEN = [
@@ -224,6 +224,8 @@ const DATEIEN = [
   'modules/karten/spiele/canasta.js',
   'modules/karten/spiele/canasta-regeln.js',
   'modules/karten/spiele/romme.js',
+  'modules/karten/spiele/poker.js',
+  'modules/karten/spiele/poker-regeln.js',
   'modules/karten/spiele/romme-regeln.js',
   'modules/karten/gegner.js',
   'modules/karten/bilder/kreuz-bube.svg',
