@@ -37,14 +37,27 @@ let computerZiel = null;
 let mitte = { x: 0, y: 0 }, s = 1;
 
 const SPIELE = {
+  301: ['301', 'Der Klassiker: Wer kommt zuerst genau von 301 auf 0?'],
+  501: ['501', 'Wie die Profis: Wer kommt zuerst genau von 501 auf 0?'],
   jagd: ['Punktejagd', 'Wer hat am Ende die meisten Punkte?'],
-  runter: ['Auszählen', 'Der Klassiker (301, 501 …): Wer kommt zuerst genau auf 0?'],
   cricket: ['Cricket', 'Triff 15 bis 20 und die Mitte je dreimal.'],
   uhr: ['Rund um die Uhr', 'Triff 1, 2, 3 … der Reihe nach.'],
   shanghai: ['Shanghai', 'Runde 1 zählt nur die 1, Runde 2 nur die 2 …'],
   halb: ['Halbieren', 'Jede Runde ein Auftrag. Verpasst? Dann sind die halben Punkte weg!'],
+  runter: ['101 / 701', 'Wie 301, nur kürzer oder länger.'],
   bob: ['Bobs 27', 'Doppel-Training für Könner. Unter 0 ist Schluss.'],
 };
+// 301 und 501 stehen einzeln im Menü, sind aber dasselbe Spiel: runter (Auszählen)
+const istX01 = (e) => ['301', '501', 'runter'].includes(e.variante);
+const regeln = (e) => (istX01(e) ? 'runter' : e.variante);
+const laenge = (e) => Number(e.variante) || e[LAENGE[e.variante]];
+/** Ältere Einstellungen („Auszählen“ mit Start bei 301) auf das neue Menü übertragen. */
+function einstellungenAnpassen(e) {
+  if (e.variante === 'runter' && (e.start === 301 || e.start === 501)) {
+    e.variante = String(e.start);
+    e.start = 101;
+  }
+}
 const LAENGE = { jagd: 'runden', runter: 'start', uhr: 'uhrziel', shanghai: 'shanghai' };
 const NACH_PUNKTEN = ['jagd', 'shanghai', 'halb', 'bob'];   // hier gewinnen die meisten Punkte
 
@@ -73,9 +86,9 @@ const r = erstelleRahmen({
       text: (e) => SPIELE[e.variante][1],
     },
     { id: 'runden', titel: 'Runden', wenn: (e) => e.variante === 'jagd', optionen: () => [[3, '3'], [5, '5'], [10, '10']] },
-    { id: 'start', titel: 'Start bei', wenn: (e) => e.variante === 'runter', optionen: () => [[101, '101'], [301, '301'], [501, '501'], [701, '701']] },
-    { id: 'rein', titel: 'Anfangen', wenn: (e) => e.variante === 'runter', optionen: () => [['egal', 'Egal wo'], ['doppel', 'Double In', 'erst ein Doppel']] },
-    { id: 'schluss', titel: 'Aufhören', wenn: (e) => e.variante === 'runter', optionen: () => [['egal', 'Egal wo'], ['doppel', 'Double Out', 'mit Doppel'], ['master', 'Master Out', 'Doppel/Dreifach']] },
+    { id: 'start', titel: 'Start bei', wenn: (e) => e.variante === 'runter', optionen: () => [[101, '101'], [701, '701']] },
+    { id: 'rein', titel: 'Anfangen', wenn: istX01, optionen: () => [['egal', 'Egal wo'], ['doppel', 'Double In', 'erst ein Doppel']] },
+    { id: 'schluss', titel: 'Aufhören', wenn: istX01, optionen: () => [['egal', 'Egal wo'], ['doppel', 'Double Out', 'mit Doppel'], ['master', 'Master Out', 'Doppel/Dreifach']] },
     { id: 'werten', titel: 'Wertung', wenn: (e) => e.variante === 'cricket' && e.gegner !== 'allein', optionen: () => [['punkte', 'Mit Punkten'], ['ohne', 'Ohne Punkte', 'nur Tempo']] },
     { id: 'uhrziel', titel: 'Zahlen', wenn: (e) => e.variante === 'uhr', optionen: () => [[10, '1 bis 10'], [20, '1 bis 20 + Mitte']] },
     { id: 'ring', titel: 'Wohin', wenn: (e) => e.variante === 'uhr', optionen: () => [['egal', 'Ganzes Feld'], ['doppel', 'Nur Doppel'], ['dreifach', 'Nur Dreifach']] },
@@ -83,12 +96,12 @@ const r = erstelleRahmen({
   ],
   anleitung: (e) => [
     '<b>Werfen:</b> Halten = zielen, loslassen = werfen. Mit dem Finger auf der Scheibe, mit der Maustaste, der Leertaste oder A am Controller. Du hast 3 Pfeile pro Runde.',
-    '<b>Der Kreis:</b> Dein Pfeil landet irgendwo im Kreis. Hältst du länger, wird er winzig. Dafür pendelt das Fadenkreuz immer weiter und schneller. Lass los, wenn es genau über dein Ziel schwingt!',
+    '<b>Der Kreis:</b> Dein Pfeil landet irgendwo im Kreis. Nur antippen ist reines Glück, da ist er riesig. Hältst du länger, wird er winzig. Dafür pendelt das Fadenkreuz immer weiter und schneller. Lass los, wenn es genau über dein Ziel schwingt!',
     '<b>Doch nicht?</b> Zieh von der Scheibe herunter und lass dann los.',
     '<b>Punkte:</b> Es zählt die Zahl am Rand. Schmaler Ring außen = doppelt (D), schmaler Ring innen = dreifach (T). Mitte = 50, Ring darum = 25. Die Mitte gilt als Doppel.',
     ...{
       jagd: ['<b>Punktejagd:</b> Alles zählt. Nach der letzten Runde gewinnen die meisten Punkte.'],
-      runter: ['<b>Auszählen:</b> Du musst genau auf 0 kommen. Wirfst du zu viel, zählt die ganze Runde nicht.',
+      runter: ['<b>Auf 0 zählen:</b> Du musst genau auf 0 kommen. Wirfst du zu viel, zählt die ganze Runde nicht.',
         '<b>Double In:</b> Deine Punkte zählen erst ab dem ersten Doppel. <b>Double Out:</b> Der letzte Pfeil muss ein Doppel sein. <b>Master Out:</b> Doppel oder Dreifach.'],
       cricket: ['<b>Cricket:</b> Nur 15 bis 20 und die Mitte zählen. Drei Treffer schließen eine Zahl (Doppel = 2, Dreifach = 3 Treffer).',
         '<b>Mit Punkten:</b> Hast du eine Zahl zu und der andere nicht, bringt sie dir Punkte. Du gewinnst, wenn alles zu ist und du nicht hinten liegst.'],
@@ -96,11 +109,11 @@ const r = erstelleRahmen({
       shanghai: ['<b>Shanghai:</b> In jeder Runde zählt nur die leuchtende Zahl. Triffst du sie in einer Runde einfach, doppelt und dreifach, hast du sofort gewonnen!'],
       halb: ['<b>Halbieren:</b> Du startest mit 40 Punkten. Aufträge: 15, 16, ein Doppel, 17, 18, ein Dreifach, 19, 20, Mitte. Kein Treffer in der Runde halbiert deine Punkte.'],
       bob: ['<b>Bobs 27:</b> Du startest mit 27 Punkten und wirfst auf Doppel 1, Doppel 2 … bis zur Mitte. Treffer bringen den Wert des Doppels. Triffst du keins, wird er einmal abgezogen.'],
-    }[e.variante],
+    }[regeln(e)],
   ],
   bestes: [
     ...[3, 5, 10].map((n) => [`jagd-${n}`, `Punktejagd, ${n} Runden (Punkte)`]),
-    ...[101, 301, 501, 701].flatMap((n) => Object.values(REIN).flatMap(([a, x]) => Object.values(RAUS).map(([b, y]) => [`runter-${n}${a}${b}`, `Auszählen ab ${n}${x}${y} (Pfeile)`]))),
+    ...[101, 301, 501, 701].flatMap((n) => Object.values(REIN).flatMap(([a, x]) => Object.values(RAUS).map(([b, y]) => [`runter-${n}${a}${b}`, `${n}${x}${y} (Pfeile)`]))),
     ['cricket', 'Cricket allein (Pfeile)'],
     ...[[10, 'bis 10'], [20, 'bis zur Mitte']].flatMap(([n, t]) => Object.values(RING).map(([a, x]) => [`uhr-${n}${a}`, `Rund um die Uhr ${t}${x} (Pfeile)`])),
     ...[7, 20].map((n) => [`shanghai-${n}`, `Shanghai bis ${n} (Punkte)`]),
@@ -121,22 +134,23 @@ const r = erstelleRahmen({
   },
   neu() {
     const e = r.einst;
-    p = R.neuePartie({ variante: e.variante, laenge: e[LAENGE[e.variante]], rein: e.variante === 'runter' ? e.rein : 'egal', raus: e.schluss, ring: e.ring, werten: e.werten, anzahl: r.spieler.length });
+    p = R.neuePartie({ variante: regeln(e), laenge: laenge(e), rein: istX01(e) ? e.rein : 'egal', raus: e.schluss, ring: e.ring, werten: e.werten, anzahl: r.spieler.length });
     pfeile = [];
     raeumeAuf();
     zeigeTafeln();
     // In den ersten Spielen kurz erklären, wie das Werfen geht
-    if ((e.hinweis = (e.hinweis ?? 0) + 1) <= 3) r.melde('Halten und loslassen!', 'Länger halten: kleiner Kreis, aber das Fadenkreuz pendelt', 3);
+    if ((e.hinweis = (e.hinweis ?? 0) + 1) <= 6) r.melde('Halten und loslassen!', 'Nur antippen trifft kaum. Halte, bis der Kreis klein ist!', 3);
   },
   merke: () => (p && !p.ende ? { p, pfeile } : null),
   setzeFort(d) {
     ({ p, pfeile } = d);
     R.ergaenze(p);
+    einstellungenAnpassen(r.einst);
     raeumeAuf();
     if (p.wechsel) warte = 0.8;
     zeigeTafeln();
   },
-  kurz: (d) => `${SPIELE[d.p.variante][0]} · ${d.p.spieler.map((x) => (d.p.variante === 'runter' ? x.rest : d.p.variante === 'cricket' ? `${geschlossen(x)} von 7` : x.punkte)).join(' : ')}`,
+  kurz: (d) => `${d.p.variante === 'runter' ? d.p.laenge : SPIELE[d.p.variante][0]} · ${d.p.spieler.map((x) => (d.p.variante === 'runter' ? x.rest : d.p.variante === 'cricket' ? `${geschlossen(x)} von 7` : x.punkte)).join(' : ')}`,
   rechne,
   zeichne,
   groesse,
@@ -434,4 +448,5 @@ function zeichne(g, { optik, bw, bh, uhr }) {
   g.restore();
 }
 
+einstellungenAnpassen(r.einst);
 r.starte();
