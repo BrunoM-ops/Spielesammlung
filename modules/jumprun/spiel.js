@@ -92,7 +92,7 @@ const gesehen = new Set(mein.gesehen);        // schon entdeckte Gegner/Ausrüst
 const ungelesen = new Set(mein.neu ?? []);    // rote Zahl am Info-i
 // Spielmodi: Herzen pro Level. Hardcore erst, wenn das Level einmal geschafft ist.
 const MODI = {
-  leicht: { name: 'Leicht', herzen: 5, text: '5 Herzen, Waffen ohne Pause', abkuehlung: false },
+  leicht: { name: 'Leicht', herzen: 5, text: '5 Herzen, Waffen ohne Pause, Herzen gehen ins nächste Level mit', abkuehlung: false, mitnehmen: true },
   normal: { name: 'Normal', herzen: 3, text: '3 Herzen, Waffen brauchen Pausen', abkuehlung: true },
   hardcore: { name: 'Hardcore', herzen: 0, text: 'Keine Herzen – nur für geschaffte Level', abkuehlung: true },
 };
@@ -100,6 +100,7 @@ mein.modus ??= mein.leicht ? 'leicht' : 'normal';
 delete mein.leicht;
 const maxHerzen = () => MODI[mein.modus]?.herzen ?? 3;   // so viele Herzen beim Start
 const HERZ_GRENZE = 8;                                    // mit Herzchen aus dem Level höchstens so viele
+const NEUSTART_HERZEN = 3;   // Leicht: wer ein Level (außer Level 1) neu startet, beginnt mit 3 Herzen
 const hardcoreFrei = (nr) => !!mein.level[nr]?.geschafft;
 const irgendeinLevelGeschafft = () => Object.values(mein.level).some((l) => l.geschafft);
 let herzen = 3;
@@ -199,7 +200,29 @@ tonAnzeigen();
 //  LEVEL STARTEN
 // ============================================================
 
-function starteLevel(nr, ausruestung = {}, neuerVersuch = false, zwischen = null) {
+/**
+ * Herzen beim Levelstart. Leicht: In Level 1 gibt es 5, beim Weiterspielen nimmt man
+ * die Herzen mit (auch nur 1 oder 2, auch bis zu 8), bei jedem anderen Start eines
+ * späteren Levels gibt es 3. Normal und Hardcore: immer gleich viele.
+ */
+function startHerzen(nr, mit) {
+  if (!MODI[mein.modus]?.mitnehmen) return maxHerzen();
+  if (mit) return Math.min(HERZ_GRENZE, mit.herzen);
+  return nr === 1 ? maxHerzen() : NEUSTART_HERZEN;
+}
+
+/**
+ * Durchmarsch: Wer bei Level 1 anfängt und jedes Level mit „Weiter“ erreicht,
+ * ohne ein Level neu zu starten, ist auf einem Durchmarsch (mein.lauf).
+ */
+function laufBeimStart(nr, mit, zwischen) {
+  if (zwischen) return;                                   // Fortsetzen ändert nichts
+  if (nr === 1 && !mit) mein.lauf = { modus: mein.modus };
+  else if (!mit || mein.lauf?.modus !== mein.modus) mein.lauf = null;
+  speichern();
+}
+
+function starteLevel(nr, ausruestung = {}, neuerVersuch = false, zwischen = null, mit = null) {
   const eintrag = LEVELS[nr - 1];
   if (!eintrag?.def) return zeigeLevelwahl();
   if (mein.modus === 'hardcore' && !hardcoreFrei(nr)) return zeigeLevelwahl();
@@ -222,7 +245,8 @@ function starteLevel(nr, ausruestung = {}, neuerVersuch = false, zwischen = null
   });
   boss = welt.boss ? neuerBoss(welt.boss) : null;
   punkte = 0; muenzen = 0; levelZeit = 0; getroffen = false;
-  herzen = maxHerzen(); halbesHerz = false; sicher = null;
+  herzen = startHerzen(nr, mit); halbesHerz = !!mit?.halb && MODI[mein.modus]?.mitnehmen; sicher = null;
+  laufBeimStart(nr, mit, zwischen);
   abkuehlungAn(MODI[mein.modus]?.abkuehlung ?? true);
   arenaAktiv = false; bossWeg = false; zielUhr = 0;
   if (zwischen) setzeFort(zwischen);
@@ -1034,7 +1058,7 @@ ebene.addEventListener('click', (e) => {
   else if (a === 'lex-zu') schliesseLexikon();
   else if (a === 'infos') zeigeLexikon('titel');
   else if (a === 'modus') { mein.modus = knopf.dataset.wert; speichern(); if (knopf.dataset.zurueck === 'levelwahl') zeigeLevelwahl(); else zeigeTitel(); }
-  else if (a === 'naechstes') { const h = spiel.held; starteLevel(levelNr + 1, { ruestung: h.ruestung, bogen: h.bogen, waffe: h.waffe }); }
+  else if (a === 'naechstes') { const h = spiel.held; starteLevel(levelNr + 1, { ruestung: h.ruestung, bogen: h.bogen, waffe: h.waffe }, false, null, { herzen, halb: halbesHerz }); }
   else if (a === 'musik' || a === 'toene') {
     einst[a] = !einst[a];
     klang.einstellen({ [a]: einst[a] });
@@ -1107,6 +1131,7 @@ function zeigeLevelwahl() {
       <h2>Level wählen</h2>
       ${modusWahl('levelwahl')}
       <p>Geschaffte Level kannst du jederzeit wieder spielen. Hardcore gibt es für jedes Level, das du schon einmal geschafft hast. 🚧 = wird noch gebaut.</p>
+      ${mein.modus === 'leicht' ? `<p><b>Leicht:</b> Deine Herzen kommen mit ins nächste Level. Startest du ein Level neu, hast du 3 Herzen (Level 1: 5). Schaffst du alles ab Level 1 ohne Neustart, bekommst du den 🏆 Durchmarsch.${mein.durchmarsch?.leicht ? ' <b>Schon geschafft! 🏆</b>' : ''}</p>` : ''}
       <div class="levelgitter">${karten}</div>
       <div class="reihe"><button class="gross" data-aktion="titel" data-standard>Zurück</button></div>
     </div>`);
@@ -1384,6 +1409,9 @@ function zeigeErgebnis() {
   loescheZwischenstand(GAME_ID);
 
   const naechstes = LEVELS[levelNr];
+  // Durchmarsch geschafft: alle gebauten Level ab Level 1 am Stück, ohne Neustart
+  const durchmarsch = !naechstes?.def && mein.lauf?.modus === mein.modus;
+  if (durchmarsch) { (mein.durchmarsch ??= {})[mein.modus] = true; mein.lauf = null; speichern(); }
   zeigeEbene(`
     <div class="karte" style="width:min(520px,100%)">
       <h2>Level geschafft!</h2>
@@ -1391,6 +1419,7 @@ function zeigeErgebnis() {
       <div>
         ${alle ? '<span class="auszeichnung">👑 Goldene Münzkrone</span>' : ''}
         ${!getroffen ? '<span class="auszeichnung">🛡️ Kein Kratzer</span>' : ''}
+        ${durchmarsch ? '<span class="auszeichnung">🏆 Durchmarsch: das ganze Spiel ohne Neustart!</span>' : ''}
       </div>
       <table class="ergebnis">
         <tr><td>Gegner, Kisten & Co.</td><td>${punkte}</td></tr>
