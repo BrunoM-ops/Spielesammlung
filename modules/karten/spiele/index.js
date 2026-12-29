@@ -16,7 +16,8 @@ import canasta from './canasta.js';
 import romme from './romme.js';
 import blackjack from './blackjack.js';
 import poker from './poker.js';
+import skat from './skat.js';
 
-export const SPIELE = [solitaer, freecell, spider, pyramide, blackjack, schwimmen, maumau, doppelkopf, canasta, romme, poker];
+export const SPIELE = [solitaer, freecell, spider, pyramide, blackjack, schwimmen, maumau, skat, doppelkopf, canasta, romme, poker];
 
-export const KOMMT_BALD = ['Skat'];
+export const KOMMT_BALD = [];

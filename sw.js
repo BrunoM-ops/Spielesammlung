@@ -226,6 +226,8 @@ const DATEIEN = [
   'modules/karten/spiele/romme.js',
   'modules/karten/spiele/poker.js',
   'modules/karten/spiele/poker-regeln.js',
+  'modules/karten/spiele/skat.js',
+  'modules/karten/spiele/skat-regeln.js',
   'modules/karten/spiele/romme-regeln.js',
   'modules/karten/gegner.js',
   'modules/karten/bilder/kreuz-bube.svg',

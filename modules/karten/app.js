@@ -137,6 +137,7 @@ function schnittstelle(s) {
     tisch, klinge, melde, speichern,
     get einst() { return { stufe: partieStufe, regeln: partieRegeln }; },
     get lernt() { return !!lernen; },
+    get gefragt() { return !!lernen && !!s.tutorial[lernen.nr].erlaubt; },      // Tutorial: ist gerade ein Zug gefragt?
     get meins() { return werte(ich, s.id); },
     laeuft: () => modus === 'spiel',
     werte: (liste) => { $('schilder').innerHTML = liste.map(([n, w]) => `<div class="schild"><span class="name">${html(n)}</span><b>${html(w)}</b></div>`).join(''); },
@@ -502,7 +503,7 @@ function zeigeZiele() {
   const erlaubt = lernen && !lernen.wartet && spiel?.tutorial[lernen.nr]?.erlaubt;
   for (const b of $('leiste').querySelectorAll('[data-knopf]')) {
     const id = b.dataset.knopf;
-    const a = id[0] === 'j' ? { art: 'setzen', wert: Number(id.slice(1)) } : { art: id };
+    const a = /^j\d/.test(id) ? { art: 'setzen', wert: Number(id.slice(1)) } : { art: id };
     b.classList.toggle('leuchtet', !!erlaubt && !!erlaubt(a));
   }
 }
