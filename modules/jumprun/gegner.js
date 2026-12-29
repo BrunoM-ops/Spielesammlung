@@ -203,6 +203,34 @@ export const GEGNER = {
     zeichne(ctx, g, zeit) { froschBild(ctx, g, zeit, FROSCH_FARBEN.sand); },
   },
 
+  // Blubbermeer: Fisch schwimmt hin und her (Wände drehen ihn um)
+  fisch: {
+    info: {
+      name: 'Blubberfisch',
+      faehigkeit: 'Schwimmt hin und her – mal oben, mal unten.',
+      angriff: 'Stupst dich an.',
+      schwachstelle: 'Draufspringen, Schwert oder Pfeil.',
+    },
+    groesse: [44, 30], stampfbar: true, punkte: 150, fliegt: true,
+    bewege(g, welt, dt) {
+      g.startY ??= g.y;
+      g.uhr = (g.uhr ?? 0) + dt;
+      const r = bewege(g, welt, g.blick * 90 * dt, 0);
+      if (r.wand) g.blick *= -1;
+      g.y = g.startY + Math.sin(g.uhr * 2) * 14;
+    },
+    zeichne(ctx, g, zeit) {
+      const s = Math.sin(zeit * 10) * 0.25;
+      ctx.beginPath(); ctx.moveTo(-18, -15); ctx.lineTo(-32, -26 + s * 10); ctx.lineTo(-32, -4 - s * 10); ctx.closePath(); fuelle(ctx, '#ff8a3d');
+      ellipse(ctx, 0, -15, 22, 14, '#ffb040');
+      ctx.fillStyle = '#fff'; for (const x of [-8, 2]) ctx.fillRect(x, -28, 4, 26);
+      ctx.beginPath(); ctx.moveTo(-4, -28); ctx.quadraticCurveTo(4, -38, 10, -28); ctx.closePath(); fuelle(ctx, '#ff8a3d');
+      auge(ctx, 12, -18, 4.5, 4.5, 1, 0);
+      boeseBrauen(ctx, 12, -24, 8);
+      ctx.strokeStyle = UMRISS; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(19, -10, 3, 0.4, 2.6); ctx.stroke();
+    },
+  },
+
   // Kokos-Küste: große Krabbe mit zwei Kokosnuss-Panzern. Jeder Treffer schlägt eine ab, der dritte besiegt sie.
   kokoskrabbe: {
     info: {

@@ -19,7 +19,7 @@ const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U', '&', '$', 's', 'W']);
 // L = eingerolltes Seil (Pfeil drauf: es fällt herunter, mit Hoch klettern), B = Zielscheibe (lässt das nächste Seil fallen)
 const GEGNER_ZEICHEN = {
   k: 'kaefer', r: 'frosch', i: 'biene', e: 'eichhorn', y: 'igel', R: 'ritter',
-  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule', j: 'sandhuepfer', K: 'kokoskrabbe', Q: 'krabbe',
+  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule', j: 'sandhuepfer', K: 'kokoskrabbe', Q: 'krabbe', F: 'fisch',
 };
 const DEKO_ZEICHEN = { f: 'blumen', b: 'busch', g: 'gras', t: 'baum', T: 'tanne', h: 'pilze', w: 'farn', D: 'pilzhaus',
   l: 'palme', C: 'burgturm', m: 'muscheln', A: 'hoehleneingang', G: 'lichtausgang', Y: 'taucherglocke' };
@@ -206,6 +206,7 @@ const BODEN_FARBEN = {
   wald: { erde: '#7d5536', dunkel: '#5f3f27', hell: '#94694a', gras: '#3e9a52', grasHell: '#6cc46e' },
   hoehle: { erde: '#6b5848', dunkel: '#54443a', hell: '#86705e', gras: '#8e8a9c', grasHell: '#b4b0c2' },
   strand: { erde: '#e3b66a', dunkel: '#cf9d52', hell: '#f1cf8d', gras: '#f6dc9b', grasHell: '#fff0c4' },
+  meer: { erde: '#4f7f8f', dunkel: '#3e6876', hell: '#6a98a6', gras: '#d9c48a', grasHell: '#efe0b0' },
 };
 
 function malBoden(c, oben, links, rechts, sorte, thema = 'wiese', unten = false) {
@@ -263,7 +264,7 @@ function malBoden(c, oben, links, rechts, sorte, thema = 'wiese', unten = false)
     c.fillStyle = F.grasHell;
     c.fillRect(links ? 2 : 0, 1, T - (links ? 2 : 0) - (rechts ? 2 : 0), 4);
     // Grashalme (am Strand: kleine Muscheln statt Gras)
-    if (thema === 'strand') {
+    if (thema === 'strand' || thema === 'meer') {
       c.fillStyle = sorte ? '#ff9e8a' : '#fff';
       c.beginPath(); c.ellipse(14 + sorte * 18, 8, 4, 3, 0.3, 0, 7); c.fill();
       c.lineWidth = 1.5; c.strokeStyle = UMRISS; c.stroke();
@@ -695,6 +696,7 @@ export function zeichneHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit, thema 
   if (thema === 'wald') return waldHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   if (thema === 'hoehle') return hoehlenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   if (thema === 'strand') return strandHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
+  if (thema === 'meer') return meerHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   wiesenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
 }
 
@@ -761,6 +763,35 @@ function hoehlenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
     ctx.fillStyle = `rgba(${f}, ${0.15 * hell})`; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill();
     ctx.fillStyle = `rgba(${f}, ${0.5 + 0.4 * hell})`;
     ctx.beginPath(); ctx.moveTo(x, y - 7); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 7); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.fill();
+  }
+}
+
+/** Unterwasser: tiefblau, Lichtstrahlen, Seegras und aufsteigende Blasen. */
+function meerHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
+  const tiefe = Math.min(1, kamY / 900);
+  const g = ctx.createLinearGradient(0, 0, 0, sichtH);
+  g.addColorStop(0, tiefe > 0.5 ? '#14507a' : '#2a86c0'); g.addColorStop(1, '#0c2f52');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, sichtB, sichtH);
+  ctx.fillStyle = 'rgba(190, 240, 255, .08)';
+  for (let i = 0; i < 6; i++) {
+    const x = ((i * 300 - kamX * 0.1 + Math.sin(zeit * 0.3 + i) * 30) % (sichtB + 400) + sichtB + 400) % (sichtB + 400) - 200;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 60, 0); ctx.lineTo(x + 200, sichtH); ctx.lineTo(x + 110, sichtH); ctx.closePath(); ctx.fill();
+  }
+  // Seegras (0.4)
+  for (let i = 0; i < 12; i++) {
+    const x = ((i * 173 - kamX * 0.4) % (sichtB + 100) + sichtB + 100) % (sichtB + 100) - 50;
+    const basis = sichtH + 20 - ((kamY * 0.2) % 200);
+    ctx.strokeStyle = i % 2 ? '#1f6b55' : '#2a8a62'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, basis);
+    for (let k = 1; k <= 5; k++) ctx.lineTo(x + Math.sin(zeit * 1.4 + i + k * 0.8) * 10, basis - k * 34);
+    ctx.stroke();
+  }
+  // Blasen
+  ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 2;
+  for (let i = 0; i < 20; i++) {
+    const x = ((i * 97 - kamX * 0.5) % (sichtB + 60) + sichtB + 60) % (sichtB + 60) - 30 + Math.sin(zeit * 2 + i) * 6;
+    const y = sichtH - ((zeit * (30 + (i % 5) * 12) + i * 71) % (sichtH + 40));
+    ctx.beginPath(); ctx.arc(x, y, 3 + (i % 4), 0, 7); ctx.stroke();
   }
 }
 

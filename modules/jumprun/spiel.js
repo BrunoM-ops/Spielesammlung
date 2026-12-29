@@ -32,6 +32,7 @@ import LEVEL_4 from './level/level-4.js';
 import LEVEL_5 from './level/level-5.js';
 import LEVEL_6 from './level/level-6.js';
 import LEVEL_7 from './level/level-7.js';
+import LEVEL_8 from './level/level-8.js';
 
 const HELD_NAME = 'Theo';             // Name des Jungen – hier änderbar
 const SCHRITT = 1 / 120;              // Physik rechnet 120-mal pro Sekunde
@@ -46,7 +47,7 @@ const LEVELS = [
   { nummer: 5, welt: 'Untergrund', name: 'Die Wurzelhöhlen', farbe: '#c9b7a3', def: LEVEL_5 },
   { nummer: 6, welt: 'Strand', name: 'Sandburg-Strand', farbe: '#ffe7a8', def: LEVEL_6 },
   { nummer: 7, welt: 'Strand', name: 'Die Kokos-Küste', farbe: '#ffd98a', def: LEVEL_7 },
-  { nummer: 8, welt: 'Unterwasser', name: 'Das Blubbermeer', farbe: '#a8dcf5' },
+  { nummer: 8, welt: 'Unterwasser', name: 'Das Blubbermeer', farbe: '#a8dcf5', def: LEVEL_8 },
   { nummer: 9, welt: 'Steine', name: 'Der Klapperberg', farbe: '#cfd3dc' },
   { nummer: 10, welt: 'Luft', name: 'Wolkenwege', farbe: '#e3f1ff' },
   { nummer: 11, welt: 'Luft', name: 'Die Windmühlen-Inseln', farbe: '#d6e8ff' },
@@ -245,6 +246,7 @@ function starteLevel(nr, ausruestung = {}, neuerVersuch = false, zwischen = null
   const welt = ladeLevel(eintrag.def);
   spiel.welt = welt;
   spiel.held = neuerHeld(welt.start, ausruestung);
+  spiel.held.taucher = !!eintrag.def.wasser;        // Unterwasser: Taucherglocke auf
   spiel.pfeile.length = 0;
   spiel.geschosse.length = 0;
   partikel = [];
