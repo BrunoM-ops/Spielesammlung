@@ -13,7 +13,7 @@ export const DISTEL_INFO = {
   angriff: 'Wer hineinläuft oder darauf springt, wird gestochen.',
   schwachstelle: 'Nicht zu besiegen – drüberspringen!',
 };
-const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U']);
+const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U', '&', '$']);   // & und $ = versteckte Kiste in der Decke (sieht aus wie Fels)
 const GEGNER_ZEICHEN = {
   k: 'kaefer', r: 'frosch', i: 'biene', e: 'eichhorn', y: 'igel', R: 'ritter',
   S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule',
@@ -67,6 +67,7 @@ export function ladeLevel(def) {
         leer();
       } else if (FEDER_ZEICHEN[c]) { w.federn.push({ art: FEDER_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T, druck: 0, weg: 0 }); leer(); }
       else if (DEKO_ZEICHEN[c]) { w.deko.push({ art: DEKO_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T, saat: x * 7.3 }); leer(); }
+      else if (c === '&' || c === '$') { w.kisten.set(`${x},${y}`, c === '&' ? 'herz' : 'muenzregen'); if (c === '$') w.muenzenGesamt += 5; }
       else if (c === '?' || c === '!') {
         w.kisten.set(`${x},${y}`, c === '!' ? 'ausruestung' : 'muenze');
         if (c === '?') w.muenzenGesamt++;
@@ -329,14 +330,15 @@ export function zeichneKacheln(ctx, welt, kamX, kamY, sichtB, sichtH, skala, zei
   const x0 = Math.max(0, Math.floor(kamX / T) - 1), x1 = Math.min(welt.breite - 1, Math.ceil((kamX + sichtB) / T));
   const y0 = Math.max(0, Math.floor(kamY / T) - 1), y1 = Math.min(welt.hoehe - 1, Math.ceil((kamY + sichtH) / T));
   const k = welt.karte;
-  const boden = (fx, fy) => feld(welt, fx, fy) === '#';
+  const fels = (c) => c === '#' || c === '&' || c === '$';
+  const boden = (fx, fy) => fels(feld(welt, fx, fy));
   const thema = welt.def.welt ?? 'wiese';
   for (let fy = y0; fy <= y1; fy++) {
     for (let fx = x0; fx <= x1; fx++) {
       const c = k[fy][fx];
       if (c === ' ') continue;
       let bild = null;
-      if (c === '#') {
+      if (fels(c)) {
         const oben = !boden(fx, fy - 1), links = !boden(fx - 1, fy), rechts = !boden(fx + 1, fy);
         const unten = fy + 1 < welt.hoehe && !boden(fx, fy + 1);
         const sorte = (fx * 7 + fy * 3) % 2;

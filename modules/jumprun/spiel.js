@@ -92,7 +92,7 @@ const gesehen = new Set(mein.gesehen);        // schon entdeckte Gegner/Ausrüst
 const ungelesen = new Set(mein.neu ?? []);    // rote Zahl am Info-i
 // Spielmodi: Herzen pro Level. Hardcore erst, wenn das Level einmal geschafft ist.
 const MODI = {
-  leicht: { name: 'Leicht', herzen: 5, text: '5 Herzen, Waffen ohne Pause', abkuehlung: false },
+  leicht: { name: 'Leicht', herzen: 5, text: '5 Herzen, Waffen ohne Pause, Herzen gehen ins nächste Level mit', abkuehlung: false, mitnehmen: true },
   normal: { name: 'Normal', herzen: 3, text: '3 Herzen, Waffen brauchen Pausen', abkuehlung: true },
   hardcore: { name: 'Hardcore', herzen: 0, text: 'Keine Herzen – nur für geschaffte Level', abkuehlung: true },
 };
@@ -100,9 +100,11 @@ mein.modus ??= mein.leicht ? 'leicht' : 'normal';
 delete mein.leicht;
 const maxHerzen = () => MODI[mein.modus]?.herzen ?? 3;   // so viele Herzen beim Start
 const HERZ_GRENZE = 8;                                    // mit Herzchen aus dem Level höchstens so viele
+const NEUSTART_HERZEN = 3;   // Leicht: wer ein Level (außer Level 1) neu startet, beginnt mit 3 Herzen
 const hardcoreFrei = (nr) => !!mein.level[nr]?.geschafft;
 const irgendeinLevelGeschafft = () => Object.values(mein.level).some((l) => l.geschafft);
 let herzen = 3;
+let halbesHerz = false;   // ein halbes Herz zählt erst, wenn ein zweites dazukommt
 let sicher = null;                            // letzter sicherer Stand (Leicht-Modus)
 let lexikonVon = 'spiel';                     // wohin das Lexikon zurückführt
 
@@ -198,7 +200,29 @@ tonAnzeigen();
 //  LEVEL STARTEN
 // ============================================================
 
-function starteLevel(nr, ausruestung = {}, neuerVersuch = false, zwischen = null) {
+/**
+ * Herzen beim Levelstart. Leicht: In Level 1 gibt es 5, beim Weiterspielen nimmt man
+ * die Herzen mit (auch nur 1 oder 2, auch bis zu 8), bei jedem anderen Start eines
+ * späteren Levels gibt es 3. Normal und Hardcore: immer gleich viele.
+ */
+function startHerzen(nr, mit) {
+  if (!MODI[mein.modus]?.mitnehmen) return maxHerzen();
+  if (mit) return Math.min(HERZ_GRENZE, mit.herzen);
+  return nr === 1 ? maxHerzen() : NEUSTART_HERZEN;
+}
+
+/**
+ * Durchmarsch: Wer bei Level 1 anfängt und jedes Level mit „Weiter“ erreicht,
+ * ohne ein Level neu zu starten, ist auf einem Durchmarsch (mein.lauf).
+ */
+function laufBeimStart(nr, mit, zwischen) {
+  if (zwischen) return;                                   // Fortsetzen ändert nichts
+  if (nr === 1 && !mit) mein.lauf = { modus: mein.modus };
+  else if (!mit || mein.lauf?.modus !== mein.modus) mein.lauf = null;
+  speichern();
+}
+
+function starteLevel(nr, ausruestung = {}, neuerVersuch = false, zwischen = null, mit = null) {
   const eintrag = LEVELS[nr - 1];
   if (!eintrag?.def) return zeigeLevelwahl();
   if (mein.modus === 'hardcore' && !hardcoreFrei(nr)) return zeigeLevelwahl();
@@ -221,7 +245,8 @@ function starteLevel(nr, ausruestung = {}, neuerVersuch = false, zwischen = null
   });
   boss = welt.boss ? neuerBoss(welt.boss) : null;
   punkte = 0; muenzen = 0; levelZeit = 0; getroffen = false;
-  herzen = maxHerzen(); sicher = null;
+  herzen = startHerzen(nr, mit); halbesHerz = !!mit?.halb && MODI[mein.modus]?.mitnehmen; sicher = null;
+  laufBeimStart(nr, mit, zwischen);
   abkuehlungAn(MODI[mein.modus]?.abkuehlung ?? true);
   arenaAktiv = false; bossWeg = false; zielUhr = 0;
   if (zwischen) setzeFort(zwischen);
@@ -261,11 +286,13 @@ function merkeZwischenstand() {
   if (!spiel.welt || !['spiel', 'pause', 'start', 'info'].includes(modus) || spiel.held.tot) return;
   const w = spiel.welt;
   speichereZwischenstand(GAME_ID, {
-    levelNr, versuch, punkte, muenzen, levelZeit, getroffen, arenaAktiv, bossWeg, herzen,
+    levelNr, versuch, punkte, muenzen, levelZeit, getroffen, arenaAktiv, bossWeg, herzen, halbesHerz,
     held: spiel.held, gegner, gegenstaende, boss,
     karte: w.karte.map((z) => z.join('')),
     muenzenWeg: w.muenzen.map((m) => m.weg),
     herzenWeg: w.herzen.map((h) => h.weg),
+    herzenListe: w.herzen,
+    muenzenListe: w.muenzen,
     kisten: [...w.kisten],
   }, spieler.id);
 }
@@ -273,8 +300,10 @@ function merkeZwischenstand() {
 function setzeFort(d) {
   const w = spiel.welt;
   w.karte = d.karte.map((z) => z.split(''));
-  d.muenzenWeg.forEach((weg, i) => { if (w.muenzen[i]) w.muenzen[i].weg = weg; });
-  d.herzenWeg?.forEach((weg, i) => { if (w.herzen[i]) w.herzen[i].weg = weg; });
+  if (Array.isArray(d.muenzenListe)) w.muenzen = d.muenzenListe;
+  else d.muenzenWeg.forEach((weg, i) => { if (w.muenzen[i]) w.muenzen[i].weg = weg; });
+  if (Array.isArray(d.herzenListe)) w.herzen = d.herzenListe;
+  else d.herzenWeg?.forEach((weg, i) => { if (w.herzen[i]) w.herzen[i].weg = weg; });
   w.kisten = new Map(d.kisten);
   Object.assign(spiel.held, d.held, { sprungPuffer: 0, schild: null });
   gegner = d.gegner;
@@ -282,6 +311,7 @@ function setzeFort(d) {
   boss = d.boss;
   ({ punkte, muenzen, levelZeit, getroffen, arenaAktiv, bossWeg } = d);
   if (Number.isFinite(d.herzen)) herzen = d.herzen;
+  halbesHerz = !!d.halbesHerz;
   if (!Array.isArray(spiel.held.schlaege)) spiel.held.schlaege = [];
   if (!Array.isArray(spiel.held.schuesse)) spiel.held.schuesse = [];
   // Beim Verlassen lief gerade die Endgegner-Ansage: beim Betreten der Arena neu starten
@@ -395,7 +425,16 @@ function kisteGestossen(fx, fy) {
   for (const g of gegner) {
     if (!g.tot && g.aktiv && Math.abs(g.y + g.h - fy * T) < 6 && g.x + g.w > fx * T && g.x < (fx + 1) * T) besiege(g, 0, 'fliegt');
   }
-  if (c === '?' || c === '!') {
+  if (c === '&' || c === '$') {
+    // Versteckte Kiste in der Decke: wird sichtbar und lässt etwas herunterfallen
+    welt.stoss.set(schluessel, 0);
+    welt.karte[fy][fx] = 'U';
+    textPartikel(fx * T + T / 2, fy * T + T + 30, 'Versteck!');
+    spiel.klang('erscheint');
+    if (c === '&') welt.herzen.push({ x: fx * T + T / 2, y: fy * T + T + 18, weg: false, faellt: true, vy: 0 });
+    else for (let i = 0; i < 5; i++) welt.muenzen.push({ x: fx * T + T / 2 + (i - 2) * 26, y: fy * T + T + 18, weg: false, faellt: true, vy: -120 - i * 30 });
+    hudAktualisieren();
+  } else if (c === '?' || c === '!') {
     welt.stoss.set(schluessel, 0);
     welt.karte[fy][fx] = 'U';
     const inhalt = welt.kisten.get(schluessel);
@@ -423,15 +462,35 @@ function kisteGestossen(fx, fy) {
 
 /** Ausrüstung kommt aus einer Kiste (oder einem zerbrochenen Ziegel) heraus. */
 function gegenstandAus(fx, fy, versteckt = false) {
-  const art = naechsteAusruestung(spiel.held);
+  let art = naechsteAusruestung(spiel.held);
+  // Schon alles beisammen? Dann gibt es ein halbes Herz (im Hardcore-Modus Punkte).
+  if (art === 'bonus' && maxHerzen()) art = 'halbherz';
   gegenstaende.push({ art, x: fx * T + T / 2, y: fy * T + T / 2, zielY: fy * T - T / 2 - 4, steigt: true, w: 36, h: 36 });
   spiel.klang('erscheint');
   if (versteckt) textPartikel(fx * T + T / 2, fy * T - 20, 'Versteck!');
 }
 
+/** Halbes Herz: Das erste wird gemerkt, mit dem zweiten gibt es ein ganzes Herz. */
+function halbesHerzNehmen(x, y) {
+  spiel.klang('herz');
+  if (herzen >= HERZ_GRENZE) { punkte += 500; textPartikel(x, y - 10, '+500'); }
+  else if (halbesHerz) { halbesHerz = false; herzen++; textPartikel(x, y - 10, '+½♥ = +♥'); }
+  else { halbesHerz = true; textPartikel(x, y - 10, '+½♥'); }
+  hudAktualisieren();
+}
+
 function sammeln() {
   const held = spiel.held;
   if (held.tot) return;
+  // Herzchen und Münzen aus versteckten Kisten fallen bis auf den Boden
+  for (const d of [...spiel.welt.herzen, ...spiel.welt.muenzen]) {
+    if (!d.faellt || d.weg) continue;
+    d.vy = Math.min(700, d.vy + 1600 * SCHRITT);
+    const neuY = d.y + d.vy * SCHRITT;
+    if (d.vy > 0 && istFest(feld(spiel.welt, Math.floor(d.x / T), Math.floor((neuY + 20) / T)))) {
+      d.y = Math.floor((neuY + 20) / T) * T - 22; d.faellt = false;
+    } else d.y = neuY;
+  }
   for (const hz of spiel.welt.herzen) {
     if (hz.weg) continue;
     if (Math.abs(hz.x - (held.x + held.w / 2)) < 30 && Math.abs(hz.y - (held.y + held.h / 2)) < 42) {
@@ -467,6 +526,7 @@ function sammeln() {
     if (Math.abs(g.x - (held.x + held.w / 2)) < 36 && Math.abs(g.y - (held.y + held.h / 2)) < 48) {
       g.weg = true;
       if (g.art === 'bonus') { punkte += 1000; textPartikel(g.x, g.y, '+1000'); spiel.klang('muenze'); continue; }
+      if (g.art === 'halbherz') { halbesHerzNehmen(g.x, g.y); continue; }
       const neu = { ruestung: 1, bogen: 2, dreifach: 3 }[g.art];
       nimmAusruestung(held, g.art);
       punkte += 500;
@@ -923,7 +983,8 @@ function hudAktualisieren(neu = false) {
   hudSetze('hud-muenzen-max', `/${spiel.welt.muenzenGesamt}`);
   hudSetze('hud-punkte', `${punkte} P`);
   const max = maxHerzen();
-  hudSetze('hud-herzen', max ? '♥'.repeat(herzen) + '<span class="leer">' + '♥'.repeat(Math.max(0, HERZ_GRENZE - herzen)) + '</span>' : '');
+  const halb = halbesHerz && herzen < HERZ_GRENZE;
+  hudSetze('hud-herzen', max ? '♥'.repeat(herzen) + (halb ? '<span class="halb">♥</span>' : '') + '<span class="leer">' + '♥'.repeat(Math.max(0, HERZ_GRENZE - herzen - (halb ? 1 : 0))) + '</span>' : '');
   document.getElementById('hud-herzen').hidden = !max;
 }
 
@@ -997,7 +1058,7 @@ ebene.addEventListener('click', (e) => {
   else if (a === 'lex-zu') schliesseLexikon();
   else if (a === 'infos') zeigeLexikon('titel');
   else if (a === 'modus') { mein.modus = knopf.dataset.wert; speichern(); if (knopf.dataset.zurueck === 'levelwahl') zeigeLevelwahl(); else zeigeTitel(); }
-  else if (a === 'naechstes') { const h = spiel.held; starteLevel(levelNr + 1, { ruestung: h.ruestung, bogen: h.bogen, waffe: h.waffe }); }
+  else if (a === 'naechstes') { const h = spiel.held; starteLevel(levelNr + 1, { ruestung: h.ruestung, bogen: h.bogen, waffe: h.waffe }, false, null, { herzen, halb: halbesHerz }); }
   else if (a === 'musik' || a === 'toene') {
     einst[a] = !einst[a];
     klang.einstellen({ [a]: einst[a] });
@@ -1070,6 +1131,7 @@ function zeigeLevelwahl() {
       <h2>Level wählen</h2>
       ${modusWahl('levelwahl')}
       <p>Geschaffte Level kannst du jederzeit wieder spielen. Hardcore gibt es für jedes Level, das du schon einmal geschafft hast. 🚧 = wird noch gebaut.</p>
+      ${mein.modus === 'leicht' ? `<p><b>Leicht:</b> Deine Herzen kommen mit ins nächste Level. Startest du ein Level neu, hast du 3 Herzen (Level 1: 5). Schaffst du alles ab Level 1 ohne Neustart, bekommst du den 🏆 Durchmarsch.${mein.durchmarsch?.leicht ? ' <b>Schon geschafft! 🏆</b>' : ''}</p>` : ''}
       <div class="levelgitter">${karten}</div>
       <div class="reihe"><button class="gross" data-aktion="titel" data-standard>Zurück</button></div>
     </div>`);
@@ -1347,6 +1409,9 @@ function zeigeErgebnis() {
   loescheZwischenstand(GAME_ID);
 
   const naechstes = LEVELS[levelNr];
+  // Durchmarsch geschafft: alle gebauten Level ab Level 1 am Stück, ohne Neustart
+  const durchmarsch = !naechstes?.def && mein.lauf?.modus === mein.modus;
+  if (durchmarsch) { (mein.durchmarsch ??= {})[mein.modus] = true; mein.lauf = null; speichern(); }
   zeigeEbene(`
     <div class="karte" style="width:min(520px,100%)">
       <h2>Level geschafft!</h2>
@@ -1354,6 +1419,7 @@ function zeigeErgebnis() {
       <div>
         ${alle ? '<span class="auszeichnung">👑 Goldene Münzkrone</span>' : ''}
         ${!getroffen ? '<span class="auszeichnung">🛡️ Kein Kratzer</span>' : ''}
+        ${durchmarsch ? '<span class="auszeichnung">🏆 Durchmarsch: das ganze Spiel ohne Neustart!</span>' : ''}
       </div>
       <table class="ergebnis">
         <tr><td>Gegner, Kisten & Co.</td><td>${punkte}</td></tr>
