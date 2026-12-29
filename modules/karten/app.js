@@ -12,6 +12,7 @@
 //    tutorial: [{ text, lade?, zeige?: [karten oder 'p:platz'], erlaubt?: (aktion) => bool }]
 //      ohne erlaubt gibt es einen Weiter-Knopf, sonst geht es mit dem richtigen Zug weiter
 //    neuText, neuFrage, dauerhaft                      optional, siehe blackjack.js
+//    uebersicht: { knopf, titel, text, zeilen: [[name, text, karten, wie viele davon zählen]] }   optional, Spickzettel im Menü und mit k.uebersicht(zeile)
 //    hinten: true                                      optional, steht erst unter „Weitere Spiele“
 //    erstelle(k) → { neu({ vonVorn }), lade(daten), merke(), kurz(daten), groesse(), beende(),
 //                    tippe(id, platz), greife(id), lege(ids, punkt), zurueck(), tipp(), knopf(id) }
@@ -136,6 +137,7 @@ function schnittstelle(s) {
     tisch, klinge, melde, speichern,
     get einst() { return { stufe: partieStufe, regeln: partieRegeln }; },
     get lernt() { return !!lernen; },
+    get gefragt() { return !!lernen && !!s.tutorial[lernen.nr].erlaubt; },      // Tutorial: ist gerade ein Zug gefragt?
     get meins() { return werte(ich, s.id); },
     laeuft: () => modus === 'spiel',
     werte: (liste) => { $('schilder').innerHTML = liste.map(([n, w]) => `<div class="schild"><span class="name">${html(n)}</span><b>${html(w)}</b></div>`).join(''); },
@@ -152,6 +154,7 @@ function schnittstelle(s) {
     sterne: (n) => { werte(ich, s.id).sterne += n; stand.sterne += n; melde('★'.repeat(Math.min(5, n)), n === 1 ? 'Ein neuer Stern!' : `${n} neue Sterne!`, 1.8); },
     highscore: (punkte) => merkeHighscore(s, punkte),
     ende: (e) => zeigeEnde(s, e),
+    uebersicht: (zeile = -1) => { setzeModus('pause'); merkePartie(); zeigeUebersicht(zeile); },     // hält das Spiel an
     // Tutorial: welcher Zug ist gerade gefragt?
     darf(a, still = false) {
       if (!lernen) return true;
@@ -262,7 +265,7 @@ function zeigeAuswahl() {
         ${andere.length && !waehltFavoriten ? `<button type="button" class="gross klein" data-aktion="weitere">${zeigtWeitere ? 'Weniger zeigen' : `Weitere Spiele (${andere.length})`}</button>` : ''}
         <button type="button" class="gross klein ${waehltFavoriten ? 'haupt' : ''}" data-aktion="favoriten">${waehltFavoriten ? 'Fertig' : '☆ Favoriten wählen'}</button>
       </div>
-      <p class="bald"><b>Kommt bald:</b> ${KOMMT_BALD.map(html).join(' · ')}</p>
+      ${KOMMT_BALD.length ? `<p class="bald"><b>Kommt bald:</b> ${KOMMT_BALD.map(html).join(' · ')}</p>` : ''}
     </div>`;
   });
 }
@@ -290,6 +293,7 @@ function zeigeMenue() {
       <div class="reihe">
         <button type="button" class="gross klein" data-aktion="tutorial">Tutorial</button>
         <button type="button" class="gross klein" data-aktion="regeln">Regeln</button>
+        ${s.uebersicht ? `<button type="button" class="gross klein" data-aktion="uebersicht">${html(s.uebersicht.knopf)}</button>` : ''}
         ${s.hausregeln ? `<button type="button" class="gross klein" data-aktion="hausregeln">Hausregeln${eigeneRegeln(s) ? ` (${eigeneRegeln(s)} geändert)` : ''}</button>` : ''}
         <button type="button" class="gross klein" data-aktion="erfolge">Erfolge</button>
         <button type="button" class="gross klein" data-aktion="auswahl">← Alle Spiele</button>
@@ -309,6 +313,20 @@ function zeigeRegeln() {
         <button type="button" class="gross haupt" data-aktion="${zurueckZiel()}" data-standard>Zurück</button>
         ${modus === 'pause' ? '' : '<button type="button" class="gross" data-aktion="tutorial">Tutorial starten</button>'}
       </div>
+    </div>`);
+}
+
+/** Spickzettel, z. B. die Reihenfolge der Pokerblätter. zeile: die eigene hervorheben. */
+function zeigeUebersicht(zeile = -1) {
+  const u = spiel.uebersicht, ziel = modus === 'pause' ? 'weiter' : 'menue';
+  zeigeEbene(() => `
+    <div class="karte uebersicht">
+      <h2>${html(u.titel)}</h2>
+      <p class="untertitel">${html(u.text)}</p>
+      <ol>${u.zeilen.map(([name, text, karten, zaehlt = karten.length], i) => `<li class="${i === zeile ? 'meins' : ''}">
+        <span class="kartenreihe">${karten.map((k, n) => `<img src="${bildVon(optik, k)}" alt="" draggable="false" class="${n < zaehlt ? '' : 'egal'}">`).join('')}</span>
+        <span><b>${html(name)}</b>${i === zeile ? '<em>Das hast du gerade</em>' : ''}<small>${html(text)}</small></span></li>`).join('')}</ol>
+      <div class="reihe"><button type="button" class="gross haupt" data-aktion="${ziel}" data-standard>${ziel === 'weiter' ? '▶ Weiterspielen' : 'Zurück'}</button></div>
     </div>`);
 }
 
@@ -441,8 +459,9 @@ function setzeFort() {
 function weiter() {
   setzeModus('spiel');
   versteckeEbene();
-  $('tipp-knopf').hidden = !partie.tipp;
+  $('tipp-knopf').hidden = !partie.tipp || !!lernen;
   partie.groesse();
+  if (lernen) tisch.leuchte(spiel.tutorial[lernen.nr].zeige ?? []);
 }
 
 // ---------- Tutorial ----------
@@ -484,7 +503,7 @@ function zeigeZiele() {
   const erlaubt = lernen && !lernen.wartet && spiel?.tutorial[lernen.nr]?.erlaubt;
   for (const b of $('leiste').querySelectorAll('[data-knopf]')) {
     const id = b.dataset.knopf;
-    const a = id[0] === 'j' ? { art: 'setzen', wert: Number(id.slice(1)) } : { art: id };
+    const a = /^j\d/.test(id) ? { art: 'setzen', wert: Number(id.slice(1)) } : { art: id };
     b.classList.toggle('leuchtet', !!erlaubt && !!erlaubt(a));
   }
 }
@@ -538,7 +557,7 @@ async function setzeOptik(neu) {
 const aktionen = {
   los: () => neuesSpiel(), neustart: () => neuesSpiel({ vonVorn: true }), vonvorn: frageVonVorn, fortsetzen: setzeFort, weiter,
   pause: zeigePause, menue: zeigeMenue, auswahl: zeigeAuswahl, regeln: zeigeRegeln, erfolge: zeigeErfolge, tutorial: starteTutorial,
-  hausregeln: zeigeHausregeln, standardregeln,
+  uebersicht: () => zeigeUebersicht(), hausregeln: zeigeHausregeln, standardregeln,
   favoriten: () => { waehltFavoriten = !waehltFavoriten; zeigtWeitere = false; ebeneNeu(); },
   weitere: () => { zeigtWeitere = !zeigtWeitere; ebeneNeu(); },
 };
