@@ -22,7 +22,7 @@ import { T, DISTEL_INFO, KRISTALL_INFO, HELFER_INFO, FEDER_HOEHE, zeichneFeder, 
 import { abkuehlungAn, neuerHeld, bewegeHeld, angreifen, schwertBereich, zeichneHeld, zeichneJunge, zeichnePfeil, HELD_TIPPS, STUFEN,
   ausStufe, stufeVon, wechseln, verliereAusruestung, naechsteAusruestung, nimmAusruestung } from './held.js';
 import { GEGNER, BOSS_INFOS, neuerBoss, bewegeBoss, bossOben, bossKoerper, bossGefaehrlich, bossGetroffen, zeichneBoss, zeichneGeschoss, zeichneVorschau, stern } from './gegner.js';
-import { muenze, gegenstand, kreis, glied, UMRISS } from './zeichnen.js';
+import { muenze, gegenstand, kreis, glied, fuelle, UMRISS } from './zeichnen.js';
 import * as klang from './klang.js';
 import { erstelleTouch } from './touch.js';
 import LEVEL_1 from './level/level-1.js';
@@ -31,6 +31,7 @@ import LEVEL_3 from './level/level-3.js';
 import LEVEL_4 from './level/level-4.js';
 import LEVEL_5 from './level/level-5.js';
 import LEVEL_6 from './level/level-6.js';
+import LEVEL_7 from './level/level-7.js';
 
 const HELD_NAME = 'Theo';             // Name des Jungen – hier änderbar
 const SCHRITT = 1 / 120;              // Physik rechnet 120-mal pro Sekunde
@@ -44,7 +45,7 @@ const LEVELS = [
   { nummer: 4, welt: 'Wald', name: 'Pilzdorf', farbe: '#c7e6a3', def: LEVEL_4 },
   { nummer: 5, welt: 'Untergrund', name: 'Die Wurzelhöhlen', farbe: '#c9b7a3', def: LEVEL_5 },
   { nummer: 6, welt: 'Strand', name: 'Sandburg-Strand', farbe: '#ffe7a8', def: LEVEL_6 },
-  { nummer: 7, welt: 'Strand', name: 'Die Kokos-Küste', farbe: '#ffd98a' },
+  { nummer: 7, welt: 'Strand', name: 'Die Kokos-Küste', farbe: '#ffd98a', def: LEVEL_7 },
   { nummer: 8, welt: 'Unterwasser', name: 'Das Blubbermeer', farbe: '#a8dcf5' },
   { nummer: 9, welt: 'Steine', name: 'Der Klapperberg', farbe: '#cfd3dc' },
   { nummer: 10, welt: 'Luft', name: 'Wolkenwege', farbe: '#e3f1ff' },
@@ -608,6 +609,28 @@ function sammeln() {
   gegenstaende = gegenstaende.filter((g) => !g.weg);
 }
 
+/** Gepanzerter Gegner (Kokos-Krabbe): Treffer schlägt erst eine Kokosnuss ab. true = noch nicht besiegt. */
+function panzerAb(g, richtung) {
+  const typ = GEGNER[g.art];
+  if (!typ.panzer) return false;
+  g.panzer ??= typ.panzer;
+  if (g.panzer <= 0) return false;
+  if ((g.wackel ?? 0) > 0.25) return true;          // gerade erst getroffen
+  g.panzer--;
+  g.wackel = 0.45; g.schonung = 0.45;
+  g.x += richtung * 14;
+  spiel.klang('ziegel');
+  kokosAb(g.x + g.w / 2, g.y + 6);
+  punkte += 50;
+  return true;
+}
+
+function kokosAb(x, y) {
+  textPartikel(x, y - 24, 'Knack!');
+  for (const s of [-1, 1]) partikel.push({ art: 'kokos', x: x + s * 8, y, vx: s * (120 + Math.random() * 80), vy: -420, leben: 1.1, max: 1.1, dreh: s });
+}
+spiel.kokosAb = kokosAb;
+
 function besiege(g, richtung, art = 'fliegt') {
   const typ = GEGNER[g.art];
   g.tot = art;
@@ -651,7 +674,7 @@ function gegnerSchritt(dt) {
         spiel.klang('abprall');
         g.x -= g.blick * 18;
         funken(gMitte + g.blick * 20, g.y + 10);
-      } else besiege(g, -zumHelden);
+      } else if (!panzerAb(g, -zumHelden)) besiege(g, -zumHelden);
       continue;
     }
 
@@ -667,7 +690,8 @@ function gegnerSchritt(dt) {
       held.vy = steuerung.gedrueckt('ok') ? -900 : -560;
       held.doppel = false;
       const art = typ.stampfbar ? (typ.gestampft?.(g, spiel) ?? 'platt') : null;
-      if (art === 'platt') { besiege(g, 0, 'platt'); g.h = 12; g.y += 18; }
+      if (art === 'panzer') { if (!panzerAb(g, held.blick)) besiege(g, held.blick); }
+      else if (art === 'platt') { besiege(g, 0, 'platt'); g.h = 12; g.y += 18; }
       else if (art === 'fliegt') besiege(g, held.blick);
       else if (!art) heldGetroffen();
     } else if (held.schild === 'vorn' && zumHelden === -held.blick) {
@@ -761,7 +785,7 @@ function pfeileSchritt(dt) {
         p.abgeprallt = true; p.vx *= -0.35; p.vy = -380;
         spiel.klang('abprall');
         funken(spitzeX, spitzeY);
-      } else { besiege(g, Math.sign(p.vx) || spiel.held.blick); weg = true; }
+      } else { if (!panzerAb(g, Math.sign(p.vx) || spiel.held.blick)) besiege(g, Math.sign(p.vx) || spiel.held.blick); weg = true; }
       break;
     }
     if (!weg && boss && bossKoerper(boss) && ueberlappt(spitze, boss, 4)) {
@@ -777,6 +801,7 @@ function geschosseSchritt(dt) {
   const liste = spiel.geschosse;
   for (let i = liste.length - 1; i >= 0; i--) {
     const s = liste[i];
+    if (s.warte > 0) { s.warte -= dt; continue; }      // Schatten zeigt erst, wo es herunterfällt
     s.leben -= dt;
     s.vy += s.schwer * dt;
     s.x += s.vx * dt; s.y += s.vy * dt;
@@ -785,7 +810,15 @@ function geschosseSchritt(dt) {
       liste.splice(i, 1);
       continue;
     }
+    if (!s.harmlos && s.vx && istFest(feld(welt, Math.floor((s.x + Math.sign(s.vx) * s.r) / T), Math.floor(s.y / T)))) { spiel.staub(s.x, s.y, 3, '#d9b58a'); liste.splice(i, 1); continue; }
     if (s.harmlos || held.tot) continue;
+    // Das Schwert schlägt Kokosnüsse zurück
+    const schwert = s.abwehrbar && schwertBereich(held);
+    if (schwert && s.x + s.r > schwert.x && s.x - s.r < schwert.x + schwert.w && s.y + s.r > schwert.y - 20 && s.y - s.r < schwert.y + schwert.h) {
+      s.harmlos = true; s.vx = held.blick * 520; s.vy = -520; s.schwer = 1600;
+      punkte += 30; spiel.klang('block'); funken(s.x, s.y); textPartikel(s.x, s.y - 20, 'Pong!');
+      continue;
+    }
     const nah = s.x + s.r > held.x && s.x - s.r < held.x + held.w && s.y + s.r > held.y && s.y - s.r < held.y + held.h;
     if (!nah) continue;
     const heldMitte = held.x + held.w / 2;
@@ -894,7 +927,7 @@ function partikelSchritt(dt) {
     p.leben -= dt;
     p.x += (p.vx ?? 0) * dt;
     p.y += (p.vy ?? 0) * dt;
-    if (p.art === 'ziegel') p.vy += 1800 * dt;
+    if (p.art === 'ziegel' || p.art === 'kokos') p.vy += 1800 * dt;
     if (p.art === 'muenze') p.vy += 1600 * dt;
     if (p.art === 'staub') { p.vx *= 0.92; p.vy *= 0.92; }
     if (p.art === 'schirmchen') { p.vx *= 0.98; p.vy = p.vy * 0.97 + 30 * dt; p.x += Math.sin(p.leben * 4) * 20 * dt; }
@@ -1017,6 +1050,12 @@ function zeichnePartikel(p) {
     ctx.globalAlpha = 1;
   } else if (p.art === 'muenze') {
     muenze(ctx, p.x, p.y, zeit * 3);
+  } else if (p.art === 'kokos') {
+    // halbe Kokosnuss-Schale fliegt weg
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.dreh * zeit * 8);
+    ctx.beginPath(); ctx.arc(0, 0, 11, Math.PI, 0); ctx.closePath(); fuelle(ctx, '#7a4a28');
+    ctx.fillStyle = '#fff6e0'; ctx.fillRect(-9, -2, 18, 3);
+    ctx.restore();
   } else if (p.art === 'ziegel') {
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.dreh + zeit * 10);
     ctx.fillStyle = p.farbe ?? '#d9623b'; ctx.strokeStyle = UMRISS; ctx.lineWidth = 2.5;
@@ -1336,7 +1375,7 @@ const LEXIKON = [
   ...Object.keys(GEGNER).map((art) => ({ art, gruppe: 'Gegner' })),
   { art: 'distel', gruppe: 'Gefahren' }, { art: 'kristall', gruppe: 'Gefahren' },
   { art: 'pusteblume', gruppe: 'Helfer' }, { art: 'sprungpilz', gruppe: 'Helfer' }, { art: 'seil', gruppe: 'Helfer' }, { art: 'sandblock', gruppe: 'Helfer' },
-  { art: 'maulwurf', gruppe: 'Endgegner' }, { art: 'eule', gruppe: 'Endgegner' },
+  { art: 'maulwurf', gruppe: 'Endgegner' }, { art: 'eule', gruppe: 'Endgegner' }, { art: 'krabbe', gruppe: 'Endgegner' },
 ];
 
 function eintragText(art) {
@@ -1560,6 +1599,6 @@ requestAnimationFrame(schleife);
 window.jumprun = {
   spiel, starteLevel,
   get modus() { return modus; }, get kam() { return kam; }, get boss() { return boss; },
-  allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'eule', 'distel', 'kristall', 'pusteblume', 'sprungpilz', 'seil', 'sandblock', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
+  allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'eule', 'krabbe', 'distel', 'kristall', 'pusteblume', 'sprungpilz', 'seil', 'sandblock', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
   get herzen() { return herzen; }, get gegner() { return gegner; }, set herzen(v) { herzen = v; },
 };

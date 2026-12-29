@@ -19,10 +19,10 @@ const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U', '&', '$', 's', 'W']);
 // L = eingerolltes Seil (Pfeil drauf: es fällt herunter, mit Hoch klettern), B = Zielscheibe (lässt das nächste Seil fallen)
 const GEGNER_ZEICHEN = {
   k: 'kaefer', r: 'frosch', i: 'biene', e: 'eichhorn', y: 'igel', R: 'ritter',
-  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule', j: 'sandhuepfer',
+  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule', j: 'sandhuepfer', K: 'kokoskrabbe', Q: 'krabbe',
 };
 const DEKO_ZEICHEN = { f: 'blumen', b: 'busch', g: 'gras', t: 'baum', T: 'tanne', h: 'pilze', w: 'farn', D: 'pilzhaus',
-  l: 'palme', C: 'burgturm', m: 'muscheln', A: 'hoehleneingang', G: 'lichtausgang' };
+  l: 'palme', C: 'burgturm', m: 'muscheln', A: 'hoehleneingang', G: 'lichtausgang', Y: 'taucherglocke' };
 const FEDER_ZEICHEN = { u: 'pusteblume', n: 'sprungpilz' };
 
 export const HELFER_INFO = {
@@ -81,7 +81,7 @@ export function ladeLevel(def) {
       else if (c === ']') { w.arena = { von: (arenaVon ?? x - 20) * T, bis: (x + 1) * T }; leer(); }
       else if (GEGNER_ZEICHEN[c]) {
         const g = { art: GEGNER_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T };
-        if (c === 'M' || c === 'O') w.boss = g; else w.gegner.push(g);
+        if (c === 'M' || c === 'O' || c === 'Q') w.boss = g; else w.gegner.push(g);
         leer();
       } else if (FEDER_ZEICHEN[c]) { w.federn.push({ art: FEDER_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T, druck: 0, weg: 0 }); leer(); }
       else if (DEKO_ZEICHEN[c]) { w.deko.push({ art: DEKO_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T, saat: x * 7.3 }); leer(); }
@@ -585,6 +585,25 @@ export function zeichneDeko(ctx, d, zeit, vorne) {
     ctx.fillStyle = 'rgba(255, 250, 210, .25)';
     ctx.beginPath(); ctx.moveTo(-80, 0); ctx.lineTo(-200, 0); ctx.lineTo(-60, -180); ctx.closePath(); ctx.fill();
     kreis(ctx, 34, -150, 16, '#ffd84a');
+    ctx.restore();
+  } else if (d.art === 'taucherglocke' && !vorne) {
+    // Ausblick aufs Blubbermeer: Steg, Taucherglocke am Kran und Luftblasen
+    ctx.save(); ctx.translate(x, y);
+    for (const px of [-60, 60]) { ctx.fillStyle = '#8a5a30'; ctx.fillRect(px - 5, -40, 10, 40); }
+    rundesRechteck(ctx, -80, -48, 160, 12, 4); fuelle(ctx, '#b07a45');
+    glied(ctx, 50, -48, 50, -170, 6, '#8a5a30'); glied(ctx, 50, -170, -10, -170, 5, '#8a5a30');
+    const sw = Math.sin(zeit * 1.5) * 4;
+    ctx.strokeStyle = UMRISS; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-10, -170); ctx.lineTo(-10 + sw, -128); ctx.stroke();
+    ctx.translate(-10 + sw, -100);
+    ctx.beginPath(); ctx.arc(0, 0, 26, Math.PI, 0); ctx.lineTo(28, 18); ctx.lineTo(-28, 18); ctx.closePath(); fuelle(ctx, '#d9a441');
+    kreis(ctx, 0, 0, 11, '#9fd8f5'); ctx.strokeStyle = '#a8792a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 11, 0, 7); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.ellipse(-4, -4, 4, 2.5, -0.6, 0, 7); ctx.fill();
+    rundesRechteck(ctx, -30, 14, 60, 8, 3); fuelle(ctx, '#a8792a');
+    for (let i = 0; i < 4; i++) {
+      const t = (zeit * 0.5 + i / 4) % 1;
+      ctx.strokeStyle = `rgba(255,255,255,${1 - t})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(30 + Math.sin(t * 8 + i) * 6, 30 - t * 120, 4 + t * 4, 0, 7); ctx.stroke();
+    }
     ctx.restore();
   } else if (d.art === 'gras' && vorne) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(wiegen * 2);
