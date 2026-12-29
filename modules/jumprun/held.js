@@ -82,6 +82,15 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
     return;
   }
 
+  // Klettern am Seil: davor stehen und Hoch halten
+  const seil = seilBeimHelden(h, welt);
+  if (h.klettert && !seil) h.klettert = false;
+  if (!h.klettert && seil && steuer.gedrueckt('hoch') && h.angriff <= 0) {
+    h.klettert = true; h.vx = 0; h.vy = 0; h.schweben = 0;
+  }
+  if (h.klettert) { klettern(h, steuer, welt, dt, spiel, seil); return; }
+  if (welt.def.wasser) { schwimmen(h, steuer, welt, dt, spiel); return; }
+
   // Schild nur mit dem Schwert: hoch = über den Kopf, runter = nach vorn (in die Hocke).
   // Mit dem Bogen heißt hoch: nach oben zielen (dafür kein Schild).
   h.schild = null;
@@ -149,6 +158,66 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
   // Ins Loch gefallen? Auf Distel getreten?
   if (h.y > welt.pxHoehe + 40) spiel.heldStirbt(true);
   else if (stichtDistel(h, welt)) spiel.heldGetroffen();
+}
+
+/** Offenes Seil, vor dem der Held gerade hängt oder steht (oder null). */
+function seilBeimHelden(h, welt) {
+  const mitte = h.x + h.w / 2;
+  for (const s of welt.seile ?? []) {
+    if (!s.offen || s.laenge < s.unten - s.oben - 2) continue;
+    if (Math.abs(mitte - s.x) < 20 && h.y + h.h > s.oben - 2 && h.y < s.unten) return s;
+  }
+  return null;
+}
+
+/** Unterwasser: Springen = Schwimmzug (beliebig oft), Hoch/Runter = auf- und abtauchen, langsames Sinken. */
+function schwimmen(h, steuer, welt, dt, spiel) {
+  h.schild = null; h.zieltHoch = false; h.doppel = false; h.schweben = 0;
+  const richtung = (steuer.gedrueckt('rechts') ? 1 : 0) - (steuer.gedrueckt('links') ? 1 : 0);
+  if (richtung) {
+    h.blick = richtung;
+    h.vx += Math.sign(richtung * 240 - h.vx) * Math.min(Math.abs(richtung * 240 - h.vx), 900 * dt);
+  } else h.vx -= Math.sign(h.vx) * Math.min(Math.abs(h.vx), 500 * dt);
+  if (h.sprungPuffer > 0) {
+    h.vy = Math.min(h.vy, -360); h.sprungPuffer = 0; h.dreh = 0;
+    spiel.klang('sprung');
+    spiel.staub(h.x + h.w / 2, h.y + h.h, 3, 'rgba(255,255,255,.8)');
+  }
+  if (steuer.gedrueckt('hoch')) h.vy = Math.max(-230, h.vy - 1100 * dt);
+  else if (steuer.gedrueckt('runter')) h.vy = Math.min(280, h.vy + 1100 * dt);
+  else h.vy = Math.min(110, h.vy + 420 * dt);        // ganz langsam sinken
+  const r = bewege(h, welt, h.vx * dt, h.vy * dt);
+  if (r.wand) h.vx = 0;
+  h.amBoden = r.boden;
+  if (r.boden) h.vy = 0;
+  if (r.decke) { h.vy = 60; spiel.kisteGestossen(r.decke.fx, r.decke.fy); }
+  h.phase += (Math.abs(h.vx) + Math.abs(h.vy) * 0.5) * dt * 0.03;
+  if (stichtDistel(h, welt)) spiel.heldGetroffen();
+}
+
+const KLETTER = 230;
+function klettern(h, steuer, welt, dt, spiel, seil) {
+  h.schild = null; h.zieltHoch = false; h.doppel = false; h.amBoden = false;
+  const richtung = (steuer.gedrueckt('rechts') ? 1 : 0) - (steuer.gedrueckt('links') ? 1 : 0);
+  // Springen oder zur Seite: loslassen
+  if (h.sprungPuffer > 0) {
+    h.klettert = false; h.sprungPuffer = 0;
+    h.vy = -SPRUNG * 0.8; h.vx = richtung * LAUF; if (richtung) h.blick = richtung;
+    spiel.klang('sprung');
+    return;
+  }
+  if (richtung) {
+    h.klettert = false; h.blick = richtung;
+    h.vx = richtung * 180; h.vy = h.y + h.h <= seil.oben + 6 ? -260 : 0;   // oben: kleiner Hopser auf den Absatz
+    return;
+  }
+  const dy = (steuer.gedrueckt('runter') ? 1 : 0) - (steuer.gedrueckt('hoch') ? 1 : 0);
+  h.x += (seil.x - h.w / 2 - h.x) * Math.min(1, dt * 18);
+  h.vx = 0; h.vy = dy * KLETTER;
+  const r = bewege(h, welt, 0, h.vy * dt);
+  if (h.y + h.h < seil.oben) h.y = seil.oben - h.h;          // oben am Haken ist Schluss
+  if (r.boden && dy > 0) { h.klettert = false; h.amBoden = true; }
+  h.phase += Math.abs(h.vy) * dt * 0.05;
 }
 
 /** Abkühlung (Normal/Hardcore): höchstens 3 Schläge bzw. Schüsse in 2 Sekunden,
@@ -307,6 +376,13 @@ function haltung(h, zeit) {
   }
   if (h.lande > 0) { p.bob += 5 * (h.lande / 0.14); p.bein[0].k += 0.6; p.bein[1].k += 0.6; }
 
+  if (h.klettert) {
+    const k = Math.sin(h.phase * 2);
+    p.arm[0] = { b: 2.9 + k * 0.25, e: 0.3 }; p.arm[1] = { b: 2.9 - k * 0.25, e: 0.3 };
+    p.bein = [{ a: 0.3 + k * 0.3, k: 0.9 }, { a: -0.1 - k * 0.3, k: 0.9 }];
+    p.bob = 0; p.neigung = 0;
+    return p;
+  }
   // Schild und Angriffe überschreiben die Arme
   if (h.schild === 'vorn') {
     if (h.amBoden) {
@@ -487,6 +563,7 @@ export function zeichneJunge(ctx, h, p, zeit) {
 
   // ----- Kopf -----
   zeichneKopf(ctx, h, p, 3, schulterY - 15, zeit);
+  if (h.taucher) taucherGlocke(ctx, 3, schulterY - 15, zeit);
 
   // ----- Vorderer Arm (mit Schild, Schwert oder Bogen) -----
   const av = armPunkte(2, schulterY + 2, p.arm[0].b, p.arm[0].e);
@@ -531,6 +608,25 @@ function schuh(ctx, x, y, w, hinten) {
   ctx.moveTo(-5, -5); ctx.quadraticCurveTo(8, -8, 11, 0); ctx.lineTo(11, 2); ctx.lineTo(-6, 2); ctx.closePath();
   fuelle(ctx, hinten ? '#dfe3ea' : '#fff');
   ctx.fillStyle = '#e8463b'; ctx.fillRect(-5, -1, 15, 2.5);
+  ctx.restore();
+}
+
+/** Taucherglocke über dem Kopf (Unterwasser-Level): Messing-Kuppel mit Glasfenster. */
+function taucherGlocke(ctx, kx, ky, zeit) {
+  ctx.save(); ctx.translate(kx, ky - 4);
+  ctx.globalAlpha = 0.35; ellipse(ctx, 0, 0, 25, 25, '#bfe9ff', false); ctx.globalAlpha = 1;
+  ctx.lineWidth = 6; ctx.strokeStyle = UMRISS; ctx.beginPath(); ctx.arc(0, 0, 25, Math.PI * 0.85, Math.PI * 2.15); ctx.stroke();
+  ctx.lineWidth = 4; ctx.strokeStyle = '#d9a441'; ctx.beginPath(); ctx.arc(0, 0, 25, Math.PI * 0.85, Math.PI * 2.15); ctx.stroke();
+  rundesRechteck(ctx, -22, 16, 44, 9, 4); fuelle(ctx, '#d9a441');
+  for (const x of [-14, 0, 14]) kreis(ctx, x, 20.5, 2, '#a8792a', false);
+  kreis(ctx, 0, -27, 5, '#d9a441');
+  ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.ellipse(-10, -12, 5, 9, 0.5, 0, 7); ctx.fill();
+  // kleine Luftblasen
+  for (let i = 0; i < 2; i++) {
+    const t = (zeit * 0.7 + i / 2) % 1;
+    ctx.strokeStyle = `rgba(255,255,255,${0.9 - t})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(4 + Math.sin(t * 9 + i) * 4, -32 - t * 50, 3 + t * 3, 0, 7); ctx.stroke();
+  }
   ctx.restore();
 }
 

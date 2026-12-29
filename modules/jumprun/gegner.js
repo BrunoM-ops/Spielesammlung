@@ -9,7 +9,7 @@
 //    zeichne()   Comic-Zeichnung (Füße bei 0,0, Blick nach rechts)
 // ============================================================
 
-import { T, bewege, kanteVoraus, malDistel, malKristall, zeichneFeder, HELFER_INFO } from './welt.js';
+import { T, bewege, kanteVoraus, malDistel, malKristall, zeichneFeder, zeichneSeil, malSandblockAussen, HELFER_INFO } from './welt.js';
 import { UMRISS, fuelle, kreis, ellipse, rundesRechteck, glied, auge, bodenSchatten } from './zeichnen.js';
 
 const SCHWERKRAFT = 2200;
@@ -39,6 +39,107 @@ function beinchen(ctx, x, y, zeit, versatz, farbe = UMRISS) {
 function boeseBrauen(ctx, x, y, breite = 8) {
   ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(x - breite / 2, y - 3); ctx.lineTo(x + breite / 2, y + 1); ctx.stroke();
+}
+
+const FROSCH_FARBEN = {
+  gruen: { bein: '#3f9e48', koerper: '#5cc64a', bauch: '#d9f5a8', punkte: null },
+  sand: { bein: '#c99a3c', koerper: '#eac15a', bauch: '#fff1c4', punkte: '#c98a2e' },
+};
+
+function froschBild(ctx, g, zeit, F) {
+  const sprung = !g.amBoden;
+  const s = sprung ? 1.15 : 1 - Math.max(0, Math.sin(zeit * 3)) * 0.06;
+  if (!sprung) bodenSchatten(ctx, 0, 0, 38);
+  ctx.save(); ctx.scale(1 / s, s);
+  if (sprung) {
+    glied(ctx, -10, -10, -22, 4, 6, F.bein);
+    glied(ctx, 8, -10, 18, 4, 6, F.bein);
+  } else {
+    ellipse(ctx, -12, -6, 10, 6, F.bein);
+    ellipse(ctx, 10, -4, 7, 4, F.bein);
+  }
+  ellipse(ctx, 0, -15, 19, 14, F.koerper);
+  ellipse(ctx, 4, -10, 11, 7, F.bauch, false);
+  if (F.punkte) {
+    ctx.fillStyle = F.punkte;
+    for (const [x, y, r] of [[-10, -20, 3], [-3, -24, 2.2], [-13, -12, 2]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+  }
+  kreis(ctx, -4, -29, 7, F.koerper); kreis(ctx, 9, -29, 7, F.koerper);
+  auge(ctx, -4, -30, 4.5, 4.5, 1, 0); auge(ctx, 9, -30, 4.5, 4.5, 1, 0);
+  ctx.strokeStyle = UMRISS; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(9, -16, 8, 0.2, Math.PI - 0.8); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,120,110,.45)'; ctx.beginPath(); ctx.ellipse(15, -18, 3, 2, 0, 0, 7); ctx.fill();
+  ctx.restore();
+}
+
+// ---------- Krabben mit Kokosnuss-Panzer (Kokos-Küste) ----------
+/** Zeichnet eine Krabbe. panzer: 2 = Helm + Rückenschale, 1 = nur Helm, 0 = ohne.
+ *  schere: 'normal' | 'hoch' (Kokosnuss über dem Kopf) | 'vorn' (Kokosnuss in der Schere) | 'steckt' (im Sand) */
+function krabbeBild(ctx, zeit, { panzer = 0, schere = 'normal', hut = false, lauf = 0, wut = false } = {}) {
+  const tippel = Math.sin(lauf * 16) * 3;
+  bodenSchatten(ctx, 0, 0, 56);
+  // Beinchen
+  for (const s of [-1, 1]) for (const i of [0, 1, 2]) {
+    const bx = s * (12 + i * 7), w = (i % 2 ? tippel : -tippel);
+    glied(ctx, bx, -12, bx + s * 10, -2 + w * 0.3, 3.5, '#c93b2e');
+    glied(ctx, bx + s * 10, -2 + w * 0.3, bx + s * 13 + w, 0, 3, '#c93b2e');
+  }
+  // Rückenschale aus Kokosnuss
+  if (panzer >= 2) {
+    ctx.beginPath(); ctx.ellipse(0, -22, 31, 20, 0, Math.PI, 0); ctx.closePath(); fuelle(ctx, '#7a4a28');
+    ctx.strokeStyle = '#5a3418'; ctx.lineWidth = 2;
+    for (const x of [-16, 0, 16]) { ctx.beginPath(); ctx.moveTo(x - 6, -36); ctx.lineTo(x + 4, -24); ctx.stroke(); }
+  }
+  // Körper
+  ellipse(ctx, 0, -18, 27, 15, wut ? '#ff5a3c' : '#e8463b');
+  ctx.fillStyle = '#ff8a7a'; ctx.beginPath(); ctx.ellipse(-8, -24, 8, 4, -0.3, 0, 7); ctx.fill();
+  // Stielaugen
+  for (const ax of [-8, 8]) {
+    glied(ctx, ax, -28, ax + 2, -42, 3, '#c93b2e');
+    kreis(ctx, ax + 2, -45, 6, '#fff');
+    kreis(ctx, ax + 4, -45, 2.8, UMRISS, false);
+  }
+  boeseBrauen(ctx, -6, -53, 9); boeseBrauen(ctx, 10, -53, 9);
+  // Kokos-Helm
+  if (panzer >= 1) {
+    ctx.beginPath(); ctx.ellipse(0, -32, 18, 12, 0, Math.PI, 0); ctx.closePath(); fuelle(ctx, '#8a5530');
+    ctx.fillStyle = '#5a3418'; for (const x of [-7, 0, 7]) { ctx.beginPath(); ctx.arc(x, -38, 1.8, 0, 7); ctx.fill(); }
+  }
+  // Kapitänshut
+  if (hut) {
+    const hy = panzer >= 1 ? -44 : -36;
+    ctx.beginPath(); ctx.moveTo(-26, hy); ctx.quadraticCurveTo(0, hy - 30, 26, hy); ctx.quadraticCurveTo(0, hy - 6, -26, hy); ctx.closePath(); fuelle(ctx, '#2b3a6b');
+    ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-22, hy - 2); ctx.quadraticCurveTo(0, hy - 8, 22, hy - 2); ctx.stroke();
+    // Anker
+    ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(0, hy - 20); ctx.lineTo(0, hy - 10); ctx.moveTo(-4, hy - 17); ctx.lineTo(4, hy - 17); ctx.moveTo(-5, hy - 12); ctx.quadraticCurveTo(0, hy - 7, 5, hy - 12); ctx.stroke();
+  }
+  // Scheren
+  const schereZeichnen = (sx, sy, dreh, offen) => {
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(dreh);
+    ellipse(ctx, 0, 0, 12, 9, '#e8463b');
+    ctx.beginPath(); ctx.moveTo(6, -4); ctx.quadraticCurveTo(20, -14 - offen * 6, 22, -2); ctx.lineTo(8, 0); ctx.closePath(); fuelle(ctx, '#e8463b');
+    ctx.beginPath(); ctx.moveTo(6, 4); ctx.quadraticCurveTo(18, 10 + offen * 4, 20, 4); ctx.lineTo(8, 2); ctx.closePath(); fuelle(ctx, '#c93b2e');
+    ctx.restore();
+  };
+  const klapp = Math.max(0, Math.sin(zeit * 8)) ;
+  if (schere === 'steckt') { schereZeichnen(30, -4, 1.3, 0); schereZeichnen(-30, -4, Math.PI - 1.3, 0); }
+  else if (schere === 'hoch') {
+    schereZeichnen(18, -46, -1.2, 0.2); schereZeichnen(-18, -46, Math.PI + 1.2, 0.2);
+    kokosnuss(ctx, 0, -66, 13, zeit * 0);
+  } else if (schere === 'vorn') {
+    schereZeichnen(-28, -20, Math.PI - 0.4, klapp);
+    schereZeichnen(34, -18, 0, 0.6); kokosnuss(ctx, 54, -18, 13, 0);
+  } else { schereZeichnen(-30, -20, Math.PI - 0.4, klapp); schereZeichnen(30, -20, 0.4, klapp); }
+}
+
+export function kokosnuss(ctx, x, y, r, dreh = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(dreh);
+  kreis(ctx, 0, 0, r, '#7a4a28');
+  ctx.fillStyle = '#5a3418';
+  for (const [px, py] of [[-r * 0.3, -r * 0.25], [r * 0.25, -r * 0.3], [0, r * 0.1]]) { ctx.beginPath(); ctx.arc(px, py, r * 0.14, 0, 7); ctx.fill(); }
+  ctx.strokeStyle = '#a8703f'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, r * 0.7, 2.4, 3.4); ctx.stroke();
+  ctx.restore();
 }
 
 // ============================================================
@@ -86,26 +187,70 @@ export const GEGNER = {
       }
       fallen(g, welt, dt);
     },
+    zeichne(ctx, g, zeit) { froschBild(ctx, g, zeit, FROSCH_FARBEN.gruen); },
+  },
+
+  // Am Strand: der gleiche Hüpfer, nur sandgelb mit Punkten
+  sandhuepfer: {
+    info: {
+      name: 'Sandhüpfer',
+      faehigkeit: 'Ein sandgelber Hüpfer vom Strand – springt dir hinterher.',
+      angriff: 'Landet auf dir.',
+      schwachstelle: 'Draufspringen, Schwert oder Pfeil.',
+    },
+    groesse: [38, 32], stampfbar: true, punkte: 150,
+    bewege(g, welt, dt, spiel) { GEGNER.frosch.bewege(g, welt, dt, spiel); },
+    zeichne(ctx, g, zeit) { froschBild(ctx, g, zeit, FROSCH_FARBEN.sand); },
+  },
+
+  // Blubbermeer: Fisch schwimmt hin und her (Wände drehen ihn um)
+  fisch: {
+    info: {
+      name: 'Blubberfisch',
+      faehigkeit: 'Schwimmt hin und her – mal oben, mal unten.',
+      angriff: 'Stupst dich an.',
+      schwachstelle: 'Draufspringen, Schwert oder Pfeil.',
+    },
+    groesse: [44, 30], stampfbar: true, punkte: 150, fliegt: true,
+    bewege(g, welt, dt) {
+      g.startY ??= g.y;
+      g.uhr = (g.uhr ?? 0) + dt;
+      const r = bewege(g, welt, g.blick * 90 * dt, 0);
+      if (r.wand) g.blick *= -1;
+      g.y = g.startY + Math.sin(g.uhr * 2) * 14;
+    },
     zeichne(ctx, g, zeit) {
-      const sprung = !g.amBoden;
-      const s = sprung ? 1.15 : 1 - Math.max(0, Math.sin(zeit * 3)) * 0.06;
-      if (!sprung) bodenSchatten(ctx, 0, 0, 38);
-      ctx.save(); ctx.scale(1 / s, s);
-      if (sprung) {
-        glied(ctx, -10, -10, -22, 4, 6, '#3f9e48');
-        glied(ctx, 8, -10, 18, 4, 6, '#3f9e48');
-      } else {
-        ellipse(ctx, -12, -6, 10, 6, '#3f9e48');
-        ellipse(ctx, 10, -4, 7, 4, '#3f9e48');
-      }
-      ellipse(ctx, 0, -15, 19, 14, '#5cc64a');
-      ellipse(ctx, 4, -10, 11, 7, '#d9f5a8', false);
-      kreis(ctx, -4, -29, 7, '#5cc64a'); kreis(ctx, 9, -29, 7, '#5cc64a');
-      auge(ctx, -4, -30, 4.5, 4.5, 1, 0); auge(ctx, 9, -30, 4.5, 4.5, 1, 0);
-      ctx.strokeStyle = UMRISS; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(9, -16, 8, 0.2, Math.PI - 0.8); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,120,110,.45)'; ctx.beginPath(); ctx.ellipse(15, -18, 3, 2, 0, 0, 7); ctx.fill();
-      ctx.restore();
+      const s = Math.sin(zeit * 10) * 0.25;
+      ctx.beginPath(); ctx.moveTo(-18, -15); ctx.lineTo(-32, -26 + s * 10); ctx.lineTo(-32, -4 - s * 10); ctx.closePath(); fuelle(ctx, '#ff8a3d');
+      ellipse(ctx, 0, -15, 22, 14, '#ffb040');
+      ctx.fillStyle = '#fff'; for (const x of [-8, 2]) ctx.fillRect(x, -28, 4, 26);
+      ctx.beginPath(); ctx.moveTo(-4, -28); ctx.quadraticCurveTo(4, -38, 10, -28); ctx.closePath(); fuelle(ctx, '#ff8a3d');
+      auge(ctx, 12, -18, 4.5, 4.5, 1, 0);
+      boeseBrauen(ctx, 12, -24, 8);
+      ctx.strokeStyle = UMRISS; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(19, -10, 3, 0.4, 2.6); ctx.stroke();
+    },
+  },
+
+  // Kokos-Küste: große Krabbe mit zwei Kokosnuss-Panzern. Jeder Treffer schlägt eine ab, der dritte besiegt sie.
+  kokoskrabbe: {
+    info: {
+      name: 'Kokos-Krabbe',
+      faehigkeit: 'Trägt zwei Kokosnüsse als Panzer: eine Schale auf dem Rücken und einen Helm.',
+      angriff: 'Krabbelt seitwärts auf dich zu und zwickt mit den Scheren.',
+      schwachstelle: 'Braucht 3 Treffer: Jeder Schlag, Pfeil oder Sprung drauf haut eine Kokosnuss ab – der dritte Treffer besiegt sie.',
+    },
+    groesse: [56, 44], stampfbar: true, punkte: 400, panzer: 2,
+    bewege(g, welt, dt, spiel) {
+      g.wackel = Math.max(0, (g.wackel ?? 0) - dt);
+      const nah = Math.abs(spiel.held.x - g.x) < 7 * T;
+      if (nah && g.amBoden && g.wackel <= 0) g.blick = spiel.held.x + 15 > g.x + g.w / 2 ? 1 : -1;
+      const tempo = g.wackel > 0 ? 0 : nah ? (g.panzer === 0 ? 150 : 95) : 50;
+      laufen(g, welt, dt, tempo, true);
+    },
+    gestampft: () => 'panzer',
+    zeichne(ctx, g, zeit) {
+      if (g.wackel > 0) ctx.translate(Math.sin(zeit * 60) * 3, 0);
+      krabbeBild(ctx, zeit, { panzer: g.panzer ?? 2, lauf: g.lauf, wut: g.panzer === 0 });
     },
   },
 
@@ -777,6 +922,129 @@ function zeichneEule(ctx, b, zeit) {
   }
 }
 
+// ---------- Endgegner 3: Kapitän Knackschere (Kokos-Küste) ----------
+BOSS_INFOS.krabbe = {
+  name: 'Kapitän Knackschere',
+  faehigkeit: 'Riesenkrabbe mit Kapitänshut und Kokosnuss-Panzer.',
+  angriff: 'Wirft Kokosnüsse: Hält er sie über den Kopf, fallen sie von OBEN (Schatten am Boden!). Hält er sie in der Schere, fliegen sie von VORN. Danach haut er die Schere in den Sand.',
+  schwachstelle: 'Steckt seine Schere im Sand: erst mit Schwert oder Pfeil die Kokosnuss abschlagen, dann auf den Kopf springen! Das Schwert schlägt auch Kokosnüsse zurück.',
+};
+
+function neueKrabbe(b) {
+  return {
+    art: 'krabbe', x: b.x - 50, y: b.y - 70, w: 100, h: 70, bodenY: b.y,
+    leben: 3, max: 3, panzer: 2, zustand: 'schlaeft', uhr: 0, wuerfe: 0, wurfArt: 'oben',
+    blick: -1, schutz: 0, tot: false, todZeit: 0, lauf: 0, vx: 0,
+  };
+}
+
+const krabbeOben = (b) => !b.tot && b.zustand === 'steckt' && b.panzer === 0;
+
+function bewegeKrabbe(b, dt, spiel) {
+  const h = spiel.held;
+  b.uhr -= dt;
+  b.schutz = Math.max(0, b.schutz - dt);
+  if (b.tot) { b.todZeit += dt; b.vy = (b.vy ?? -600) + 1800 * dt; b.y += b.vy * dt; return; }
+  const wut = b.leben === 1;
+  const hx = h.x + h.w / 2, mitte = b.x + b.w / 2;
+  const { von, bis } = spiel.welt.arena;
+  switch (b.zustand) {
+    case 'schlaeft': break;
+    case 'start':
+      b.blick = hx > mitte ? 1 : -1;
+      if (b.uhr <= 0) { b.zustand = 'laufen'; b.uhr = 1.6; }
+      break;
+    case 'laufen': {
+      // seitwärts auf den Helden zu
+      b.blick = hx > mitte ? 1 : -1;
+      b.lauf += dt;
+      const tempo = wut ? 260 : 200;
+      b.x += b.blick * tempo * dt;
+      b.x = Math.max(von + 10, Math.min(bis - b.w - 10, b.x));
+      if (b.uhr <= 0 || Math.abs(hx - mitte) < 70) { b.zustand = 'ausholen'; b.wuerfe = wut ? 4 : 3; b.uhr = 0.2; }
+      break;
+    }
+    case 'ausholen':
+      // Zeigt deutlich, woher die nächste Kokosnuss kommt
+      if (b.uhr <= 0) {
+        if (b.wuerfe <= 0) { b.zustand = 'schlag'; b.uhr = 0.5; break; }
+        b.wurfArt = Math.random() < 0.5 ? 'oben' : 'vorn';
+        b.zustand = 'zeigen'; b.uhr = wut ? 0.55 : 0.75;
+        b.blick = hx > mitte ? 1 : -1;
+      }
+      break;
+    case 'zeigen':
+      if (b.uhr <= 0) {
+        b.wuerfe--;
+        if (b.wurfArt === 'oben') {
+          // fällt dort herunter, wo der Held gerade steht – mit Schatten vorher
+          for (const dx of wut ? [-70, 70] : [0]) {
+            spiel.geschosse.push({ art: 'kokos', abwehrbar: true, x: hx + dx, y: b.bodenY - 7 * T, bodenY: b.bodenY, r: 14, schwer: 1400, vx: 0, vy: 0, leben: 4, warte: 0.75 });
+          }
+        } else {
+          const sx = mitte + b.blick * 60;
+          spiel.geschosse.push({ art: 'kokos', abwehrbar: true, x: sx, y: b.bodenY - 30, r: 14, schwer: 0, vx: b.blick * (wut ? 560 : 460), vy: 0, leben: 3 });
+        }
+        spiel.klang('wurf');
+        b.zustand = 'ausholen'; b.uhr = wut ? 0.25 : 0.4;
+      }
+      break;
+    case 'schlag':
+      if (b.uhr <= 0) {
+        b.zustand = 'steckt'; b.uhr = wut ? 1.7 : 2.1;
+        spiel.staub(mitte + b.blick * 30, b.bodenY, 12, '#e3b66a');
+        spiel.klang('stampf');
+      }
+      break;
+    case 'steckt':
+      if (b.uhr <= 0) { b.zustand = 'laufen'; b.uhr = wut ? 1.2 : 1.6; }
+      break;
+  }
+}
+
+function krabbeGetroffen(b, spiel, art) {
+  if (b.tot || b.schutz > 0) return false;
+  if (b.zustand !== 'steckt') { b.schutz = 0.15; spiel.klang('abprall'); return false; }
+  if (b.panzer > 0) {
+    if (art === 'stampf') { b.schutz = 0.3; spiel.klang('abprall'); return false; }
+    b.panzer--; b.schutz = 0.35;
+    spiel.klang('ziegel');
+    spiel.kokosAb?.(b.x + b.w / 2, b.y + 10);
+    return true;
+  }
+  if (art !== 'stampf') { b.schutz = 0.15; spiel.klang('abprall'); return false; }
+  b.leben--;
+  b.schutz = 0.9;
+  spiel.klang('bosstreffer');
+  if (b.leben <= 0) { b.tot = true; b.vy = -700; spiel.bossBesiegt(); }
+  else { b.panzer = 1; b.zustand = 'laufen'; b.uhr = 1.2; }   // setzt sich einen neuen Kokos-Helm auf
+  return true;
+}
+
+function zeichneKrabbe(ctx, b, zeit) {
+  const mx = b.x + b.w / 2;
+  if (b.schutz > 0.2 && Math.floor(b.schutz * 16) % 2 === 0) return;
+  ctx.save();
+  ctx.translate(mx, b.y + b.h);
+  if (b.tot) ctx.rotate(b.todZeit * 6);
+  ctx.scale(b.blick * 1.6, 1.6);
+  const schere = b.zustand === 'zeigen' ? (b.wurfArt === 'oben' ? 'hoch' : 'vorn') : b.zustand === 'steckt' || b.zustand === 'schlag' ? 'steckt' : 'normal';
+  krabbeBild(ctx, zeit, { panzer: b.panzer, schere, hut: true, lauf: b.lauf, wut: b.leben === 1 });
+  ctx.restore();
+  if (b.zustand === 'zeigen' && Math.floor(zeit * 8) % 2 === 0) {
+    ctx.font = '700 34px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center';
+    const zeichen = b.wurfArt === 'oben' ? '⬇' : b.blick > 0 ? '➡' : '⬅';
+    ctx.lineWidth = 6; ctx.strokeStyle = UMRISS; ctx.strokeText(zeichen, mx, b.y - 70);
+    ctx.fillStyle = '#ffd23f'; ctx.fillText(zeichen, mx, b.y - 70);
+  }
+  if (b.zustand === 'steckt' && !b.tot) {
+    for (let i = 0; i < 3; i++) {
+      const a = zeit * 4 + (i * Math.PI * 2) / 3;
+      stern(ctx, mx + Math.cos(a) * 40, b.y - 30 + Math.sin(a) * 8, 7, '#ffd23f');
+    }
+  }
+}
+
 // ---------- Verteiler: ein Ort für alle Endgegner ----------
 const BOSSE = {
   maulwurf: { neu: neuerMaulwurf, bewege: bewegeMaulwurf, oben: maulwurfOben, getroffen: maulwurfGetroffen, zeichne: zeichneMaulwurf,
@@ -784,6 +1052,9 @@ const BOSSE = {
   eule: { neu: neueEule, bewege: bewegeEule, oben: euleOben, getroffen: euleGetroffen, zeichne: zeichneEule,
     koerper: (b) => !b.tot && b.zustand !== 'schlaeft',
     gefaehrlich: (b) => !b.tot && b.schutz <= 0 && !['schlaeft', 'steckt', 'start'].includes(b.zustand) },
+  krabbe: { neu: neueKrabbe, bewege: bewegeKrabbe, oben: (b) => !b.tot && b.zustand === 'steckt', getroffen: krabbeGetroffen, zeichne: zeichneKrabbe,
+    koerper: (b) => !b.tot && b.zustand !== 'schlaeft',
+    gefaehrlich: (b) => !b.tot && b.schutz <= 0 && !['schlaeft', 'steckt', 'start', 'schlag'].includes(b.zustand) },
 };
 export const neuerBoss = (b) => BOSSE[b.art].neu(b);
 export const bewegeBoss = (b, dt, spiel) => BOSSE[b.art].bewege(b, dt, spiel);
@@ -810,6 +1081,17 @@ export function stern(ctx, x, y, r, farbe) {
 
 /** Feindliche Geschosse (Eicheln, Erdklumpen). */
 export function zeichneGeschoss(ctx, s, zeit) {
+  if (s.art === 'kokos') {
+    if (s.warte > 0 && s.bodenY) {
+      // Schatten am Boden: Hier fällt gleich eine Kokosnuss herunter!
+      const blink = Math.floor(zeit * 10) % 2 === 0;
+      ctx.fillStyle = blink ? 'rgba(43,35,56,.45)' : 'rgba(232,70,59,.5)';
+      ctx.beginPath(); ctx.ellipse(s.x, s.bodenY - 2, 24 - s.warte * 10, 6, 0, 0, 7); ctx.fill();
+      return;
+    }
+    kokosnuss(ctx, s.x, s.y, s.r, zeit * (s.vx ? 10 * Math.sign(s.vx) : 3));
+    return;
+  }
   ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(zeit * 8);
   if (s.art === 'eichel') {
     ellipse(ctx, 0, 3, 7, 8, '#b8742f');
@@ -848,11 +1130,27 @@ export function zeichneVorschau(canvas, art, zeit = 0) {
     ctx.restore();
     return;
   }
+  if (art === 'krabbe') {
+    const b = { art, x: -50, y: -70, w: 100, h: 70, panzer: 2, leben: 3, zustand: 'laufen', lauf: zeit, blick: 1, schutz: 0, tot: false };
+    const s = Math.min(1, (h - 8) / 150);
+    ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s);
+    zeichneBoss(ctx, b, zeit);
+    ctx.restore();
+    return;
+  }
   if (art === 'maulwurf') {
     const b = { art, x: -35, y: -70, w: 70, h: 70, bodenY: 0, hoehe: 1, zustand: 'werfen', uhr: 0, blick: 1, schutz: 0, tot: false };
     const s = Math.min(1.3, (h - 8) / 118);
     ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s);
     zeichneBoss(ctx, b, zeit);
+    ctx.restore();
+    return;
+  }
+  if (art === 'seil' || art === 'sandblock') {
+    const s = Math.min(1.6, (h - 8) / 70);
+    ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s);
+    if (art === 'seil') zeichneSeil(ctx, { x: 0, oben: -66, offen: true, laenge: 66 }, zeit);
+    else { ctx.translate(-24, -48); malSandblockAussen(ctx); }
     ctx.restore();
     return;
   }
@@ -871,6 +1169,6 @@ export function zeichneVorschau(canvas, art, zeit = 0) {
   const typ = GEGNER[art];
   const s = Math.min(1.8, (h - 16) / (typ.groesse[1] + 22));
   ctx.save(); ctx.translate(w / 2, h - 8); ctx.scale(s, s);
-  typ.zeichne(ctx, { lauf: zeit, amBoden: true, uhr: 1, wurf: 0 }, zeit);
+  typ.zeichne(ctx, { lauf: zeit, amBoden: true, uhr: 1, wurf: 0, panzer: typ.panzer }, zeit);
   ctx.restore();
 }
