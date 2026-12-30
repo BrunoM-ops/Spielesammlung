@@ -97,7 +97,14 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
     h.klettert = true; h.vx = 0; h.vy = 0; h.schweben = 0;
   }
   if (h.klettert) { klettern(h, steuer, welt, dt, spiel, seil); return; }
-  if (welt.def.wasser) { schwimmen(h, steuer, welt, dt, spiel); return; }
+  if (imWasser(h, welt)) { h.taucher = true; schwimmen(h, steuer, welt, dt, spiel); h.warImWasser = true; return; }
+  if (h.warImWasser) {
+    // Aus dem Wasser auftauchen: kräftiger Schwung über die Wasserkante
+    h.warImWasser = false;
+    if (h.vy < 0) h.vy = Math.min(h.vy, -760);
+    spiel.staub(h.x + h.w / 2, welt.def.wasserlinie * T, 8, 'rgba(255,255,255,.9)');
+  }
+  if (welt.def.wasser) h.taucher = false;
 
   // Schild-Taste (nur mit Rüstung): Mit dem Bogen in der Hand wird erst aufs Schwert gewechselt.
   // Richtung: hoch = über den Kopf, hoch + Seite = schräg nach oben, sonst nach vorn.
@@ -194,12 +201,28 @@ function seilBeimHelden(h, welt) {
 }
 
 /** Unterwasser: Springen = Schwimmzug (beliebig oft), Hoch/Runter = auf- und abtauchen, langsames Sinken. */
+/** Ist der Held im Wasser? (Ganzes Level unter Wasser, oder unterhalb der Wasserlinie.) */
+export function imWasser(h, welt) {
+  if (!welt.def.wasser) return false;
+  return welt.def.wasserlinie == null || h.y + h.h * 0.5 > welt.def.wasserlinie * T;
+}
+
 function schwimmen(h, steuer, welt, dt, spiel) {
-  h.schild = null; h.zieltHoch = false; h.ziel = null; h.richtung = 'vorn'; h.doppel = false; h.schweben = 0;
+  h.zieltHoch = false; h.ziel = null; h.richtung = 'vorn'; h.doppel = false; h.schweben = 0;
+  // Schild geht auch unter Wasser (z. B. gegen Kugelfische); man schwimmt damit nur langsam
+  const schildTaste = steuer.gedrueckt('schild') && h.ruestung;
+  if (schildTaste && !h.schildVorher && h.waffe === 'bogen' && !(h.wechsel > 0)) starteWechsel(h, 'schwert', false);
+  h.schildVorher = schildTaste;
+  const seite = steuer.gedrueckt('rechts') || steuer.gedrueckt('links');
+  h.schild = schildTaste && h.waffe === 'schwert' && !(h.wechsel > 0) && h.angriff <= 0
+    ? (steuer.gedrueckt('hoch') ? (seite ? 'schraeg' : 'oben') : 'vorn') : null;
+  if (!h.schild) h.richtung = steuer.gedrueckt('hoch') ? (seite ? 'schraeg' : 'oben') : steuer.gedrueckt('runter') ? 'unten' : 'vorn';
+  if (h.waffe === 'bogen' && h.bogen > 0 && steuer.gedrueckt('hoch')) { h.ziel = seite ? 'schraeg' : 'oben'; h.zieltHoch = true; }
   const richtung = (steuer.gedrueckt('rechts') ? 1 : 0) - (steuer.gedrueckt('links') ? 1 : 0);
+  const tempo = h.schild ? 110 : 240;
   if (richtung) {
     h.blick = richtung;
-    h.vx += Math.sign(richtung * 240 - h.vx) * Math.min(Math.abs(richtung * 240 - h.vx), 900 * dt);
+    h.vx += Math.sign(richtung * tempo - h.vx) * Math.min(Math.abs(richtung * tempo - h.vx), 900 * dt);
   } else h.vx -= Math.sign(h.vx) * Math.min(Math.abs(h.vx), 500 * dt);
   if (h.sprungPuffer > 0) {
     h.vy = Math.min(h.vy, -360); h.sprungPuffer = 0; h.dreh = 0;
@@ -208,7 +231,7 @@ function schwimmen(h, steuer, welt, dt, spiel) {
   }
   if (steuer.gedrueckt('hoch')) h.vy = Math.max(-230, h.vy - 1100 * dt);
   else if (steuer.gedrueckt('runter')) h.vy = Math.min(280, h.vy + 1100 * dt);
-  else h.vy = Math.min(110, h.vy + 420 * dt);        // ganz langsam sinken
+  else h.vy = Math.min(200, h.vy + (h.vy < 0 ? 700 : 240) * dt);   // sinken, nach und nach etwas schneller
   const r = bewege(h, welt, h.vx * dt, h.vy * dt);
   if (r.wand) h.vx = 0;
   h.amBoden = r.boden;

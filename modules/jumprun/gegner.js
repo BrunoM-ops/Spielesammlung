@@ -238,6 +238,79 @@ export const GEGNER = {
     },
   },
 
+  // Blubbermeer: Kugelfisch – unbesiegbar, bläst sich auf; nur ausweichen oder mit dem Schild abwehren
+  kugelfisch: {
+    info: {
+      name: 'Kugelfisch',
+      faehigkeit: 'Treibt gemütlich auf und ab. Kommt ihm jemand zu nahe, bläst er sich zu einer Stachelkugel auf.',
+      angriff: 'Piekst mit seinen Stacheln – auch von oben!',
+      schwachstelle: 'Nicht zu besiegen. Weich ihm aus oder halte das Schild dagegen.',
+    },
+    groesse: [40, 36], stampfbar: false, punkte: 0, fliegt: true, gepanzert: () => true,
+    bewege(g, welt, dt, spiel) {
+      g.startY ??= g.y; g.startX ??= g.x;
+      g.uhr = (g.uhr ?? (g.x % 7)) + dt;
+      const h = spiel.held;
+      const nah = Math.hypot(h.x + h.w / 2 - (g.x + g.w / 2), h.y + h.h / 2 - (g.y + g.h / 2)) < 3.2 * T;
+      g.dick = Math.max(0, Math.min(1, (g.dick ?? 0) + (nah ? 3 : -1.2) * dt));
+      const r = bewege(g, welt, g.blick * 35 * dt, 0);
+      if (r.wand || Math.abs(g.x - g.startX) > 2.5 * T) g.blick *= -1;
+      g.y = g.startY + Math.sin(g.uhr * 1.1) * 40;
+    },
+    zeichne(ctx, g, zeit) {
+      const d = g.dick ?? 0, r = 15 + d * 9;
+      ctx.save(); ctx.translate(0, -18);
+      // Stacheln
+      ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2, l = r + 3 + d * 8;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8); ctx.lineTo(Math.cos(a) * l, Math.sin(a) * l); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(-r + 2, 0); ctx.lineTo(-r - 12, -8 + Math.sin(zeit * 9) * 3); ctx.lineTo(-r - 12, 8 - Math.sin(zeit * 9) * 3); ctx.closePath(); fuelle(ctx, '#e9b93a');
+      ellipse(ctx, 0, 0, r, r * (0.85 + d * 0.15), '#ffd65a');
+      ctx.fillStyle = '#fff6cf'; ctx.beginPath(); ctx.ellipse(2, r * 0.35, r * 0.6, r * 0.35, 0, 0, 7); ctx.fill();
+      auge(ctx, r * 0.45, -r * 0.2, 4.5, 4.5, 1, 0);
+      ctx.strokeStyle = UMRISS; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(r * 0.75, r * 0.2, 3 + d * 2, 0, 7); ctx.stroke();
+      ctx.restore();
+    },
+  },
+
+  // Blubbermeer: Flitzfisch – schwimmt dir hinterher (immer gleich schnell), nur Schwert oder Pfeil helfen
+  flitzfisch: {
+    info: {
+      name: 'Flitzfisch',
+      faehigkeit: 'Ein spitzer Raubfisch. Hat er dich entdeckt, schwimmt er dir hinterher – aber nie schneller als du.',
+      angriff: 'Schnappt zu.',
+      schwachstelle: 'Draufspringen hilft nicht! Nur Schwert oder Pfeil. Das Schild schubst ihn zurück.',
+    },
+    groesse: [50, 26], stampfbar: false, punkte: 250, fliegt: true,
+    bewege(g, welt, dt, spiel) {
+      const h = spiel.held;
+      g.stoss = Math.max(0, (g.stoss ?? 0) - dt);
+      const dx = h.x + h.w / 2 - (g.x + g.w / 2), dy = h.y + h.h / 2 - (g.y + g.h / 2), d = Math.hypot(dx, dy) || 1;
+      if (!g.verfolgt && d < 6 * T) g.verfolgt = true;
+      if (g.verfolgt && d > 14 * T) g.verfolgt = false;
+      let vx = 0, vy = 0;
+      if (g.verfolgt && g.stoss <= 0) { vx = (dx / d) * 135; vy = (dy / d) * 135; g.blick = dx > 0 ? 1 : -1; }
+      else if (g.stoss > 0) { vx = -Math.sign(dx) * 160; vy = -Math.sign(dy) * 60; }
+      else { vx = g.blick * 60; }
+      const r = bewege(g, welt, vx * dt, vy * dt);
+      if (r.wand && !g.verfolgt) g.blick *= -1;
+      g.flosse = (g.flosse ?? 0) + dt * (g.verfolgt ? 16 : 8);
+    },
+    zeichne(ctx, g, zeit) {
+      const w = Math.sin(g.flosse ?? zeit * 8) * 0.3;
+      ctx.beginPath(); ctx.moveTo(-20, -13); ctx.lineTo(-34, -24 + w * 12); ctx.lineTo(-34, -2 - w * 12); ctx.closePath(); fuelle(ctx, '#5e7fa8');
+      ctx.beginPath(); ctx.moveTo(-24, -13); ctx.quadraticCurveTo(-4, -30, 26, -13); ctx.quadraticCurveTo(-4, 2, -24, -13); ctx.closePath(); fuelle(ctx, '#86a7cf');
+      ctx.beginPath(); ctx.moveTo(-6, -22); ctx.lineTo(2, -32); ctx.lineTo(8, -21); ctx.closePath(); fuelle(ctx, '#5e7fa8');
+      ctx.fillStyle = '#dfe9f5'; ctx.beginPath(); ctx.ellipse(2, -9, 16, 4, 0, 0, 7); ctx.fill();
+      auge(ctx, 13, -16, 4, 4, 1, 0);
+      boeseBrauen(ctx, 13, -22, 7);
+      ctx.fillStyle = '#fff'; for (const x of [18, 22]) { ctx.beginPath(); ctx.moveTo(x, -11); ctx.lineTo(x + 2, -7); ctx.lineTo(x + 4, -11); ctx.fill(); }
+    },
+  },
+
   // Wolkenwege: Wirbelwind – tut nicht weh, wirbelt dich aber hoch in die Luft
   wirbel: {
     info: {
@@ -1210,7 +1283,7 @@ BOSS_INFOS.krake = {
 function neueKrake(b) {
   return {
     art: 'krake', x: b.x - 50, y: b.y - 90, w: 100, h: 90, bodenY: b.y,
-    leben: 3, max: 3, zustand: 'schlaeft', uhr: 0, naechste: 'tinte', zx: b.x - 50, zy: b.y - 90,
+    leben: 6, max: 6, zustand: 'schlaeft', uhr: 0, naechste: 'tinte', zx: b.x - 50, zy: b.y - 90,
     blick: -1, schutz: 0, tot: false, todZeit: 0, arme: [], puste: 0,
   };
 }
@@ -1234,7 +1307,7 @@ function bewegeKrake(b, dt, spiel) {
   }
   b.arme = b.arme.filter((a) => a.phase !== 'weg');
   if (b.tot) { b.todZeit += dt; b.y -= 160 * dt; return; }
-  const wut = b.leben === 1;
+  const wut = b.leben <= 2;
   const hx = h.x + h.w / 2, mitte = b.x + b.w / 2;
   b.blick = hx > mitte ? 1 : -1;
   const hinZiel = (tempo) => {
@@ -1299,6 +1372,7 @@ function krakeGetroffen(b, spiel, art) {
   b.leben--;
   b.schutz = 1.0;
   spiel.klang('bosstreffer');
+  spiel.textPartikel?.(b.x + b.w / 2, b.y - 20, b.leben > 0 ? 'Treffer!' : 'Gewonnen!');
   if (b.leben <= 0) { b.tot = true; b.arme = []; spiel.bossBesiegt(); }
   else { b.zustand = 'schwimmen'; b.uhr = 1.2; b.zy = b.y - 3 * T; b.zx = b.x; }
   return true;
@@ -1364,7 +1438,7 @@ function zeichneKrake(ctx, b, zeit) {
   ctx.save(); ctx.translate(mx, b.y + b.h);
   if (b.tot) { ctx.rotate(Math.sin(b.todZeit * 10) * 0.3); ctx.globalAlpha = Math.max(0, 1 - b.todZeit / 2); }
   ctx.scale(1.15, 1.15);
-  krakeBild(ctx, zeit, { puste: b.puste, muede: b.zustand === 'muede', wut: b.leben === 1, blick: b.blick, froh: b.froh });
+  krakeBild(ctx, zeit, { puste: b.puste, muede: b.zustand === 'muede', wut: b.leben <= 2, blick: b.blick, froh: b.froh });
   ctx.restore();
   if (b.zustand === 'muede' && !b.tot) {
     for (let i = 0; i < 3; i++) { const a = zeit * 4 + (i * Math.PI * 2) / 3; stern(ctx, mx + Math.cos(a) * 44, b.y - 6 + Math.sin(a) * 8, 7, '#ffd23f'); }
