@@ -52,7 +52,7 @@ export function ausStufe(stufe) {
 export const stufeVon = (h) => (h.ruestung ? 1 : 0) + h.bogen;
 
 /** So lange dauert ein Waffenwechsel (Sekunden). Hier an einer Stelle änderbar. */
-export const WECHSEL_DAUER = 0.2;
+export const WECHSEL_DAUER = 0.35;
 
 export function neuerHeld(start, ausruestung = {}) {
   return {
@@ -98,21 +98,36 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
   if (h.klettert) { klettern(h, steuer, welt, dt, spiel, seil); return; }
   if (welt.def.wasser) { schwimmen(h, steuer, welt, dt, spiel); return; }
 
-  // Schild nur mit dem Schwert: hoch = über den Kopf, runter = nach vorn (in die Hocke).
-  // Mit dem Bogen heißt hoch: nach oben zielen (dafür kein Schild).
+  // Schild-Taste (nur mit Rüstung): Mit dem Bogen in der Hand wird erst aufs Schwert gewechselt.
+  // Richtung: hoch = über den Kopf, hoch + Seite = schräg nach oben, sonst nach vorn.
+  // Am Boden bleibt Theo dabei stehen (dreht sich nur um), in der Luft fliegt er weiter, ohne zu lenken.
+  const schildTaste = steuer.gedrueckt('schild') && h.ruestung;
+  if (schildTaste && !h.schildVorher && h.waffe === 'bogen' && !(h.wechsel > 0)) starteWechsel(h, 'schwert', false);
+  h.schildVorher = schildTaste;
   h.schild = null;
   h.zieltHoch = false;
-  if (h.ruestung && h.waffe === 'schwert' && !(h.wechsel > 0)) {
-    if (steuer.gedrueckt('hoch')) h.schild = 'oben';
-    else if (steuer.gedrueckt('runter')) h.schild = 'vorn';
-  } else if (h.waffe === 'bogen' && h.bogen > 0 && steuer.gedrueckt('hoch')) h.zieltHoch = true;
+  h.ziel = null;
+  const seite = steuer.gedrueckt('rechts') || steuer.gedrueckt('links');
+  const blickRichtung = steuer.gedrueckt('hoch') ? (seite ? 'schraeg' : 'oben') : steuer.gedrueckt('runter') ? 'unten' : 'vorn';
+  h.richtung = blickRichtung;
+  const schildAn = schildTaste && h.waffe === 'schwert' && !(h.wechsel > 0) && h.angriff <= 0;
+  if (schildAn) h.schild = blickRichtung === 'unten' ? 'vorn' : blickRichtung;
+  else if (h.waffe === 'bogen' && h.bogen > 0 && (blickRichtung === 'oben' || blickRichtung === 'schraeg')) {
+    h.ziel = blickRichtung;
+    h.zieltHoch = true;
+  }
 
   // Laufen
   let richtung = (steuer.gedrueckt('rechts') ? 1 : 0) - (steuer.gedrueckt('links') ? 1 : 0);
-  // Mit Schild oben etwas langsamer, mit Schild vorn (geduckt) nur kriechen
-  const tempo = h.schild === 'oben' ? 0.6 : h.schild === 'vorn' && h.amBoden ? 0.3 : 1;
-  const ziel = richtung * LAUF * tempo;
-  if (richtung) {
+  const ziel = richtung * LAUF;
+  if (schildTaste && h.ruestung) {
+    // Schild-Taste gehalten: am Boden abbremsen und stehen (nur umdrehen), in der Luft weiterfliegen
+    if (h.amBoden) {
+      if (richtung) h.blick = richtung;
+      const r = REIBUNG * 1.3 * dt;
+      h.vx = Math.abs(h.vx) <= r ? 0 : h.vx - Math.sign(h.vx) * r;
+    }
+  } else if (richtung) {
     h.blick = richtung;
     const b = h.amBoden ? BESCHL_BODEN : BESCHL_LUFT;
     h.vx += Math.sign(ziel - h.vx) * Math.min(Math.abs(ziel - h.vx), b * dt * (Math.sign(ziel) !== Math.sign(h.vx) ? 1.6 : 1));
@@ -179,7 +194,7 @@ function seilBeimHelden(h, welt) {
 
 /** Unterwasser: Springen = Schwimmzug (beliebig oft), Hoch/Runter = auf- und abtauchen, langsames Sinken. */
 function schwimmen(h, steuer, welt, dt, spiel) {
-  h.schild = null; h.zieltHoch = false; h.doppel = false; h.schweben = 0;
+  h.schild = null; h.zieltHoch = false; h.ziel = null; h.richtung = 'vorn'; h.doppel = false; h.schweben = 0;
   const richtung = (steuer.gedrueckt('rechts') ? 1 : 0) - (steuer.gedrueckt('links') ? 1 : 0);
   if (richtung) {
     h.blick = richtung;
@@ -204,7 +219,7 @@ function schwimmen(h, steuer, welt, dt, spiel) {
 
 const KLETTER = 230;
 function klettern(h, steuer, welt, dt, spiel, seil) {
-  h.schild = null; h.zieltHoch = false; h.doppel = false; h.amBoden = false;
+  h.schild = null; h.zieltHoch = false; h.ziel = null; h.richtung = 'vorn'; h.doppel = false; h.amBoden = false;
   const richtung = (steuer.gedrueckt('rechts') ? 1 : 0) - (steuer.gedrueckt('links') ? 1 : 0);
   // Springen oder zur Seite: loslassen
   if (h.sprungPuffer > 0) {
@@ -258,6 +273,7 @@ export function angreifen(h, spiel) {
   if (h.waffe === 'schwert' && h.ruestung) {
     if (h.angriff > 0.08 || h.schwertPause > 0) return;
     h.angriff = 0.28;
+    h.angriffRichtung = h.richtung ?? 'vorn';
     h.schwungNr = (h.schwungNr ?? 0) + 1;
     spiel.klang('schwert');
     verbrauche(h, 'schwert', spiel.uhr());
@@ -270,13 +286,14 @@ export function angreifen(h, spiel) {
   h.schussPause = 0.28;
   h.schuss = 0.2;
   const winkel = h.bogen === 2 ? [0, -0.26, 0.26] : [0];
-  if (h.zieltHoch) {
-    // Nach oben: gerade hoch, beim Dreifachpfeil zusätzlich leicht schräg links und rechts
-    const x = h.x + h.w / 2 + h.blick * 4, y = h.y - 6;
-    for (const w of winkel) spiel.pfeile.push({ x, y, vx: Math.sin(w) * 720, vy: -Math.cos(w) * 720, leben: 1.25, gold: h.bogen === 2 });
-  } else {
-    const x = h.x + h.w / 2 + h.blick * 20, y = h.y + 26;
-    for (const w of winkel) spiel.pfeile.push({ x, y, vx: Math.cos(w) * 720 * h.blick, vy: Math.sin(w) * 720, leben: 1.25, gold: h.bogen === 2 });
+  // Richtung: geradeaus, schräg nach oben (45°) oder senkrecht nach oben; Dreifachpfeil fächert darum herum
+  const ziel = h.ziel ?? 'vorn';
+  const basis = ziel === 'oben' ? -Math.PI / 2 : ziel === 'schraeg' ? -Math.PI / 4 : 0;
+  const x = h.x + h.w / 2 + h.blick * (ziel === 'oben' ? 4 : ziel === 'schraeg' ? 16 : 20);
+  const y = h.y + (ziel === 'oben' ? -6 : ziel === 'schraeg' ? 4 : 26);
+  for (const w of winkel) {
+    const a = basis + w;
+    spiel.pfeile.push({ x, y, vx: Math.cos(a) * 720 * h.blick, vy: Math.sin(a) * 720, leben: 1.25, gold: h.bogen === 2 });
   }
   spiel.klang('pfeil');
   verbrauche(h, 'bogen', spiel.uhr());
@@ -347,11 +364,18 @@ export function nimmAusruestung(h, art) {
   else if (art === 'dreifach') { h.bogen = 2; h.waffe = 'bogen'; }
 }
 
+/** Schwert-Schwung je Richtung: Armwinkel von → bis (0 = nach unten, π/2 = nach vorn, π = nach oben). */
+const SCHWUNG = { vorn: [2.7, -0.3], oben: [1.0, 3.6], schraeg: [0.5, 2.9], unten: [2.0, -0.4] };
+
 /** Bereich, den das Schwert gerade trifft (oder null). */
 export function schwertBereich(h) {
   if (!h.ruestung || h.angriff <= 0.04) return null;
+  const r = h.angriffRichtung ?? 'vorn', mitte = h.x + h.w / 2;
+  if (r === 'oben') return { x: h.x - 14, y: h.y - 58, w: h.w + 28, h: 66, richtung: r };
+  if (r === 'schraeg') return { x: h.blick > 0 ? h.x + h.w - 18 : h.x - 44, y: h.y - 52, w: 62, h: 64, richtung: r };
+  if (r === 'unten') return { x: h.blick > 0 ? mitte : mitte - 62, y: h.y + 22, w: 62, h: 52, richtung: r };
   const vorne = h.blick > 0 ? h.x + h.w - 4 : h.x - 52;
-  return { x: vorne, y: h.y - 10, w: 56, h: 60 };
+  return { x: vorne, y: h.y - 10, w: 56, h: 60, richtung: r };
 }
 
 // ============================================================
@@ -427,12 +451,14 @@ function haltung(h, zeit) {
   // Schild und Angriffe überschreiben die Arme
   if (h.schild === 'vorn') {
     if (h.amBoden) {
-      const kriech = Math.abs(h.vx) > 10 ? Math.sin(h.phase * 1.4) * 0.25 : 0;
-      p.bob = 9 + Math.abs(kriech) * 4;
-      p.bein = [{ a: 0.95 + kriech, k: 1.75 }, { a: -0.25 - kriech, k: 1.45 }];
+      p.bob = 9;
+      p.bein = [{ a: 0.95, k: 1.75 }, { a: -0.25, k: 1.45 }];
       p.neigung = 0.12;
     }
     p.arm[0] = { b: 1.5, e: 0.05 };
+    p.mund = 'grimmig';
+  } else if (h.schild === 'schraeg') {
+    p.arm[0] = { b: 2.3, e: 0.05 };
     p.mund = 'grimmig';
   } else if (h.schild === 'oben') {
     p.arm[0] = { b: 2.95, e: 0.05 };
@@ -440,9 +466,14 @@ function haltung(h, zeit) {
   }
   if (h.angriff > 0) {
     const t = 1 - h.angriff / 0.28;          // 0 → 1
-    p.arm[0] = { b: 2.7 - t * 3.0, e: 0.1 };
-    p.neigung = 0.15;
+    const [von, bis] = SCHWUNG[h.angriffRichtung] ?? SCHWUNG.vorn;
+    p.arm[0] = { b: von + (bis - von) * t, e: 0.1 };
+    p.neigung = h.angriffRichtung === 'oben' ? -0.05 : 0.15;
+    if (h.angriffRichtung === 'unten' && h.amBoden) { p.bob = 6; p.bein[0].k += 0.6; p.bein[1].k += 0.5; }
     p.mund = 'offen';
+  } else if (h.ziel === 'schraeg') {
+    p.arm[0] = { b: 2.36, e: 0 };
+    p.arm[1] = { b: 2.0, e: 0.6 };
   } else if (h.zieltHoch) {
     p.arm[0] = { b: 3.05, e: 0 };
     p.arm[1] = { b: 2.6, e: 0.5 };
@@ -645,15 +676,18 @@ export function zeichneJunge(ctx, h, p, zeit) {
     const sx = av.hx + Math.sin(w) * 34, sy = av.hy + Math.cos(w) * 34;
     // Schwung-Spur
     ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 10; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(av.hx, av.hy, 32, -Math.PI / 2 - 0.9, -Math.PI / 2 + Math.max(-0.5, 1.6 - (h.angriff / 0.28) * 2.2)); ctx.stroke();
+    const [von] = SCHWUNG[h.angriffRichtung] ?? SCHWUNG.vorn;
+    const a0 = Math.PI / 2 - (von + p.arm[0].e), a1 = Math.PI / 2 - w;
+    ctx.beginPath(); ctx.arc(av.hx, av.hy, 32, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke();
     glied(ctx, av.hx, av.hy, sx, sy, 5, klingenFarbe(h, [232, 237, 243]));
     glied(ctx, av.hx - Math.cos(w) * 6, av.hy + Math.sin(w) * 6, av.hx + Math.cos(w) * 6, av.hy - Math.sin(w) * 6, 4, '#ffc928');
   }
   if (h.zieltHoch && B >= 1) {
-    // Bogen über dem Kopf, Sehne nach unten
+    // Bogen über dem Kopf (oder schräg nach oben), Sehne zum Körper hin
+    const th = h.ziel === 'schraeg' ? -Math.PI / 4 : -Math.PI / 2;
     for (const [lw, farbe] of [[6, UMRISS], [3.5, bogenFarbe(h, B)]]) {
       ctx.lineWidth = lw; ctx.strokeStyle = farbe; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(av.hx, av.hy + 10, 17, -Math.PI / 2 - 1.1, -Math.PI / 2 + 1.1); ctx.stroke();
+      ctx.beginPath(); ctx.arc(av.hx - 10 * Math.cos(th), av.hy - 10 * Math.sin(th), 17, th - 1.1, th + 1.1); ctx.stroke();
     }
   } else if (h.schuss > 0 && B >= 1) {
     ctx.lineWidth = 6; ctx.strokeStyle = UMRISS; ctx.lineCap = 'round';
@@ -666,6 +700,11 @@ export function zeichneJunge(ctx, h, p, zeit) {
     ellipse(ctx, av.hx + 6, av.hy - 2, 9, 19, '#2f7de0');
     ellipse(ctx, av.hx + 7, av.hy - 2, 4, 9, '#ffc928');
     ctx.fillStyle = '#fff8'; ctx.beginPath(); ctx.ellipse(av.hx + 3, av.hy - 10, 2.5, 5, 0, 0, 7); ctx.fill();
+  } else if (h.schild === 'schraeg') {
+    ctx.save(); ctx.translate(av.hx + 5, av.hy - 5); ctx.rotate(0.78);
+    ellipse(ctx, 0, 0, 19, 9, '#2f7de0');
+    ellipse(ctx, 0, -1, 9, 4, '#ffc928');
+    ctx.restore();
   } else if (h.schild === 'oben') {
     ellipse(ctx, av.hx + 2, av.hy - 7, 22, 9, '#2f7de0');
     ellipse(ctx, av.hx + 2, av.hy - 8, 10, 4, '#ffc928');
@@ -788,7 +827,7 @@ export function zeichnePfeil(ctx, pf) {
 }
 
 export const HELD_TIPPS = {
-  1: { titel: 'Rüstung', text: 'Helm, Panzer, Schild und Schwert. <b>Extra-Taste</b> = Schwert: 3 schnelle Schläge, dann 1,5 Sekunden Pause (die Punkte über Theos Kopf zeigen es). Das Schild hast du nur, solange du das Schwert benutzt: <b>Hoch</b> halten = Schild über den Kopf, <b>Runter</b> halten = Schild nach vorn, dabei kannst du langsam kriechen. Zerschlägt Ziegel von unten – manchmal ist etwas darunter versteckt.' },
-  2: { titel: 'Bogen', text: 'Pfeile fliegen geradeaus. <b>Hoch</b> halten und schießen = Pfeil fliegt nach oben (dafür hast du mit dem Bogen kein Schild). Mit dem <b>Wechseln-Knopf</b> (auf dem iPad über dem Springen-Knopf, sonst Taste C) wählst du zwischen Schwert und Bogen. Solange du Herzen hast, kostet ein Treffer nur ein Herz. Sind alle Herzen weg, verlierst du das, was du gerade benutzt, und wechselst automatisch aufs andere.' },
+  1: { titel: 'Rüstung', text: 'Helm, Panzer, Schild und Schwert. <b>Schwert-Taste</b>: 3 schnelle Schläge, dann 1,5 Sekunden Pause (die Punkte über Theos Kopf zeigen es). Das Schild hast du nur, solange du das Schwert benutzt: <b>Schild-Taste</b> halten = Schild nach vorn, mit <b>Hoch</b> über den Kopf, mit <b>Hoch + Seite</b> schräg nach oben. Dabei bleibst du stehen. Mit Hoch, Hoch + Seite oder Runter schlägt das Schwert in diese Richtung. Zerschlägt Ziegel von unten – manchmal ist etwas darunter versteckt.' },
+  2: { titel: 'Bogen', text: 'Pfeile fliegen geradeaus. <b>Hoch</b> halten und schießen = Pfeil fliegt nach oben, <b>Hoch + Seite</b> = schräg nach oben, auch im Laufen. Mit dem <b>Wechseln-Knopf</b> (auf dem iPad über dem Springen-Knopf, sonst Taste Q) wählst du zwischen Schwert und Bogen. Solange du Herzen hast, kostet ein Treffer nur ein Herz. Sind alle Herzen weg, verlierst du das, was du gerade benutzt, und wechselst automatisch aufs andere.' },
   3: { titel: 'Dreifachpfeil', text: 'Jetzt fliegen drei Pfeile: geradeaus, schräg nach oben und schräg nach unten. So triffst du auch Gegner eine Etage höher oder tiefer. Mit <b>Hoch</b> fliegen alle drei nach oben.' },
 };

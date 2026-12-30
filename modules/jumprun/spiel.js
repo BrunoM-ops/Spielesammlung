@@ -146,18 +146,19 @@ const spiel = {
 const STANDARD_BELEGUNG = {
   tasten: {
     links: ['ArrowLeft', 'KeyA'], rechts: ['ArrowRight', 'KeyD'], hoch: ['ArrowUp', 'KeyW'], runter: ['ArrowDown', 'KeyS'],
-    ok: ['Space', 'Enter'], schwert: ['KeyX', 'KeyJ'], bogen: ['KeyC', 'KeyK'], extra: ['KeyF'],
+    ok: ['Space', 'Enter'], schwert: ['KeyX', 'KeyJ'], bogen: ['KeyC', 'KeyK'], schild: ['KeyV', 'ShiftLeft'], extra: ['KeyF'],
     wechseln: ['KeyQ', 'Tab'], zurueck: ['Escape', 'Backspace'],
   },
   pad: {
     links: [14], rechts: [15], hoch: [12], runter: [13],
-    ok: [0], schwert: [1], bogen: [2], extra: [], wechseln: [3, 4, 5], zurueck: [8, 9],
+    ok: [0], schwert: [1], bogen: [2], schild: [4, 6], extra: [], wechseln: [3, 5], zurueck: [8, 9],
   },
 };
 const BELEGBAR = [
-  ['links', 'Nach links'], ['rechts', 'Nach rechts'], ['hoch', 'Hoch', 'klettern, Schild oben, nach oben zielen'],
-  ['runter', 'Runter', 'Schild nach vorn'], ['ok', 'Springen', 'auch: im Menü bestätigen'],
+  ['links', 'Nach links'], ['rechts', 'Nach rechts'], ['hoch', 'Hoch', 'klettern, nach oben zielen und schlagen'],
+  ['runter', 'Runter', 'nach unten schlagen'], ['ok', 'Springen', 'auch: im Menü bestätigen'],
   ['schwert', 'Schwert', 'wechselt kurz und schlägt'], ['bogen', 'Bogen', 'wechselt kurz und schießt'],
+  ['schild', 'Schild', 'halten: stehen bleiben und abwehren'],
   ['extra', 'Angreifen', 'mit der Waffe in der Hand'], ['wechseln', 'Waffe wechseln'], ['zurueck', 'Pause / Zurück'],
 ];
 const kopie = (b) => JSON.parse(JSON.stringify(b));
@@ -1011,7 +1012,7 @@ function geschosseSchritt(dt) {
     // Das Schwert schlägt Kokosnüsse zurück
     const schwert = s.abwehrbar && schwertBereich(held);
     if (schwert && s.x + s.r > schwert.x && s.x - s.r < schwert.x + schwert.w && s.y + s.r > schwert.y - 20 && s.y - s.r < schwert.y + schwert.h) {
-      s.harmlos = true; s.vx = held.blick * 520; s.vy = -520; s.schwer = 1600;
+      s.harmlos = true; s.vx = schwert.richtung === 'oben' ? (s.x > held.x + held.w / 2 ? 160 : -160) : held.blick * 520; s.vy = schwert.richtung === 'oben' ? -700 : -520; s.schwer = 1600;
       punkte += 30; spiel.klang('block'); funken(s.x, s.y); textPartikel(s.x, s.y - 20, 'Pong!');
       continue;
     }
@@ -1020,9 +1021,11 @@ function geschosseSchritt(dt) {
     const heldMitte = held.x + held.w / 2;
     const blockOben = held.schild === 'oben' && s.vy > 0 && s.y < held.y + 26;
     const blockVorn = held.schild === 'vorn' && Math.sign(s.x - heldMitte) === held.blick;
-    if (blockOben || blockVorn) {
+    // Schräg: alles, was von vorn-oben kommt (auch fast senkrecht von oben vor dem Kopf)
+    const blockSchraeg = held.schild === 'schraeg' && (s.x - heldMitte) * held.blick > -8 && s.y < held.y + 40;
+    if (blockOben || blockVorn || blockSchraeg) {
       s.harmlos = true;
-      s.vx = blockVorn ? held.blick * 260 : (s.x > heldMitte ? 200 : -200);
+      s.vx = blockVorn || blockSchraeg ? held.blick * 260 : (s.x > heldMitte ? 200 : -200);
       s.vy = -480;
       punkte += 20;
       spiel.klang('block');
@@ -1452,7 +1455,7 @@ const kName = (art, k) => (art === 'pad' ? padName(Number(k)) : tastenName(k));
 function belegtText(art) {
   const b = meineBelegung()[art];
   const n = (a) => b[a].map((k) => kName(art, k)).join(' / ') || '–';
-  return `${n('links')} ${n('rechts')} laufen, ${n('ok')} springt, ${n('schwert')} Schwert, ${n('bogen')} Bogen, ${n('wechseln')} wechselt, ${n('zurueck')} = Pause`;
+  return `${n('links')} ${n('rechts')} laufen, ${n('ok')} springt, ${n('schwert')} Schwert, ${n('bogen')} Bogen, ${n('schild')} Schild, ${n('wechseln')} wechselt, ${n('zurueck')} = Pause`;
 }
 
 function zeigeTastenMenue(zurueck = 'titel', art = 'tasten', notiz = '') {
@@ -1641,16 +1644,17 @@ function zeigeHilfe(zurueck = 'titel') {
     <div class="karte">
       <h2>So steuerst du ${HELD_NAME}</h2>
       <ul class="hilfe-liste">
-        <li><b>iPad:</b> links das Steuerkreuz (laufen, Schild hoch/runter), rechts der große Knopf zum Springen und der kleine für Schwert oder Pfeil.</li>
+        <li><b>iPad:</b> links das Steuerkreuz (laufen, hoch/runter zielen), rechts der große Knopf zum Springen, der kleine für Schwert oder Pfeil und der blaue Schild-Knopf.</li>
         <li><b>Tastatur:</b> ${belegtText('tasten')}.</li>
         <li><b>Controller:</b> Stick läuft immer. ${belegtText('pad')}.</li>
-        <li><b>Schwert- und Bogen-Taste:</b> Hast du die andere Waffe in der Hand, wechselt ${HELD_NAME} erst kurz (0,2 Sekunden) und schlägt bzw. schießt dann.</li>
+        <li><b>Schwert- und Bogen-Taste:</b> Hast du die andere Waffe in der Hand, wechselt ${HELD_NAME} erst kurz (0,35 Sekunden) und schlägt bzw. schießt dann.</li>
         <li><b>Waffe wechseln:</b> Knopf oben in der Mitte (auf dem iPad über dem Springen-Knopf) oder die Wechsel-Taste – sobald du Rüstung und Bogen hast.</li>
         <li><b>Schwert und Bogen</b> (Normal und Hardcore): 3 schnelle Schläge oder Schüsse, dann 1,5 Sekunden Pause. Wer langsamer kämpft, kann immer weiter. Im leichten Modus gibt es keine Pause.</li>
         <li><b>Doppelsprung:</b> In der Luft nochmal springen – so kommst du an hohe Kisten und Ausrüstung. Im Pause-Menü kannst du dafür einen eigenen Knopf einschalten.</li>
         <li><b>Klettern:</b> Vor einem Seil <b>hoch</b> halten, <b>runter</b> = hinab, Springen oder zur Seite = loslassen.</li>
         <li><b>Länger drücken</b> = höher springen. Auf Gegner springen und dabei den Sprungknopf halten = extra hoch.</li>
-        <li><b>Schild:</b> Mit Rüstung und Schwert <b>hoch</b> halten = Schild über den Kopf, <b>runter</b> halten = Schild nach vorn. Mit dem Bogen heißt <b>hoch</b>: nach oben schießen.</li>
+        <li><b>Schild:</b> Schild-Taste halten = ${HELD_NAME} bleibt stehen und hält das Schild nach vorn, mit <b>hoch</b> über den Kopf, mit <b>hoch + Seite</b> schräg nach oben. Im Sprung fliegt er weiter, lenkt aber nicht. Mit dem Bogen in der Hand wechselt er dafür erst kurz zum Schwert.</li>
+        <li><b>Richtungen:</b> <b>Hoch</b>, <b>hoch + Seite</b> oder <b>runter</b> halten und zuschlagen = Schwert nach oben, schräg oben oder unten (z. B. gegen kleine Pilze). Mit dem Bogen: <b>hoch</b> = nach oben, <b>hoch + Seite</b> = schräg nach oben, auch im Laufen.</li>
         <li><b>Treffer:</b> Zuerst ist ein Herz weg – deine Ausrüstung behältst du. Erst ohne Herzen verlierst du die Waffe in der Hand. Ohne Herzen und ohne Ausrüstung beginnt das Level von vorn.</li>
         <li><b>Herzchen</b> im Level geben ein Herz dazu – bis zu 8.</li>
       </ul>
