@@ -127,6 +127,9 @@ const spiel = {
   uhr: () => zeit,
   heldGetroffen,
   heldStirbt,
+  tinte(x, y) {   // dunkle Tintenwolke, nimmt kurz die Sicht
+    for (let i = 0; i < 7; i++) partikel.push({ art: 'tinte', x: x + (Math.random() - 0.5) * 80, y: y + (Math.random() - 0.5) * 60, vx: (Math.random() - 0.5) * 120, vy: (Math.random() - 0.5) * 80, leben: 3.2, max: 3.2, r: 40 + Math.random() * 30 });
+  },
   bossBesiegt,
 };
 
@@ -258,6 +261,12 @@ function starteLevel(nr, ausruestung = {}, neuerVersuch = false, zwischen = null
     while (fy < welt.hoehe && !istFest(feld(welt, t.x, fy))) fy++;
     return { x: t.x * T + T / 2, y: fy * T, text: t.text };
   });
+  if (welt.arena) {
+    // Boden der Arena: erster fester Block unter dem ]-Zeichen (für Hecken und Krakenarme)
+    let fy = welt.arena.fy;
+    while (fy < welt.hoehe - 1 && !istFest(feld(welt, welt.arena.fx, fy))) fy++;
+    welt.arena.boden = fy * T;
+  }
   boss = welt.boss ? neuerBoss(welt.boss) : null;
   punkte = 0; muenzen = 0; levelZeit = 0; getroffen = false;
   herzen = startHerzen(nr, mit); halbesHerz = !!mit?.halb && MODI[mein.modus]?.mitnehmen; sicher = null;
@@ -932,6 +941,7 @@ function partikelSchritt(dt) {
     if (p.art === 'ziegel' || p.art === 'kokos') p.vy += 1800 * dt;
     if (p.art === 'muenze') p.vy += 1600 * dt;
     if (p.art === 'staub') { p.vx *= 0.92; p.vy *= 0.92; }
+    if (p.art === 'tinte') { p.vx *= 0.97; p.vy *= 0.97; }
     if (p.art === 'schirmchen') { p.vx *= 0.98; p.vy = p.vy * 0.97 + 30 * dt; p.x += Math.sin(p.leben * 4) * 20 * dt; }
   }
   partikel = partikel.filter((p) => p.leben > 0);
@@ -1010,7 +1020,7 @@ function zeichne() {
 
   // Dornenhecken der Arena
   if (welt.arena && boss) {
-    const boden = welt.pxHoehe - 2 * T;
+    const boden = welt.arena.boden ?? welt.pxHoehe - 2 * T;
     if (arenaAktiv) zeichneHecke(ctx, welt.arena.von, boden, 9 * T, zeit);
     if (!bossWeg || arenaAktiv) zeichneHecke(ctx, welt.arena.bis, boden, 9 * T, zeit);
   }
@@ -1052,6 +1062,10 @@ function zeichnePartikel(p) {
     ctx.globalAlpha = 1;
   } else if (p.art === 'muenze') {
     muenze(ctx, p.x, p.y, zeit * 3);
+  } else if (p.art === 'tinte') {
+    ctx.globalAlpha = Math.min(1, a * 2) * 0.85;
+    kreis(ctx, p.x, p.y, p.r * (1.6 - a * 0.6), '#1e1230', false);
+    ctx.globalAlpha = 1;
   } else if (p.art === 'kokos') {
     // halbe Kokosnuss-Schale fliegt weg
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.dreh * zeit * 8);
@@ -1380,7 +1394,7 @@ const LEXIKON = [
   ...Object.keys(GEGNER).map((art) => ({ art, gruppe: 'Gegner' })),
   { art: 'distel', gruppe: 'Gefahren' }, { art: 'kristall', gruppe: 'Gefahren' },
   { art: 'pusteblume', gruppe: 'Helfer' }, { art: 'sprungpilz', gruppe: 'Helfer' }, { art: 'seil', gruppe: 'Helfer' }, { art: 'sandblock', gruppe: 'Helfer' },
-  { art: 'maulwurf', gruppe: 'Endgegner' }, { art: 'eule', gruppe: 'Endgegner' }, { art: 'krabbe', gruppe: 'Endgegner' },
+  { art: 'maulwurf', gruppe: 'Endgegner' }, { art: 'eule', gruppe: 'Endgegner' }, { art: 'krabbe', gruppe: 'Endgegner' }, { art: 'krake', gruppe: 'Endgegner' },
 ];
 
 function eintragText(art) {
@@ -1641,6 +1655,6 @@ requestAnimationFrame(schleife);
 window.jumprun = {
   spiel, starteLevel,
   get modus() { return modus; }, get kam() { return kam; }, get boss() { return boss; },
-  allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'eule', 'krabbe', 'distel', 'kristall', 'pusteblume', 'sprungpilz', 'seil', 'sandblock', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
+  allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'eule', 'krabbe', 'krake', 'distel', 'kristall', 'pusteblume', 'sprungpilz', 'seil', 'sandblock', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
   get herzen() { return herzen; }, get gegner() { return gegner; }, set herzen(v) { herzen = v; },
 };

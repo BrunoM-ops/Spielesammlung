@@ -1045,6 +1045,177 @@ function zeichneKrabbe(ctx, b, zeit) {
   }
 }
 
+// ---------- Endgegner 4: Oktavia (Blubbermeer) ----------
+BOSS_INFOS.krake = {
+  name: 'Oktavia',
+  faehigkeit: 'Riesenkrake, schwimmt durch die ganze Grotte.',
+  angriff: 'Bläst sich auf und spuckt Tintenkleckse (machen dunkle Wolken). Blubbert es am Boden, schießen gleich ARME aus dem Sand – schnell wegschwimmen!',
+  schwachstelle: 'Nach dem Arm-Angriff ist sie müde und sinkt zu Boden (Sterne). Dann treffen Schwert, Pfeil oder Draufspringen. Das Schwert schlägt Tinte zurück.',
+};
+
+function neueKrake(b) {
+  return {
+    art: 'krake', x: b.x - 50, y: b.y - 90, w: 100, h: 90, bodenY: b.y,
+    leben: 3, max: 3, zustand: 'schlaeft', uhr: 0, naechste: 'tinte', zx: b.x - 50, zy: b.y - 90,
+    blick: -1, schutz: 0, tot: false, todZeit: 0, arme: [], puste: 0,
+  };
+}
+
+function bewegeKrake(b, dt, spiel) {
+  const h = spiel.held;
+  const { von, bis } = spiel.welt.arena;
+  const boden = spiel.welt.arena.boden;
+  b.bodenArena = boden;
+  b.uhr -= dt;
+  b.schutz = Math.max(0, b.schutz - dt);
+  // Arme aus dem Boden: erst Warnung (Blasen), dann hoch, dann wieder runter
+  for (const a of b.arme) {
+    a.uhr -= dt;
+    if (a.phase === 'warn' && a.uhr <= 0) { a.phase = 'hoch'; a.uhr = 0.9; spiel.klang('stampf'); spiel.staub(a.x, boden, 8, '#d9c48a'); }
+    else if (a.phase === 'hoch' && a.uhr <= 0) a.phase = 'weg';
+    if (a.phase === 'hoch' && !h.tot) {
+      const hoehe = Math.min(1, (0.9 - a.uhr) * 6) * 4.2 * T;
+      if (h.x + h.w > a.x - 16 && h.x < a.x + 16 && h.y + h.h > boden - hoehe) spiel.heldGetroffen();
+    }
+  }
+  b.arme = b.arme.filter((a) => a.phase !== 'weg');
+  if (b.tot) { b.todZeit += dt; b.y -= 160 * dt; return; }
+  const wut = b.leben === 1;
+  const hx = h.x + h.w / 2, mitte = b.x + b.w / 2;
+  b.blick = hx > mitte ? 1 : -1;
+  const hinZiel = (tempo) => {
+    const dx = b.zx - b.x, dy = b.zy - b.y, d = Math.hypot(dx, dy);
+    if (d > 2) { const s = Math.min(d, tempo * dt); b.x += (dx / d) * s; b.y += (dy / d) * s; }
+    return d;
+  };
+  const neuesZiel = () => {
+    b.zx = von + 40 + Math.random() * (bis - von - 80 - b.w);
+    b.zy = boden - b.h - 2.5 * T - Math.random() * 3 * T;
+  };
+  switch (b.zustand) {
+    case 'schlaeft': break;
+    case 'start':
+      if (b.uhr <= 0) { b.zustand = 'schwimmen'; b.uhr = 1.6; neuesZiel(); }
+      break;
+    case 'schwimmen':
+      if (hinZiel(wut ? 230 : 170) < 4 && b.uhr > 0.4) neuesZiel();
+      if (b.uhr <= 0) {
+        b.zustand = b.naechste === 'tinte' ? 'aufblasen' : 'armeWarn';
+        b.uhr = b.zustand === 'aufblasen' ? (wut ? 0.5 : 0.7) : 0.2;
+        b.naechste = b.naechste === 'tinte' ? 'arme' : 'tinte';
+        if (b.zustand === 'armeWarn') {
+          // Zwei (wütend: drei) Arme, einer genau beim Helden
+          const xs = wut ? [hx, hx - 170, hx + 170] : [hx, hx + (hx > (von + bis) / 2 ? -190 : 190)];
+          for (const x of xs) if (x > von + 20 && x < bis - 20) b.arme.push({ x, phase: 'warn', uhr: 1.0 });
+          b.uhr = 2.0;
+        }
+      }
+      break;
+    case 'aufblasen':
+      b.puste = Math.min(1, b.puste + dt * 2);
+      if (b.uhr <= 0) {
+        const winkel = wut ? [-0.3, 0, 0.3] : [0];
+        const grund = Math.atan2(h.y + h.h / 2 - (b.y + b.h * 0.6), hx - mitte);
+        for (const w of winkel) {
+          const v = wut ? 380 : 320;
+          spiel.geschosse.push({ art: 'tinte', abwehrbar: true, x: mitte + Math.cos(grund) * 40, y: b.y + b.h * 0.6, r: 13, schwer: 0, vx: Math.cos(grund + w) * v, vy: Math.sin(grund + w) * v, leben: 3 });
+        }
+        spiel.tinte?.(mitte, b.y + b.h * 0.5);
+        spiel.klang('wurf');
+        b.puste = 0;
+        b.zustand = 'schwimmen'; b.uhr = wut ? 1.1 : 1.5; neuesZiel();
+      }
+      break;
+    case 'armeWarn':
+      // schwebt nach oben in die Mitte, während die Arme kommen
+      b.zx = (von + bis) / 2 - b.w / 2; b.zy = boden - b.h - 5 * T; hinZiel(200);
+      if (b.uhr <= 0) { b.zustand = 'muede'; b.uhr = wut ? 2.0 : 2.5; b.zx = b.x; b.zy = boden - b.h; }
+      break;
+    case 'muede':
+      hinZiel(260);
+      if (b.uhr <= 0) { b.zustand = 'schwimmen'; b.uhr = 1.4; neuesZiel(); }
+      break;
+  }
+  b.x = Math.max(von + 10, Math.min(bis - b.w - 10, b.x));
+}
+
+function krakeGetroffen(b, spiel, art) {
+  if (b.tot || b.schutz > 0) return false;
+  if (b.zustand !== 'muede') { b.schutz = 0.15; spiel.klang('abprall'); return false; }
+  b.leben--;
+  b.schutz = 1.0;
+  spiel.klang('bosstreffer');
+  if (b.leben <= 0) { b.tot = true; b.arme = []; spiel.bossBesiegt(); }
+  else { b.zustand = 'schwimmen'; b.uhr = 1.2; b.zy = b.y - 3 * T; b.zx = b.x; }
+  return true;
+}
+
+/** Oktavia: lila Krake mit Perlenkrone, 6 Arme. puste 0..1 = aufgeblasen. */
+function krakeBild(ctx, zeit, { puste = 0, muede = false, wut = false, blick = 1 } = {}) {
+  const farbe = wut ? '#c0417a' : '#9b59c9', dunkel = wut ? '#8d2d5a' : '#6f3a99';
+  // Arme
+  for (let i = 0; i < 6; i++) {
+    const x0 = -36 + i * 14.5;
+    ctx.strokeStyle = UMRISS; ctx.lineWidth = 15; ctx.lineCap = 'round';
+    const pfad = () => { ctx.beginPath(); ctx.moveTo(x0, -40); for (let k = 1; k <= 4; k++) ctx.lineTo(x0 + (i - 2.5) * k * 3 + Math.sin(zeit * 4 + i + k) * 6, -40 + k * 10); };
+    pfad(); ctx.stroke();
+    ctx.strokeStyle = dunkel; ctx.lineWidth = 10; pfad(); ctx.stroke();
+  }
+  // Kopf
+  const s = 1 + puste * 0.18;
+  ctx.save(); ctx.translate(0, -60); ctx.scale(s, s);
+  ctx.beginPath(); ctx.ellipse(0, 0, 44, 40, 0, 0, Math.PI * 2); fuelle(ctx, farbe);
+  ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.ellipse(-16, -18, 12, 8, -0.5, 0, 7); ctx.fill();
+  for (const [x, y] of [[-24, -6], [22, -14], [6, -28]]) kreis(ctx, x, y, 4, dunkel, false);
+  // Perlenkrone
+  for (let i = -2; i <= 2; i++) kreis(ctx, i * 9, -39 + Math.abs(i) * 2, 5, '#fff6f0');
+  if (muede) {
+    for (const x of [-15, 15]) {
+      ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.beginPath();
+      for (let a = 0; a < 12; a += 0.5) ctx.lineTo(x + Math.cos(a + zeit * 6) * a * 0.8, 6 + Math.sin(a + zeit * 6) * a * 0.8);
+      ctx.stroke();
+    }
+  } else {
+    auge(ctx, -15, 6, 10, 11, blick, 0.3);
+    auge(ctx, 15, 6, 10, 11, blick, 0.3);
+    boeseBrauen(ctx, -15, -6, 11); boeseBrauen(ctx, 15, -6, 11);
+  }
+  // Mund (spitz beim Aufblasen)
+  if (puste > 0.2) kreis(ctx, 0, 26, 5 + puste * 3, '#3a1d4f');
+  else { ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 30, 8, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
+  ctx.restore();
+}
+
+function zeichneKrake(ctx, b, zeit) {
+  const boden = b.bodenArena ?? b.bodenY;
+  // Arme aus dem Boden (auch Warnung) – unabhängig vom Blinken
+  for (const a of b.arme) {
+    if (a.phase === 'warn') {
+      ctx.fillStyle = Math.floor(zeit * 10) % 2 ? 'rgba(232,70,59,.55)' : 'rgba(43,35,56,.4)';
+      ctx.beginPath(); ctx.ellipse(a.x, a.bodenY ?? boden, 26, 7, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) { const t = (zeit * 1.5 + i / 3) % 1; ctx.beginPath(); ctx.arc(a.x + Math.sin(t * 8 + i) * 8, (a.bodenY ?? boden) - t * 90, 4 + t * 4, 0, 7); ctx.stroke(); }
+    } else if (a.phase === 'hoch') {
+      const hoehe = Math.min(1, (0.9 - a.uhr) * 6) * 4.2 * T;
+      const by = a.bodenY ?? boden;
+      ctx.strokeStyle = UMRISS; ctx.lineWidth = 34; ctx.lineCap = 'round';
+      const pfad = () => { ctx.beginPath(); ctx.moveTo(a.x, by + 10); for (let k = 1; k <= 6; k++) ctx.lineTo(a.x + Math.sin(zeit * 6 + k) * 7, by - (hoehe * k) / 6); };
+      pfad(); ctx.stroke(); ctx.strokeStyle = '#9b59c9'; ctx.lineWidth = 26; pfad(); ctx.stroke();
+      for (let k = 1; k < 6; k++) kreis(ctx, a.x + 6 + Math.sin(zeit * 6 + k) * 7, by - (hoehe * k) / 6, 4, '#e8c4f5', false);
+    }
+  }
+  if (b.schutz > 0.2 && Math.floor(b.schutz * 16) % 2 === 0) return;
+  const mx = b.x + b.w / 2;
+  ctx.save(); ctx.translate(mx, b.y + b.h);
+  if (b.tot) { ctx.rotate(Math.sin(b.todZeit * 10) * 0.3); ctx.globalAlpha = Math.max(0, 1 - b.todZeit / 2); }
+  ctx.scale(1.15, 1.15);
+  krakeBild(ctx, zeit, { puste: b.puste, muede: b.zustand === 'muede', wut: b.leben === 1, blick: b.blick });
+  ctx.restore();
+  if (b.zustand === 'muede' && !b.tot) {
+    for (let i = 0; i < 3; i++) { const a = zeit * 4 + (i * Math.PI * 2) / 3; stern(ctx, mx + Math.cos(a) * 44, b.y - 6 + Math.sin(a) * 8, 7, '#ffd23f'); }
+  }
+}
+
 // ---------- Verteiler: ein Ort für alle Endgegner ----------
 const BOSSE = {
   maulwurf: { neu: neuerMaulwurf, bewege: bewegeMaulwurf, oben: maulwurfOben, getroffen: maulwurfGetroffen, zeichne: zeichneMaulwurf,
@@ -1055,6 +1226,9 @@ const BOSSE = {
   krabbe: { neu: neueKrabbe, bewege: bewegeKrabbe, oben: (b) => !b.tot && b.zustand === 'steckt', getroffen: krabbeGetroffen, zeichne: zeichneKrabbe,
     koerper: (b) => !b.tot && b.zustand !== 'schlaeft',
     gefaehrlich: (b) => !b.tot && b.schutz <= 0 && !['schlaeft', 'steckt', 'start', 'schlag'].includes(b.zustand) },
+  krake: { neu: neueKrake, bewege: bewegeKrake, oben: (b) => !b.tot && b.zustand === 'muede', getroffen: krakeGetroffen, zeichne: zeichneKrake,
+    koerper: (b) => !b.tot && b.zustand !== 'schlaeft',
+    gefaehrlich: (b) => !b.tot && b.schutz <= 0 && !['schlaeft', 'muede', 'start'].includes(b.zustand) },
 };
 export const neuerBoss = (b) => BOSSE[b.art].neu(b);
 export const bewegeBoss = (b, dt, spiel) => BOSSE[b.art].bewege(b, dt, spiel);
@@ -1081,6 +1255,13 @@ export function stern(ctx, x, y, r, farbe) {
 
 /** Feindliche Geschosse (Eicheln, Erdklumpen). */
 export function zeichneGeschoss(ctx, s, zeit) {
+  if (s.art === 'tinte') {
+    ctx.fillStyle = '#2a1a3a';
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill();
+    for (let i = 0; i < 3; i++) { const a = zeit * 6 + i * 2.1; kreis(ctx, s.x + Math.cos(a) * s.r * 0.9, s.y + Math.sin(a) * s.r * 0.9, 5, '#2a1a3a', false); }
+    kreis(ctx, s.x - 4, s.y - 4, 3, 'rgba(255,255,255,.5)', false);
+    return;
+  }
   if (s.art === 'kokos') {
     if (s.warte > 0 && s.bodenY) {
       // Schatten am Boden: Hier fällt gleich eine Kokosnuss herunter!
@@ -1126,6 +1307,14 @@ export function zeichneVorschau(canvas, art, zeit = 0) {
     const b = { art, x: -38, y: -66, w: 76, h: 66, bodenY: 0, zustand: 'aufsteigen', uhr: 0, blick: 1, schutz: 0, tot: false };
     const s = Math.min(1.2, (h - 8) / 96);
     ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s); ctx.translate(0, 0);
+    zeichneBoss(ctx, b, zeit);
+    ctx.restore();
+    return;
+  }
+  if (art === 'krake') {
+    const b = { art, x: -50, y: -90, w: 100, h: 90, leben: 3, zustand: 'schwimmen', arme: [], puste: 0, blick: 1, schutz: 0, tot: false };
+    const s = Math.min(1, (h - 8) / 160);
+    ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s);
     zeichneBoss(ctx, b, zeit);
     ctx.restore();
     return;
