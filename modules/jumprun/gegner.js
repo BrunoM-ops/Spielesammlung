@@ -1767,7 +1767,7 @@ function zeichneGrolli(ctx, b, zeit) {
 BOSS_INFOS.zauberer = {
   name: 'Zauberer Zappelbart',
   faehigkeit: 'Der Herr des Wolkenschlosses. Verwandelt sich zweimal: erst in einen Feuerdrachen, dann in einen Elementargeist mit den Kräften ALLER Endgegner.',
-  angriff: '1. Zauberer: Zauberkugeln, dann verschwindet er und taucht woanders auf. 2. Drache: lässt Feuer regnen und stürzt herab (⬇). 3. Elementargeist: Blitze (gelb am Boden), Steine (Schatten) und Tinte mit Kokosnüssen.',
+  angriff: '1. Zauberer: Zauberkugeln, dann verschwindet er und taucht woanders auf. 2. Drache: lässt Feuer regnen. Zittert er und senkt den Kopf (Schatten am Boden), stürzt er herab. 3. Elementargeist: Blitze (gelb am Boden), Steine (Schatten) und Tinte mit Kokosnüssen.',
   schwachstelle: 'Zauberer: nach dem Zaubern kurz außer Puste. Drache: nach dem Sturzflug keucht er am Boden. Geist: nach zwei Angriffen sinkt er müde herab. Dann: draufspringen, Schwert oder Pfeil! Das Schwert schlägt Kugeln, Feuer und Tinte zurück.',
 };
 const ZAUBER_PHASEN = [
@@ -2026,6 +2026,10 @@ function geistBild(ctx, zeit, { muede = false } = {}) {
 
 function zeichneZauberer(ctx, b, zeit) {
   const boden = b.bodenArena ?? b.bodenY;
+  if (b.phase === 2 && b.zustand === 'zielen') {
+    ctx.fillStyle = 'rgba(43,35,56,.3)';
+    ctx.beginPath(); ctx.ellipse(b.x + b.w / 2, boden - 3, 40 + Math.sin(zeit * 12) * 6, 9, 0, 0, 7); ctx.fill();
+  }
   for (const z of b.blitze) {
     if (z.phase === 'warn') {
       ctx.fillStyle = Math.floor(zeit * 12) % 2 ? 'rgba(255,225,74,.85)' : 'rgba(255,170,40,.5)';
@@ -2048,14 +2052,13 @@ function zeichneZauberer(ctx, b, zeit) {
   }
   ctx.scale(b.blick, 1);
   if (b.phase === 1) zaubererBild(ctx, zeit, { zauber: b.zustand === 'zaubern' ? 1 - Math.max(0, b.uhr) : 0, puste: b.zustand === 'puste', traurig: b.tot });
-  else if (b.phase === 2) drachenBild(ctx, zeit, { fluegel: zeit * (b.zustand === 'keucht' ? 2 : 12), keucht: b.zustand === 'keucht' });
+  else if (b.phase === 2) {
+    // Vor dem Sturzflug: der Drache zittert und senkt den Kopf – statt eines Pfeils
+    if (b.zustand === 'zielen') { ctx.translate(Math.sin(zeit * 50) * 3, 0); ctx.rotate(0.3); }
+    drachenBild(ctx, zeit, { fluegel: zeit * (b.zustand === 'keucht' ? 2 : 12), keucht: b.zustand === 'keucht' });
+  }
   else geistBild(ctx, zeit, { muede: b.zustand === 'muede' });
   ctx.restore();
-  if (b.zustand === 'zielen' && Math.floor(zeit * 8) % 2 === 0) {
-    ctx.font = '700 34px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    ctx.lineWidth = 6; ctx.strokeStyle = UMRISS; ctx.strokeText('⬇', mx, b.y + b.h + 50);
-    ctx.fillStyle = '#ffd23f'; ctx.fillText('⬇', mx, b.y + b.h + 50);
-  }
   if (zaubererVerwundbar(b)) {
     for (let i = 0; i < 3; i++) { const a = zeit * 4 + (i * Math.PI * 2) / 3; stern(ctx, mx + Math.cos(a) * 40, b.y - 14 + Math.sin(a) * 8, 7, '#ffd23f'); }
   }

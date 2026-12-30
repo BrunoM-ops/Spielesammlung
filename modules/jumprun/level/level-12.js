@@ -1,7 +1,8 @@
 // ============================================================
 //  LEVEL 12 – Welt 8: Das Wolkenschloss   (letztes Level + Epilog)
 //
-//  ; = Schlüssel, : = verschlossene Tür, { } = Feuerstatue.
+//  ; = Schlüssel, : = verschlossene Tür, { } = Feuerstatue, ^ = Distel.
+//  Zwei Ebenen: Galerie vor Tor 1, oberer Gang in der Burg (über den Schacht zurück nach unten).
 //  9 = Zauberer Zappelbart: 3 Gestalten (Zauberer → Feuerdrache → Elementargeist).
 //  Nach dem Kampf geht es weiter in den Epilog: alte Bekannte erzählen,
 //  wie alles zusammenhängt. Erst ganz am Ende steht die Fahne.
@@ -23,22 +24,30 @@ export default {
     { x: 252, art: 'zauberer', name: 'Zauberer Zappelbart', hoehe: 150, text: 'Ich war so allein hier oben in meinem Wolkenschloss. Da habe ich alle verzaubert, damit niemand weggeht. Das war falsch.\nDu hast mir gezeigt: Freunde muss man nicht verzaubern – man muss nur nett sein. Kommst du zu unserem Fest?' },
   ],
   tipps: [
-    { x: 6, text: 'Das Wolkenschloss! Die Türen sind verschlossen – such die goldenen Schlüssel. Und Vorsicht vor den Feuerstatuen: Glühen die Augen, kommt gleich ein Feuerball!' },
+    { x: 6, text: 'Das Wolkenschloss! Die Türen sind verschlossen – such die goldenen Schlüssel. Manchmal liegen sie weit oben, und du musst danach wieder zurück zur Tür. Vorsicht vor den Feuerstatuen: Glühen die Augen, kommt gleich ein Feuerball!' },
   ],
   karte: [
+    '                                  ##                                            ##################################################',
+    '                                  ##                                            ##################################################',
+    '                                  ##                                            ##################################################',
+    '                                  ##                                            ##################################################',
+    '                                  ##                                            ##################################################',
+    '                                  ##                                            ##################################################',
     '                                  ##                                            ####################     #########################',
-    '                                  ##                                            ####################     #########################',
-    '                                  ##                                            ####################  ;oo#########################             ooooo',
-    '                                  ##                                            ####################-----#########################',
-    '                                  ##                                            ####################     #########################',
-    '                  ooo             ##                                            ####################--   #########################',
-    '                    ;             ##                                     ooo    ####################     #########################',
-    '               *                  ##              oooo                      ~~                                                  ##',
-    '                  ####            ##                                                                   --                       ##               0',
-    '        ?=?       ####            ##    ooo                       =!=   ~~~                                         ?=?         ##',
-    '             @@   ####            ##                <                                               --                          ##',
-    '                  ####            :                                                                                             :        @@             @@',
-    '   P              ####  R     {   :   }                       S                       R   {                     R            {  :                       H       {   [                       9       ]  f   t  f        f       f    t  f       f       f  t     f      f Z',
+    '                                  ##                                            #################### ooo #########################',
+    '                                  ##                                            ###                              #################',
+    '                                  ##                                            ###                    --        #################',
+    '                                  ##                                            ###        o   o                 #################             ooooo',
+    '                     o   o        ##                                            ###  ;   ^   ^   ^        o o H  #################',
+    '               ;   ^   ^   ^      ##                                            ####################--   #########################',
+    '              #################   ##                                            ####################     #########################',
+    '                                  ##                                     ooo    ####################     #########################',
+    '                               @@ ##              oooo                      ~~                         --                       ##',
+    '                                  ##                                                                                            ##               0',
+    '        ?=?                       ##    ooo                       =!=   ~~~                                         ?=?         ##',
+    '                                @@##                <                                               --                          ##                       H',
+    '                                  :                                                                                             :        @@             @@',
+    '   P      {         R             :   }                       S                       R   {                     R            {  :                               {   [                       9       ]  f   t  f        f       f    t  f       f       f  t     f      f Z',
     '#############################################              #############################################################################                    ################################################################################################################',
     '#############################################              #############################################################################                    ################################################################################################################',
     '#############################################              #############################################################################                    ################################################################################################################',
