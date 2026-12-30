@@ -18,13 +18,13 @@ import { erstelleSteuerung, tastenName, padName } from '../../js/input.js';
 import { profil } from '../../js/profile.js';
 import { richteVollbildEin } from '../../js/vollbild.js';
 import { beiUnterbrechung } from '../../js/unterbrechung.js';
-import { T, DISTEL_INFO, KRISTALL_INFO, HELFER_INFO, FEDER_HOEHE, zeichneFeder, ladeLevel, feld, istFest, zeichneKacheln, zeichneHintergrund, zeichneDeko, zeichneZiel, zeichneHecke, zeichneSeil, zeichneScheibe, zeichneQuelle, zeichneStrom, zeichneBoe, bewege, muehlenPlatten, zeichneMuehle, zeichneSchluessel, zeichneStatue, zeichneStation } from './welt.js';
+import { T, DISTEL_INFO, KRISTALL_INFO, HELFER_INFO, FEDER_HOEHE, zeichneFeder, ladeLevel, feld, istFest, zeichneKacheln, zeichneHintergrund, zeichneDeko, zeichneZiel, zeichneHecke, zeichneSeil, zeichneScheibe, zeichneQuelle, zeichneStrom, zeichneBoe, bewege, muehlenPlatten, zeichneMuehle, zeichneSchluessel, zeichneStatue, zeichneStation, zeichneUeberWasser } from './welt.js';
 import { abkuehlungAn, neuerHeld, bewegeHeld, angreifen, waffeBenutzen, schwertBereich, zeichneHeld, zeichneJunge, zeichnePfeil, HELD_TIPPS, STUFEN,
   ausStufe, stufeVon, wechseln, verliereAusruestung, naechsteAusruestung, nimmAusruestung } from './held.js';
 import { zeichneFigur } from './gegner.js';
 import { GEGNER, BOSS_INFOS, neuerBoss, bewegeBoss, bossOben, bossKoerper, bossGefaehrlich, bossGetroffen, zeichneBoss, zeichneGeschoss, zeichneVorschau, stern } from './gegner.js';
 import { muenze, gegenstand, kreis, glied, fuelle, UMRISS } from './zeichnen.js';
-import { stationHat } from './held.js';
+import { stationHat, imWasser } from './held.js';
 import * as klang from './klang.js';
 import { erstelleTouch } from './touch.js';
 import LEVEL_1 from './level/level-1.js';
@@ -392,7 +392,7 @@ function setzeFort(d) {
 function losGehts() {
   versteckeEbene();
   modus = 'spiel';
-  klang.spieleMusik(arenaAktiv ? 'boss' : spiel.welt.def.musik);
+  klang.spieleMusik(arenaAktiv ? spiel.welt.def.musik + ':boss' : spiel.welt.def.musik);
 }
 
 // ============================================================
@@ -708,18 +708,31 @@ function luftSchritt(dt) {
     if (Math.random() < dt * 8) spiel.staub(mitte, held.y + held.h, 1, '#ffffff');
   }
   for (const b of welt.def.boeen ?? []) {
-    if (mitte < b.von * T || mitte > b.bis * T) continue;
     const s = boeStaerke(b);
-    if (s > 0) bewege(held, welt, b.kraft * s * dt, 0);
+    // Ankündigung: leises Pusten, wenn eine Böe in der Nähe losgeht
+    const nr = Math.floor((levelZeit + (b.versatz ?? 0)) / b.takt);
+    if (b.angesagt !== nr && s !== 0 && mitte > (b.von - 14) * T && mitte < (b.bis + 14) * T) { b.angesagt = nr; spiel.klang('puste'); }
+    if (mitte < b.von * T || mitte > b.bis * T || s === 0) continue;
+    const kraft = b.kraft * s;
+    // Schild nach vorn gegen den Wind: Theo bleibt fast stehen
+    const schild = held.schild === 'vorn' && held.blick === -Math.sign(kraft);
+    bewege(held, welt, kraft * (schild ? 0.08 : 1) * dt, 0);
   }
 }
-/** 0 = Pause, 1 = volle Böe. Erst kündigt sie sich leise an. */
+const sanft = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+/** Stärke der Böe mit Richtung: 0 = Pause, ±1 = volle Böe. Sie kündigt sich an, schwillt weich an und ab
+ *  und kann (wechsel: true) von Böe zu Böe die Richtung ändern – immer über eine ruhige Pause. */
 function boeStaerke(b) {
-  const t = (levelZeit + (b.versatz ?? 0)) % b.takt;
-  const an = b.takt * 0.45;
-  if (t < 0.6) return t / 0.6 * 0.3;               // Vorwarnung: leichte Striche
-  if (t < an) return 1;
-  return 0;
+  const zeitpunkt = levelZeit + (b.versatz ?? 0);
+  const t = zeitpunkt % b.takt;
+  const richtung = b.wechsel && Math.floor(zeitpunkt / b.takt) % 2 ? -1 : 1;
+  const voll = b.takt * 0.5;
+  let s;
+  if (t < 1.2) s = 0.18 * sanft(t / 1.2);                         // Vorwarnung: erste leichte Striche
+  else if (t < 2.0) s = 0.18 + 0.82 * sanft((t - 1.2) / 0.8);      // schwillt an
+  else if (t < voll) s = 1;
+  else s = 1 - sanft((t - voll) / 0.9);                            // klingt weich ab
+  return s * richtung;
 }
 
 /** Ausrüstungs-Ständer: gibt Schwert (Rüstung) oder einfachen Bogen, wenn der Held es nicht hat. */
@@ -907,22 +920,36 @@ function gegnerSchritt(dt) {
     const fuss = held.y + held.h;
     const vonOben = held.vy > -80 && fuss <= g.y + g.h * 0.65 + Math.max(0, held.vy) * SCHRITT * 2;
     const seitlich = held.x + 10 < g.x + g.w && held.x + held.w - 10 > g.x && fuss > g.y + 12 && held.y + 8 < g.y + g.h;
-    if (vonOben) {
+    // Hält das Schild in Richtung Gegner? (vorn, schräg nach oben oder über den Kopf)
+    const schildHaelt = held.schild === 'vorn' ? zumHelden === -held.blick
+      : held.schild === 'oben' ? g.y + g.h < held.y + 34
+      : held.schild === 'schraeg' ? (gMitte - heldMitte) * held.blick > -10 && g.y < held.y + 40 : false;
+    if (vonOben && typ.stampfbar) {
       held.y = g.y - held.h;
-      held.vy = steuerung.gedrueckt('ok') ? -900 : -560;
+      held.vy = imWasser(held, welt) ? -240 : steuerung.gedrueckt('ok') ? -900 : -560;   // unter Wasser nur ein kleiner Schubs
       held.doppel = false;
-      const art = typ.stampfbar ? (typ.gestampft?.(g, spiel) ?? 'platt') : null;
+      const art = typ.gestampft?.(g, spiel) ?? 'platt';
       if (art === 'panzer') { if (!panzerAb(g, held.blick)) besiege(g, held.blick); }
       else if (art === 'platt') { besiege(g, 0, 'platt'); g.h = 12; g.y += 18; }
       else if (art === 'fliegt') besiege(g, held.blick);
       else if (!art) heldGetroffen();
-    } else if (held.schild === 'vorn' && zumHelden === -held.blick) {
-      // Schild-Stoß: Gegner wird zurückgeschubst
-      g.blick = held.blick;
-      g.x += held.blick * 20;
-      held.vx = -held.blick * 120;
+    } else if (schildHaelt && typ.schildSprung) {
+      // Felsen prallen vom Schild ab und hüpfen über den Helden drüber
+      g.vy = -980; g.y -= 6; g.schonung = 0.7;
       spiel.klang('block');
       funken(heldMitte + held.blick * 18, held.y + 30);
+    } else if (schildHaelt) {
+      // Schild-Stoß: Gegner wird zurückgeschubst
+      const weg = held.schild === 'oben' ? 0 : held.blick;
+      g.blick = weg || g.blick;
+      g.x += weg * 20;
+      if (held.schild !== 'vorn') g.y -= 16;
+      if (g.verfolgt) g.stoss = 0.6;                 // Verfolger halten kurz Abstand
+      held.vx = -weg * 120;
+      spiel.klang('block');
+      funken(heldMitte + held.blick * 18, held.y + (held.schild === 'vorn' ? 30 : 4));
+    } else if (vonOben && !typ.harmlos?.(g)) {
+      heldGetroffen();
     } else if (seitlich && !typ.harmlos?.(g)) heldGetroffen();
   }
 }
@@ -932,7 +959,7 @@ function bossSchritt(dt) {
   if (!boss || !welt.arena) return;
   if (!arenaAktiv && !bossWeg && held.x > welt.arena.von + 3 * T) {
     arenaAktiv = true;
-    klang.spieleMusik('boss');
+    klang.spieleMusik(spiel.welt.def.musik + ':boss');
     entdeckt(boss.art, boss.x + boss.w / 2, boss.y);
     boss.zustand = 'start'; boss.uhr = 1.4;
     return;
@@ -1233,6 +1260,7 @@ function zeichne() {
   const { welt, held } = spiel;
   ctx.setTransform(skala, 0, 0, skala, 0, 0);
   zeichneHintergrund(ctx, kam.x, kam.y, sichtB, SICHT_H, zeit, welt.def.welt);
+  if (welt.def.wasserlinie != null) zeichneUeberWasser(ctx, kam.x, kam.y, sichtB, welt.def.wasserlinie * T - kam.y, zeit);
 
   const px = Math.round(kam.x * skala), py = Math.round(kam.y * skala);
   ctx.setTransform(skala, 0, 0, skala, -px, -py);
@@ -1719,7 +1747,7 @@ function zeigePause() {
 function weiter() {
   versteckeEbene();
   modus = 'spiel';
-  klang.spieleMusik(arenaAktiv ? 'boss' : spiel.welt.def.musik);
+  klang.spieleMusik(arenaAktiv ? spiel.welt.def.musik + ':boss' : spiel.welt.def.musik);
 }
 
 /** Holzschild; steht Theo davor, erscheint der Hinweis in einer Sprechblase. */
@@ -2053,5 +2081,5 @@ window.jumprun = {
   spiel, starteLevel,
   get modus() { return modus; }, get kam() { return kam; }, get boss() { return boss; }, get platten() { return spiel.welt.muehlen.flatMap((m) => muehlenPlatten(m, levelZeit)); },
   allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'eule', 'krabbe', 'krake', 'golem', 'grolli', 'zauberer', 'broeckel', 'hauchwolke', 'strom', 'schluessel', 'feuerstatue', 'distel', 'kristall', 'pusteblume', 'sprungpilz', 'seil', 'station', 'sandblock', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
-  get herzen() { return herzen; }, get gegner() { return gegner; }, set herzen(v) { herzen = v; },
+  get herzen() { return herzen; }, get gegner() { return gegner; }, set herzen(v) { herzen = v; }, bossBesiegtTest() { bossBesiegt(); },
 };

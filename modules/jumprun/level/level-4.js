@@ -13,7 +13,7 @@ export default {
   welt: 'wald',
   name: 'Pilzdorf',
   untertitel: 'Welt 2 – Level 4',
-  musik: 'wald',
+  musik: 'wald2',
   tipps: [
     { x: 344, text: 'Hier wohnt Sir Uhu Eisenfeder. Pfeile und Schwert prallen an ihm ab! Weich seinem Sturzflug aus und spring ihm auf den Kopf, wenn er feststeckt.' },
   ],

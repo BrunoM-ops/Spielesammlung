@@ -23,7 +23,7 @@ const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U', '&', '$', 's', 'W', '~'
 // L = eingerolltes Seil (Pfeil drauf: es fällt herunter, mit Hoch klettern), B = Zielscheibe (lässt das nächste Seil fallen)
 const GEGNER_ZEICHEN = {
   k: 'kaefer', r: 'frosch', i: 'biene', e: 'eichhorn', y: 'igel', R: 'ritter',
-  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule', j: 'sandhuepfer', K: 'kokoskrabbe', Q: 'krabbe', F: 'fisch', N: 'krake', E: 'golem', I: 'wirbel', 8: 'grolli', 9: 'zauberer',
+  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule', j: 'sandhuepfer', K: 'kokoskrabbe', Q: 'krabbe', F: 'fisch', z: 'kugelfisch', a: 'flitzfisch', N: 'krake', E: 'golem', I: 'wirbel', 8: 'grolli', 9: 'zauberer',
 };
 const DEKO_ZEICHEN = { f: 'blumen', b: 'busch', g: 'gras', t: 'baum', T: 'tanne', h: 'pilze', w: 'farn', D: 'pilzhaus',
   l: 'palme', C: 'burgturm', m: 'muscheln', A: 'hoehleneingang', G: 'lichtausgang', Y: 'taucherglocke' };
@@ -629,17 +629,22 @@ export function zeichneStrom(ctx, s, zeit) {
 
 /** Windböe: waagerechte Windstriche über die ganze Bildhöhe. */
 export function zeichneBoe(ctx, b, kamX, kamY, sichtB, sichtH, zeit, staerke) {
-  if (staerke <= 0) return;
-  const von = Math.max(b.von * T, kamX), bis = Math.min(b.bis * T, kamX + sichtB);
+  if (!staerke) return;
+  const r = Math.sign(b.kraft * staerke);
+  // Der Wind kommt von weiter her: auf der Windseite sieht man die Striche schon vor dem Bereich
+  const vonW = b.von * T - (r > 0 ? 8 * T : 0), bisW = b.bis * T + (r < 0 ? 8 * T : 0);
+  const von = Math.max(vonW, kamX), bis = Math.min(bisW, kamX + sichtB);
   if (bis <= von) return;
-  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineCap = 'round'; ctx.lineWidth = 3;
-  const r = Math.sign(b.kraft);
-  for (let i = 0; i < 18; i++) {
+  staerke = Math.abs(staerke);
+  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineCap = 'round'; ctx.lineWidth = 2 + staerke * 2;
+  const anzahl = Math.round(8 + 14 * Math.abs(b.kraft) / 250);
+  for (let i = 0; i < anzahl; i++) {
     const breite = bis - von;
     const x = von + (((i * 137 + zeit * 700 * r) % breite) + breite) % breite;
     const y = kamY + 60 + ((i * 83) % (sichtH - 120));
-    ctx.globalAlpha = staerke * (0.4 + 0.6 * ((i % 3) / 2));
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - r * 30, y - 6, x - r * 70, y); ctx.stroke();
+    ctx.globalAlpha = Math.min(1, staerke * 1.6) * (0.4 + 0.6 * ((i % 3) / 2));
+    const lang = 30 + 60 * staerke;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - r * lang * 0.45, y - 6, x - r * lang, y); ctx.stroke();
   }
   ctx.restore();
 }
@@ -990,6 +995,27 @@ export const KRISTALL_INFO = {
   angriff: 'Wer hineinläuft oder darauf springt, wird gestochen.',
   schwachstelle: 'Nicht zu besiegen – drüberspringen!',
 };
+
+/** Über der Wasserlinie (Blubbermeer-Ausgang): Himmel, Sonne, Wolken und die glitzernde Wasseroberfläche. */
+export function zeichneUeberWasser(ctx, kamX, kamY, sichtB, linie, zeit) {
+  if (linie <= 0) return;
+  const h = Math.min(linie, 2000);
+  const g = ctx.createLinearGradient(0, linie - 500, 0, linie);
+  g.addColorStop(0, '#4fb0ff'); g.addColorStop(1, '#cdefff');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, sichtB, h);
+  kreis(ctx, sichtB - 160, linie - 320, 44, '#ffd84a');
+  const wv = kamX * 0.12 + zeit * 6;
+  for (let i = Math.floor(wv / 520) - 1; i <= Math.floor((wv + sichtB) / 520) + 1; i++) wolke(ctx, i * 520 - wv + ((i * 137) % 200), linie - 260 + ((i * 89) % 90), 0.7);
+  // Wasseroberfläche: helle, wellige Kante
+  ctx.fillStyle = 'rgba(160,225,255,.55)';
+  ctx.beginPath(); ctx.moveTo(0, linie + 8);
+  for (let x = 0; x <= sichtB + 20; x += 20) ctx.lineTo(x, linie + Math.sin((x + kamX) * 0.03 + zeit * 2) * 4);
+  ctx.lineTo(sichtB + 20, linie + 8); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let x = 0; x <= sichtB + 20; x += 20) { const y = linie + Math.sin((x + kamX) * 0.03 + zeit * 2) * 4; if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+  ctx.stroke();
+}
 
 /** Hintergrund je nach Welt. */
 export function zeichneHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit, thema = 'wiese') {

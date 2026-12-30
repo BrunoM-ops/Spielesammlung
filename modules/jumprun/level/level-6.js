@@ -19,7 +19,7 @@ export default {
   welt: 'strand',
   name: 'Sandburg-Strand',
   untertitel: 'Welt 4 – Level 6',
-  musik: 'wiese',
+  musik: 'strand',
   tipps: [
     { x: 20, y: 23, text: 'Sandblöcke versperren den Weg! Hau mit dem Schwert drauf, schieß einen Pfeil hinein oder stoß sie von unten weg.' },
     { x: 57, y: 23, text: 'Oben am Haken hängt ein aufgerolltes Seil, festgebunden mit einer roten Schnur. Spring hoch und schlag mit dem Schwert nach oben (Hoch halten) – dann reißt die Schnur. Am Ständer liegt immer ein Schwert.' },

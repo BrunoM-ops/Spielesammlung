@@ -13,7 +13,7 @@ export default {
   kamera: 'boden',
   name: 'Die Windmühlen-Inseln',
   untertitel: 'Welt 7 – Level 11',
-  musik: 'wiese',
+  musik: 'muehle',
   boeen: [
     { von: 86, bis: 104, kraft: -200, takt: 4 },
     { von: 168, bis: 186, kraft: 170, takt: 3.6, versatz: 1 },
