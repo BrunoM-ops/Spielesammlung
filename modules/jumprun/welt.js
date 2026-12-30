@@ -629,17 +629,22 @@ export function zeichneStrom(ctx, s, zeit) {
 
 /** Windböe: waagerechte Windstriche über die ganze Bildhöhe. */
 export function zeichneBoe(ctx, b, kamX, kamY, sichtB, sichtH, zeit, staerke) {
-  if (staerke <= 0) return;
-  const von = Math.max(b.von * T, kamX), bis = Math.min(b.bis * T, kamX + sichtB);
+  if (!staerke) return;
+  const r = Math.sign(b.kraft * staerke);
+  // Der Wind kommt von weiter her: auf der Windseite sieht man die Striche schon vor dem Bereich
+  const vonW = b.von * T - (r > 0 ? 8 * T : 0), bisW = b.bis * T + (r < 0 ? 8 * T : 0);
+  const von = Math.max(vonW, kamX), bis = Math.min(bisW, kamX + sichtB);
   if (bis <= von) return;
-  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineCap = 'round'; ctx.lineWidth = 3;
-  const r = Math.sign(b.kraft);
-  for (let i = 0; i < 18; i++) {
+  staerke = Math.abs(staerke);
+  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineCap = 'round'; ctx.lineWidth = 2 + staerke * 2;
+  const anzahl = Math.round(8 + 14 * Math.abs(b.kraft) / 250);
+  for (let i = 0; i < anzahl; i++) {
     const breite = bis - von;
     const x = von + (((i * 137 + zeit * 700 * r) % breite) + breite) % breite;
     const y = kamY + 60 + ((i * 83) % (sichtH - 120));
-    ctx.globalAlpha = staerke * (0.4 + 0.6 * ((i % 3) / 2));
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - r * 30, y - 6, x - r * 70, y); ctx.stroke();
+    ctx.globalAlpha = Math.min(1, staerke * 1.6) * (0.4 + 0.6 * ((i % 3) / 2));
+    const lang = 30 + 60 * staerke;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - r * lang * 0.45, y - 6, x - r * lang, y); ctx.stroke();
   }
   ctx.restore();
 }

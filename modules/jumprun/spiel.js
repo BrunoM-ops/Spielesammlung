@@ -708,18 +708,31 @@ function luftSchritt(dt) {
     if (Math.random() < dt * 8) spiel.staub(mitte, held.y + held.h, 1, '#ffffff');
   }
   for (const b of welt.def.boeen ?? []) {
-    if (mitte < b.von * T || mitte > b.bis * T) continue;
     const s = boeStaerke(b);
-    if (s > 0) bewege(held, welt, b.kraft * s * dt, 0);
+    // Ankündigung: leises Pusten, wenn eine Böe in der Nähe losgeht
+    const nr = Math.floor((levelZeit + (b.versatz ?? 0)) / b.takt);
+    if (b.angesagt !== nr && s !== 0 && mitte > (b.von - 14) * T && mitte < (b.bis + 14) * T) { b.angesagt = nr; spiel.klang('puste'); }
+    if (mitte < b.von * T || mitte > b.bis * T || s === 0) continue;
+    const kraft = b.kraft * s;
+    // Schild nach vorn gegen den Wind: Theo bleibt fast stehen
+    const schild = held.schild === 'vorn' && held.blick === -Math.sign(kraft);
+    bewege(held, welt, kraft * (schild ? 0.08 : 1) * dt, 0);
   }
 }
-/** 0 = Pause, 1 = volle Böe. Erst kündigt sie sich leise an. */
+const sanft = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+/** Stärke der Böe mit Richtung: 0 = Pause, ±1 = volle Böe. Sie kündigt sich an, schwillt weich an und ab
+ *  und kann (wechsel: true) von Böe zu Böe die Richtung ändern – immer über eine ruhige Pause. */
 function boeStaerke(b) {
-  const t = (levelZeit + (b.versatz ?? 0)) % b.takt;
-  const an = b.takt * 0.45;
-  if (t < 0.6) return t / 0.6 * 0.3;               // Vorwarnung: leichte Striche
-  if (t < an) return 1;
-  return 0;
+  const zeitpunkt = levelZeit + (b.versatz ?? 0);
+  const t = zeitpunkt % b.takt;
+  const richtung = b.wechsel && Math.floor(zeitpunkt / b.takt) % 2 ? -1 : 1;
+  const voll = b.takt * 0.5;
+  let s;
+  if (t < 1.2) s = 0.18 * sanft(t / 1.2);                         // Vorwarnung: erste leichte Striche
+  else if (t < 2.0) s = 0.18 + 0.82 * sanft((t - 1.2) / 0.8);      // schwillt an
+  else if (t < voll) s = 1;
+  else s = 1 - sanft((t - voll) / 0.9);                            // klingt weich ab
+  return s * richtung;
 }
 
 /** Ausrüstungs-Ständer: gibt Schwert (Rüstung) oder einfachen Bogen, wenn der Held es nicht hat. */
@@ -920,6 +933,11 @@ function gegnerSchritt(dt) {
       else if (art === 'platt') { besiege(g, 0, 'platt'); g.h = 12; g.y += 18; }
       else if (art === 'fliegt') besiege(g, held.blick);
       else if (!art) heldGetroffen();
+    } else if (schildHaelt && typ.schildSprung) {
+      // Felsen prallen vom Schild ab und hüpfen über den Helden drüber
+      g.vy = -980; g.y -= 6; g.schonung = 0.7;
+      spiel.klang('block');
+      funken(heldMitte + held.blick * 18, held.y + 30);
     } else if (schildHaelt) {
       // Schild-Stoß: Gegner wird zurückgeschubst
       const weg = held.schild === 'oben' ? 0 : held.blick;

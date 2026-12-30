@@ -311,13 +311,13 @@ export const GEGNER = {
     },
   },
 
-  // Wolkenwege: Wirbelwind – tut nicht weh, wirbelt dich aber hoch in die Luft
+  // Wolkenwege: Wirbelwind – tut nicht weh, schubst dich aber weg (nicht mit Schild)
   wirbel: {
     info: {
       name: 'Wirbelwind',
       faehigkeit: 'Ein kleiner Wirbelsturm, der hin und her saust.',
-      angriff: 'Tut nicht weh – aber er wirbelt dich hoch in die Luft und zur Seite. Pass auf, wo du landest!',
-      schwachstelle: 'Nicht zu besiegen. Manchmal hilft er dir sogar nach oben!',
+      angriff: 'Tut nicht weh – aber er schubst dich kräftig weg und hebt dich ein Stück an. Pass auf, wo du landest!',
+      schwachstelle: 'Nicht zu besiegen. Halte das Schild nach vorn: Dann bleibst du stehen und er dreht ab. Manchmal hilft er dir sogar auf eine hohe Wolke!',
     },
     groesse: [46, 84], stampfbar: true, punkte: 0, harmlos: () => true, gepanzert: () => true,
     gestampft: () => 'wirbel',
@@ -326,10 +326,18 @@ export const GEGNER = {
       g.pause = Math.max(0, (g.pause ?? 0) - dt);
       const h = spiel?.held;
       if (!h || h.tot || g.pause > 0) return;
-      if (h.x + h.w > g.x + 6 && h.x < g.x + g.w - 6 && h.y + h.h > g.y && h.y < g.y + g.h) {
-        h.vy = -1250; h.vx = g.blick * 320; h.doppel = false;
-        g.pause = 0.8;
-        spiel.klang('puste');
+      if (h.x + h.w > g.x + 2 && h.x < g.x + g.w - 2 && h.y + h.h > g.y && h.y < g.y + g.h) {
+        const weg = h.x + h.w / 2 > g.x + g.w / 2 ? 1 : -1;
+        if (h.schild === 'vorn' && h.blick === -weg) {
+          // Schild gegen den Wirbel: Theo bleibt stehen, der Wirbel dreht ab
+          g.blick = -weg; g.pause = 0.5; h.vx = 0;
+          spiel.klang('block');
+        } else {
+          // Der Sturm schubst Theo weg (und hebt ihn ein Stück an)
+          h.vx = weg * 620; h.vy = Math.min(h.vy, -1000); h.doppel = false; h.amBoden = false;
+          g.blick = -weg; g.pause = 0.8;
+          spiel.klang('puste');
+        }
         spiel.staub(h.x + h.w / 2, h.y + h.h, 6, '#ffffff');
       }
     },
@@ -352,9 +360,10 @@ export const GEGNER = {
       name: 'Rollfelsen',
       faehigkeit: 'Poltert den Berg hinunter. Prallt er an einen Buckelstein oder fällt eine Stufe hinab, springt er hoch!',
       angriff: 'Überrollt dich.',
-      schwachstelle: 'Drüberspringen – oder unter einem hochspringenden Felsen DRUNTER durchlaufen. Das Schwert oder ein Pfeil zerschlägt ihn.',
+      schwachstelle: 'Viel zu hart für Schwert und Pfeil! Drüberspringen, unter einem hochspringenden Felsen DRUNTER durchlaufen – oder das Schild nach vorn halten: Dann hüpft er über dich drüber.',
     },
-    groesse: [44, 44], stampfbar: false, punkte: 50,
+    groesse: [44, 44], stampfbar: false, punkte: 50, gepanzert: () => true,
+    schildSprung: true,
     bewege(g, welt, dt, spiel) {
       g.vx = g.blick * (g.tempo ?? 230);
       const vorher = g.vy;
@@ -1449,7 +1458,7 @@ function zeichneKrake(ctx, b, zeit) {
 BOSS_INFOS.golem = {
   name: 'Grummel',
   faehigkeit: 'Riesiger Steingolem mit einem Kristall auf dem Kopf.',
-  angriff: 'Duckt er sich mit ⬇, springt er hoch und lässt Steine von oben fallen (Schatten am Boden!). Zeigt er ⬅ oder ➡, rollt er sich zur Kugel und donnert los – drüberspringen!',
+  angriff: 'Geht er zitternd in die Knie, springt er hoch und lässt Steine regnen (Schatten am Boden!) – die hält nur das Schild ab. Lehnt er sich nach vorn und scharrt mit dem Fuß, rollt er sich zur Kugel und donnert los – drüberspringen!',
   schwachstelle: 'Rollt er gegen die Wand, sitzt er benommen da und der Kristall leuchtet: draufspringen, Schwert oder Pfeil!',
 };
 
@@ -1471,6 +1480,7 @@ function bewegeGolem(b, dt, spiel) {
   b.schutz = Math.max(0, b.schutz - dt);
   if (b.tot) { b.todZeit += dt; return; }
   const wut = b.leben === 1;
+  const stufe = b.max - b.leben;                  // 0, 1, 2: jeder Treffer macht ihn etwas stärker
   const hx = h.x + h.w / 2, mitte = b.x + b.w / 2;
   // Kugel ist kleiner als der stehende Golem
   const zielH = golemKugel(b) ? 84 : b.normH;
@@ -1480,11 +1490,11 @@ function bewegeGolem(b, dt, spiel) {
     case 'start': if (b.uhr <= 0) { b.zustand = 'laufen'; b.uhr = 1.4; } break;
     case 'laufen':
       b.blick = hx > mitte ? 1 : -1; b.lauf += dt;
-      b.x += b.blick * (wut ? 120 : 85) * dt;
+      b.x += b.blick * (95 + stufe * 12) * dt;
       if (b.uhr <= 0) {
         b.zustand = b.naechste === 'stampfen' ? 'ducken' : 'zeigen';
         b.naechste = b.naechste === 'stampfen' ? 'rollen' : 'stampfen';
-        b.uhr = 0.7;
+        b.uhr = b.zustand === 'ducken' ? 0.7 : 0.8;
       }
       break;
     case 'ducken':
@@ -1496,27 +1506,27 @@ function bewegeGolem(b, dt, spiel) {
         b.y = boden - b.h; b.vy = 0;
         spiel.klang('stampf'); spiel.staub(mitte, boden, 14, '#a9acb8');
         // Steine fallen von oben: einer genau beim Helden, die anderen verteilt
-        const anzahl = wut ? 5 : 3;
+        const anzahl = 4 + stufe;
         for (let i = 0; i < anzahl; i++) {
           const x = i === 0 ? hx : von + 40 + Math.random() * (bis - von - 80);
-          spiel.geschosse.push({ art: 'stein', abwehrbar: true, x, y: boden - 9 * T, bodenY: boden, r: 16, schwer: 1500, vx: 0, vy: 0, leben: 4, warte: 0.7 + i * 0.15 });
+          spiel.geschosse.push({ art: 'stein', abwehrbar: false, x, y: boden - 9 * T, bodenY: boden, r: 16, schwer: 1500, vx: 0, vy: 0, leben: 4, warte: 0.75 + i * 0.14 });
         }
-        b.zustand = 'laufen'; b.uhr = wut ? 1.4 : 1.9;
+        b.zustand = 'laufen'; b.uhr = 1.7 - stufe * 0.15;
       }
       break;
     case 'zeigen':
       b.blick = hx > mitte ? 1 : -1;
-      if (b.uhr <= 0) { b.zustand = 'rollen'; b.abpraller = wut ? 1 : 0; spiel.klang('wurf'); }
+      if (b.uhr <= 0) { b.zustand = 'rollen'; b.abpraller = stufe >= 1 ? 1 : 0; spiel.klang('wurf'); }
       break;
     case 'rollen': {
       b.roll += b.blick * dt * 9;
-      b.x += b.blick * (wut ? 640 : 520) * dt;
+      b.x += b.blick * (560 + stufe * 30) * dt;
       const anWand = b.blick > 0 ? b.x + b.w >= bis - 6 : b.x <= von + 6;
       if (anWand) {
         b.x = Math.max(von + 6, Math.min(bis - 6 - b.w, b.x));
         spiel.klang('stampf'); spiel.staub(b.blick > 0 ? b.x + b.w : b.x, boden - 40, 12, '#a9acb8');
         if (b.abpraller > 0) { b.abpraller--; b.blick *= -1; }
-        else { b.zustand = 'benommen'; b.uhr = wut ? 2.0 : 2.5; }
+        else { b.zustand = 'benommen'; b.uhr = 2.4 - stufe * 0.2; }
       }
       break;
     }
@@ -1585,14 +1595,19 @@ function zeichneGolem(ctx, b, zeit) {
   ctx.save(); ctx.translate(mx, b.y + b.h);
   if (b.tot) { ctx.globalAlpha = Math.max(0, 1 - b.todZeit / 1.5); ctx.translate(Math.sin(b.todZeit * 40) * 4, b.todZeit * 30); }
   ctx.scale(b.blick, 1);
+  // Ankündigung nur über den Körper: Zittern vor dem Sprung, Vorbeugen und Scharren vor dem Rollen
+  if (b.zustand === 'ducken') ctx.translate(Math.sin(zeit * 48) * 3, 0);
+  if (b.zustand === 'zeigen') {
+    const k = Math.min(1, 1 - b.uhr / 0.8);
+    ctx.rotate(0.28 * k);
+    for (let i = 0; i < 3; i++) {
+      const p = (zeit * 3 + i / 3) % 1;
+      ctx.fillStyle = `rgba(169,172,184,${0.7 * (1 - p)})`;
+      ctx.beginPath(); ctx.ellipse(-46 - p * 40, -6 - p * 14, 8 + p * 8, 5 + p * 4, 0, 0, 7); ctx.fill();
+    }
+  }
   golemBild(ctx, zeit, { zustand: b.zustand, lauf: b.lauf, wut: b.leben === 1, roll: b.roll, kristall: b.zustand === 'benommen', froh: b.froh });
   ctx.restore();
-  if ((b.zustand === 'ducken' || b.zustand === 'zeigen') && Math.floor(zeit * 8) % 2 === 0) {
-    ctx.font = '700 34px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center';
-    const zeichen = b.zustand === 'ducken' ? '⬇' : b.blick > 0 ? '➡' : '⬅';
-    ctx.lineWidth = 6; ctx.strokeStyle = UMRISS; ctx.strokeText(zeichen, mx, b.y - 40);
-    ctx.fillStyle = '#ffd23f'; ctx.fillText(zeichen, mx, b.y - 40);
-  }
   if (b.zustand === 'benommen' && !b.tot) {
     for (let i = 0; i < 3; i++) { const a = zeit * 4 + (i * Math.PI * 2) / 3; stern(ctx, mx + Math.cos(a) * 44, b.y - 30 + Math.sin(a) * 8, 7, '#ffd23f'); }
   }
@@ -1874,7 +1889,7 @@ function bewegeZauberer(b, dt, spiel) {
     case 'steine':
       if (b.serie > 0 && b.takt <= 0) {
         const x = b.serie === 5 ? hx : von + 40 + Math.random() * (bis - von - 80);
-        spiel.geschosse.push({ art: 'stein', abwehrbar: true, x, y: boden - 9 * T, bodenY: boden, r: 16, schwer: 1500, vx: 0, vy: 0, leben: 4, warte: 0.7 });
+        spiel.geschosse.push({ art: 'stein', abwehrbar: false, x, y: boden - 9 * T, bodenY: boden, r: 16, schwer: 1500, vx: 0, vy: 0, leben: 4, warte: 0.7 });
         b.serie--; b.takt = 0.25;
       }
       if (b.serie <= 0 && b.uhr <= 1.4) naechsterAngriff(b);
