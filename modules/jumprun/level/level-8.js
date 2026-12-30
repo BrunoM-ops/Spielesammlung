@@ -22,7 +22,7 @@ export default {
   untertitel: 'Welt 5 – Level 8',
   musik: 'meer',
   tipps: [
-    { x: 5, y: 17, text: 'Unter Wasser schwimmst du! Springen = Schwimmzug (so oft du willst), Hoch und Runter = auf- und abtauchen. Hier gibt es viele Wege – nicht jeder führt hinaus.' },
+    { x: 9, y: 17, text: 'Unter Wasser schwimmst du! Springen = Schwimmzug (so oft du willst), Hoch und Runter = auf- und abtauchen. Hier gibt es viele Wege – nicht jeder führt hinaus.' },
   ],
   karte: [
     '##################################################################################################################################################################################################################################',
