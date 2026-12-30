@@ -13,7 +13,8 @@ export const DISTEL_INFO = {
   angriff: 'Wer hineinläuft oder darauf springt, wird gestochen.',
   schwachstelle: 'Nicht zu besiegen – drüberspringen!',
 };
-const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U', '&', '$', 's', 'W', '~', 'J']);
+const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U', '&', '$', 's', 'W', '~', 'J', ':']);
+// ; = Schlüssel, : = verschlossene Tür (öffnet mit einem Schlüssel), { } = Feuerstatue (spuckt nach links/rechts)
 // ~ = Bröckelplatte (bricht kurz nach dem Betreten weg, kommt wieder), J = Buckelstein (Rollfelsen springen daran hoch)
 // @ = Wolke (von unten durchspringbar), * = Hauchwolke (löst sich auf, kommt wieder), | = Luftstrom (trägt nach oben)
 // I = Wirbelwind, V = Felsquelle, 0 = Windmühle (Flügel tragen Plattformen im Kreis), < = Pendel-Wolke (fährt hin und her) (oben am Hang: lässt immer wieder Rollfelsen los)
@@ -22,7 +23,7 @@ const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U', '&', '$', 's', 'W', '~'
 // L = eingerolltes Seil (Pfeil drauf: es fällt herunter, mit Hoch klettern), B = Zielscheibe (lässt das nächste Seil fallen)
 const GEGNER_ZEICHEN = {
   k: 'kaefer', r: 'frosch', i: 'biene', e: 'eichhorn', y: 'igel', R: 'ritter',
-  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule', j: 'sandhuepfer', K: 'kokoskrabbe', Q: 'krabbe', F: 'fisch', N: 'krake', E: 'golem', I: 'wirbel', 8: 'grolli',
+  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule', j: 'sandhuepfer', K: 'kokoskrabbe', Q: 'krabbe', F: 'fisch', N: 'krake', E: 'golem', I: 'wirbel', 8: 'grolli', 9: 'zauberer',
 };
 const DEKO_ZEICHEN = { f: 'blumen', b: 'busch', g: 'gras', t: 'baum', T: 'tanne', h: 'pilze', w: 'farn', D: 'pilzhaus',
   l: 'palme', C: 'burgturm', m: 'muscheln', A: 'hoehleneingang', G: 'lichtausgang', Y: 'taucherglocke' };
@@ -65,6 +66,18 @@ export const HELFER_INFO = {
     angriff: 'Keiner – er hilft dir!',
     schwachstelle: 'Spring hinein und lass dich hochtragen. Oben links oder rechts hinaus auf die nächste Wolke!',
   },
+  schluessel: {
+    name: 'Schlüssel',
+    faehigkeit: 'Goldener Schlüssel. Du siehst oben links, wie viele du dabei hast.',
+    angriff: 'Keiner – er hilft dir!',
+    schwachstelle: 'Lauf gegen eine verschlossene Tür (mit Schloss): Sie geht auf. Jeder Schlüssel passt einmal.',
+  },
+  feuerstatue: {
+    name: 'Feuerstatue',
+    faehigkeit: 'Steinerner Drachenkopf. Glühen die Augen, spuckt er gleich einen Feuerball.',
+    angriff: 'Feuerbälle fliegen geradeaus, bis sie an eine Wand stoßen.',
+    schwachstelle: 'Drüberspringen, ducken mit dem Schild – oder mit dem Schwert zurückschlagen!',
+  },
   sprungpilz: {
     name: 'Sprungpilz',
     faehigkeit: 'Weicher, federnder Hut – wie ein Trampolin.',
@@ -87,7 +100,7 @@ export function ladeLevel(def) {
     pxBreite: breite * T, pxHoehe: hoehe * T,
     start: { x: 2 * T, y: (hoehe - 3) * T },
     gegner: [], muenzen: [], herzen: [], deko: [], federn: [], kisten: new Map(), seile: [], scheiben: [],
-    ziel: null, arena: null, boss: null, muenzenGesamt: 0, quellen: [], broeckel: new Map(), stroeme: [], muehlen: [],
+    ziel: null, arena: null, boss: null, muenzenGesamt: 0, quellen: [], broeckel: new Map(), stroeme: [], muehlen: [], schluessel: [], statuen: [],
     stoss: new Map(),             // Kisten, die gerade angestoßen wurden
   };
   let arenaVon = null;
@@ -103,6 +116,8 @@ export function ladeLevel(def) {
         const oben = fy > 0 && istEinweg(karte[fy - 1][x]) ? (fy - 1) * T - 14 : fy * T;
         w.stroeme.push({ x: x * T + T / 2, oben, unten: (y + 1) * T }); leer();
       }
+      else if (c === ';') { w.schluessel.push({ x: x * T + T / 2, y: y * T + T / 2, weg: false }); leer(); }
+      else if (c === '{' || c === '}') { w.statuen.push({ x: x * T + T / 2, y: (y + 1) * T, blick: c === '{' ? -1 : 1, uhr: 1 + (x % 4) * 0.5 }); leer(); }
       else if (c === '0') {
         // Drehrichtung wechselt von Mühle zu Mühle, Tempo etwas unterschiedlich
         const nr = w.muehlen.length;
@@ -120,7 +135,7 @@ export function ladeLevel(def) {
       else if (c === ']') { w.arena = { von: (arenaVon ?? x - 20) * T, bis: (x + 1) * T, fx: x, fy: y }; leer(); }
       else if (GEGNER_ZEICHEN[c]) {
         const g = { art: GEGNER_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T };
-        if (c === 'M' || c === 'O' || c === 'Q' || c === 'N' || c === 'E' || c === '8') w.boss = g; else w.gegner.push(g);
+        if (c === 'M' || c === 'O' || c === 'Q' || c === 'N' || c === 'E' || c === '8' || c === '9') w.boss = g; else w.gegner.push(g);
         leer();
       } else if (FEDER_ZEICHEN[c]) { w.federn.push({ art: FEDER_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T, druck: 0, weg: 0 }); leer(); }
       else if (DEKO_ZEICHEN[c]) { w.deko.push({ art: DEKO_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T, saat: x * 7.3 }); leer(); }
@@ -245,6 +260,7 @@ const BODEN_FARBEN = {
   wald: { erde: '#7d5536', dunkel: '#5f3f27', hell: '#94694a', gras: '#3e9a52', grasHell: '#6cc46e' },
   hoehle: { erde: '#6b5848', dunkel: '#54443a', hell: '#86705e', gras: '#8e8a9c', grasHell: '#b4b0c2' },
   strand: { erde: '#e3b66a', dunkel: '#cf9d52', hell: '#f1cf8d', gras: '#f6dc9b', grasHell: '#fff0c4' },
+  schloss: { erde: '#9a8fb0', dunkel: '#7f7596', hell: '#b6acc9', gras: '#c9c0db', grasHell: '#e2dcef' },
   luft: { erde: '#b98a5a', dunkel: '#9e7347', hell: '#d0a273', gras: '#6cd35a', grasHell: '#9ef08a' },
   berg: { erde: '#8c8f9c', dunkel: '#717484', hell: '#a9acb8', gras: '#7cb860', grasHell: '#a8d98a' },
   meer: { erde: '#4f7f8f', dunkel: '#3e6876', hell: '#6a98a6', gras: '#d9c48a', grasHell: '#efe0b0' },
@@ -305,6 +321,7 @@ function malBoden(c, oben, links, rechts, sorte, thema = 'wiese', unten = false)
     c.fillStyle = F.grasHell;
     c.fillRect(links ? 2 : 0, 1, T - (links ? 2 : 0) - (rechts ? 2 : 0), 4);
     // Grashalme (am Strand: kleine Muscheln statt Gras)
+    if (thema === 'schloss') return;            // Schloss: glatte Steinkante, kein Gras
     if (thema === 'strand' || thema === 'meer') {
       c.fillStyle = sorte ? '#ff9e8a' : '#fff';
       c.beginPath(); c.ellipse(14 + sorte * 18, 8, 4, 3, 0.3, 0, 7); c.fill();
@@ -414,6 +431,46 @@ export function zeichneQuelle(ctx, q, zeit) {
   ctx.beginPath(); ctx.ellipse(-4, -30, 20, 26, 0, 0, 7); ctx.fillStyle = '#2f3140'; ctx.fill();
   const wackel = q.uhr < 0.5 ? Math.sin(zeit * 50) * 3 : 0;
   ctx.fillStyle = '#8c8f9c'; for (const [x, y, r] of [[-28, -8, 10], [26, -10, 12], [10, -64, 8]]) { ctx.beginPath(); ctx.arc(x + wackel, y, r, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+
+/** Verschlossene Holztür mit Eisenbeschlägen; das obere Feld bekommt den Rundbogen, das Schloss sitzt unten. */
+function malTuer(c, oben) {
+  c.beginPath();
+  if (oben) { c.moveTo(4, T + 1); c.lineTo(4, 22); c.quadraticCurveTo(4, 2, T / 2, 2); c.quadraticCurveTo(T - 4, 2, T - 4, 22); c.lineTo(T - 4, T + 1); }
+  else { c.moveTo(4, -1); c.lineTo(T - 4, -1); c.lineTo(T - 4, T); c.lineTo(4, T); }
+  c.closePath(); fuelle(c, '#8a5a35');
+  c.strokeStyle = '#6b4220'; c.lineWidth = 2;
+  for (const x of [16, 32]) { c.beginPath(); c.moveTo(x, oben ? 8 : 0); c.lineTo(x, T); c.stroke(); }
+  c.fillStyle = '#5b5e6e'; c.fillRect(4, oben ? 26 : 14, T - 8, 5);
+  if (!oben) {
+    rundesRechteck(c, T / 2 - 9, 24, 18, 18, 4); fuelle(c, '#ffd23f');
+    c.fillStyle = UMRISS; c.beginPath(); c.arc(T / 2, 31, 3, 0, 7); c.fill(); c.fillRect(T / 2 - 1.5, 31, 3, 7);
+  }
+}
+
+/** Schlüssel (goldig, schwebt und glitzert). */
+export function zeichneSchluessel(ctx, x, y, zeit) {
+  ctx.save(); ctx.translate(x, y + Math.sin(zeit * 3) * 4); ctx.rotate(-0.5);
+  ctx.fillStyle = 'rgba(255,230,120,.35)'; ctx.beginPath(); ctx.arc(0, 0, 24, 0, 7); ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = UMRISS; ctx.fillStyle = '#ffd23f';
+  ctx.beginPath(); ctx.arc(-10, 0, 9, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = UMRISS; ctx.beginPath(); ctx.arc(-10, 0, 3.5, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.rect(-2, -3, 22, 6); ctx.rect(12, 3, 4, 7); ctx.rect(17, 3, 3, 5); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+/** Feuerstatue: steinerner Drachenkopf auf einem Sockel. */
+export function zeichneStatue(ctx, s, zeit) {
+  ctx.save(); ctx.translate(s.x, s.y); ctx.scale(s.blick, 1);
+  rundesRechteck(ctx, -20, -40, 40, 40, 6); fuelle(ctx, '#8d84a6');
+  ctx.beginPath(); ctx.moveTo(-18, -40); ctx.lineTo(-14, -80); ctx.quadraticCurveTo(10, -88, 26, -66); ctx.lineTo(30, -52); ctx.lineTo(8, -46); ctx.lineTo(-18, -40); ctx.closePath();
+  fuelle(ctx, '#a39abb');
+  ctx.beginPath(); ctx.moveTo(-10, -80); ctx.lineTo(-18, -96); ctx.lineTo(-2, -84); ctx.closePath(); fuelle(ctx, '#a39abb');
+  const gluehen = s.uhr < 0.6 ? 1 - s.uhr / 0.6 : 0;
+  kreis(ctx, 8, -68, 5, gluehen > 0 ? `rgba(255,${160 - gluehen * 100},40,1)` : '#5b5470');
+  ctx.fillStyle = gluehen > 0 ? `rgba(255,120,40,${0.4 + gluehen * 0.6})` : '#3a3450';
+  ctx.beginPath(); ctx.ellipse(26, -54, 5, 6, 0, 0, 7); ctx.fill();
   ctx.restore();
 }
 
@@ -593,6 +650,7 @@ export function zeichneKacheln(ctx, welt, kamX, kamY, sichtB, sichtH, skala, zei
       else if (c === 'X') bild = kachelBild('X', skala, malStein);
       else if (c === 's') bild = kachelBild('s', skala, malSandblock);
       else if (c === '~') bild = kachelBild('~', skala, malBroeckel);
+      else if (c === ':') { const ob = feld(welt, fx, fy - 1) !== ':'; bild = kachelBild(`:${+ob}`, skala, (cc) => malTuer(cc, ob)); }
       else if (c === 'J') bild = kachelBild('J', skala, malBuckel);
       else if (c === 'W') {
         const ob = feld(welt, fx, fy - 1) !== 'W', li = feld(welt, fx - 1, fy) !== 'W', re = feld(welt, fx + 1, fy) !== 'W';
@@ -880,6 +938,7 @@ export function zeichneHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit, thema 
   if (thema === 'meer') return meerHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   if (thema === 'berg') return bergHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   if (thema === 'luft') return luftHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
+  if (thema === 'schloss') return schlossHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   wiesenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
 }
 
@@ -946,6 +1005,41 @@ function hoehlenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
     ctx.fillStyle = `rgba(${f}, ${0.15 * hell})`; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill();
     ctx.fillStyle = `rgba(${f}, ${0.5 + 0.4 * hell})`;
     ctx.beginPath(); ctx.moveTo(x, y - 7); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 7); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.fill();
+  }
+}
+
+/** Wolkenschloss: Abendhimmel in Lila und Rosa, Sterne, Schlosstürme mit hellen Fenstern. */
+function schlossHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
+  const g = ctx.createLinearGradient(0, 0, 0, sichtH);
+  g.addColorStop(0, '#3b2f6b'); g.addColorStop(0.55, '#8d6bb8'); g.addColorStop(1, '#f2b6c8');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, sichtB, sichtH);
+  for (let i = 0; i < 40; i++) {
+    const x = ((i * 157 - kamX * 0.03) % sichtB + sichtB) % sichtB, y = (i * 61) % (sichtH * 0.5);
+    ctx.fillStyle = `rgba(255,255,240,${0.4 + 0.6 * Math.abs(Math.sin(zeit * 2 + i))})`; ctx.fillRect(x, y, 2.5, 2.5);
+  }
+  ctx.fillStyle = '#fff6d8'; ctx.beginPath(); ctx.arc(sichtB * 0.18, 110, 40, 0, 7); ctx.fill();
+  ctx.fillStyle = '#3b2f6b'; ctx.beginPath(); ctx.arc(sichtB * 0.18 + 16, 100, 36, 0, 7); ctx.fill();
+  const tuerme = (faktor, basis, farbe, fenster) => {
+    const breite = 340, off = (kamX * faktor) % breite;
+    for (let x = -off - breite; x < sichtB + breite; x += breite) {
+      ctx.fillStyle = farbe;
+      ctx.fillRect(x + 20, basis - 120, 300, 200);
+      for (const [tx, th] of [[30, 230], [150, 290], [270, 210]]) {
+        ctx.fillRect(x + tx, basis - th, 50, th);
+        ctx.beginPath(); ctx.moveTo(x + tx - 8, basis - th); ctx.lineTo(x + tx + 25, basis - th - 60); ctx.lineTo(x + tx + 58, basis - th); ctx.closePath(); ctx.fill();
+        if (fenster) { ctx.fillStyle = 'rgba(255,220,130,.85)'; ctx.fillRect(x + tx + 18, basis - th + 40, 14, 22); ctx.fillStyle = farbe; }
+      }
+      for (let k = 0; k < 10; k++) ctx.fillRect(x + 20 + k * 30, basis - 136, 18, 16);
+    }
+  };
+  const y0 = sichtH - kamY * 0.1;
+  tuerme(0.12, y0 - 40, 'rgba(70,52,120,.55)', false);
+  tuerme(0.3, y0 + 40, 'rgba(58,42,100,.85)', true);
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  for (let i = 0; i < 5; i++) {
+    const x = ((i * 300 + zeit * 10 - kamX * 0.4) % (sichtB + 300) + sichtB + 300) % (sichtB + 300) - 150;
+    const y = sichtH - 60 - (i % 3) * 30;
+    for (const [dx, r] of [[0, 34], [40, 44], [84, 30]]) { ctx.beginPath(); ctx.arc(x + dx, y, r, 0, 7); ctx.fill(); }
   }
 }
 

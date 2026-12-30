@@ -18,9 +18,10 @@ import { erstelleSteuerung } from '../../js/input.js';
 import { profil } from '../../js/profile.js';
 import { richteVollbildEin } from '../../js/vollbild.js';
 import { beiUnterbrechung } from '../../js/unterbrechung.js';
-import { T, DISTEL_INFO, KRISTALL_INFO, HELFER_INFO, FEDER_HOEHE, zeichneFeder, ladeLevel, feld, istFest, zeichneKacheln, zeichneHintergrund, zeichneDeko, zeichneZiel, zeichneHecke, zeichneSeil, zeichneScheibe, zeichneQuelle, zeichneStrom, zeichneBoe, bewege, muehlenPlatten, zeichneMuehle } from './welt.js';
+import { T, DISTEL_INFO, KRISTALL_INFO, HELFER_INFO, FEDER_HOEHE, zeichneFeder, ladeLevel, feld, istFest, zeichneKacheln, zeichneHintergrund, zeichneDeko, zeichneZiel, zeichneHecke, zeichneSeil, zeichneScheibe, zeichneQuelle, zeichneStrom, zeichneBoe, bewege, muehlenPlatten, zeichneMuehle, zeichneSchluessel, zeichneStatue } from './welt.js';
 import { abkuehlungAn, neuerHeld, bewegeHeld, angreifen, schwertBereich, zeichneHeld, zeichneJunge, zeichnePfeil, HELD_TIPPS, STUFEN,
   ausStufe, stufeVon, wechseln, verliereAusruestung, naechsteAusruestung, nimmAusruestung } from './held.js';
+import { zeichneFigur } from './gegner.js';
 import { GEGNER, BOSS_INFOS, neuerBoss, bewegeBoss, bossOben, bossKoerper, bossGefaehrlich, bossGetroffen, zeichneBoss, zeichneGeschoss, zeichneVorschau, stern } from './gegner.js';
 import { muenze, gegenstand, kreis, glied, fuelle, UMRISS } from './zeichnen.js';
 import * as klang from './klang.js';
@@ -36,6 +37,7 @@ import LEVEL_8 from './level/level-8.js';
 import LEVEL_9 from './level/level-9.js';
 import LEVEL_10 from './level/level-10.js';
 import LEVEL_11 from './level/level-11.js';
+import LEVEL_12 from './level/level-12.js';
 
 const HELD_NAME = 'Theo';             // Name des Jungen – hier änderbar
 const SCHRITT = 1 / 120;              // Physik rechnet 120-mal pro Sekunde
@@ -54,7 +56,7 @@ const LEVELS = [
   { nummer: 9, welt: 'Berg', name: 'Der Klapperberg', farbe: '#cfd3dc', def: LEVEL_9 },
   { nummer: 10, welt: 'Luft', name: 'Wolkenwege', farbe: '#e3f1ff', def: LEVEL_10 },
   { nummer: 11, welt: 'Luft', name: 'Die Windmühlen-Inseln', farbe: '#d6e8ff', def: LEVEL_11 },
-  { nummer: 12, welt: 'Schloss', name: 'Das Wolkenschloss', farbe: '#e2cdf5' },
+  { nummer: 12, welt: 'Schloss', name: 'Das Wolkenschloss', farbe: '#e2cdf5', def: LEVEL_12 },
 ];
 
 // ---------- Start, Profil, Speicherstand ----------
@@ -316,7 +318,8 @@ function merkeZwischenstand() {
   speichereZwischenstand(GAME_ID, {
     levelNr, versuch, punkte, muenzen, levelZeit, getroffen, arenaAktiv, bossWeg, herzen, halbesHerz,
     held: spiel.held, gegner, gegenstaende, boss,
-    karte: w.karte.map((z) => z.join('')),
+    karte: w.karte.map((z, fy) => z.map((c, fx) => { const b = w.broeckel.get(`${fx},${fy}`); return b && !b.wackelt ? b.c ?? '~' : c; }).join('')),
+    schluesselListe: w.schluessel,
     muenzenWeg: w.muenzen.map((m) => m.weg),
     herzenWeg: w.herzen.map((h) => h.weg),
     herzenListe: w.herzen,
@@ -335,6 +338,7 @@ function setzeFort(d) {
   if (Array.isArray(d.herzenListe)) w.herzen = d.herzenListe;
   else d.herzenWeg?.forEach((weg, i) => { if (w.herzen[i]) w.herzen[i].weg = weg; });
   w.kisten = new Map(d.kisten);
+  if (Array.isArray(d.schluesselListe)) w.schluessel = d.schluesselListe;
   d.seileOffen?.forEach((o, i) => { const s = w.seile[i]; if (s && o) { s.offen = true; s.laenge = s.unten - s.oben; } });
   d.scheibenGetroffen?.forEach((g, i) => { if (w.scheiben[i]) w.scheiben[i].getroffen = g; });
   Object.assign(spiel.held, d.held, { sprungPuffer: 0, schild: null, klettert: false });
@@ -395,6 +399,7 @@ function schritt(dt) {
   sandUndSeile(dt);
   bergSchritt(dt);
   luftSchritt(dt);
+  schlossSchritt(dt);
   kistenStoss(dt);
   sammeln();
   if (modus === 'spiel') {
@@ -593,6 +598,53 @@ function plattformenSchritt(dt) {
       held.y = p.y - held.h;
       held.x += dx;
       held.vy = 0; held.amBoden = true; held.doppel = false;
+      return;
+    }
+  }
+}
+
+/** Wolkenschloss: Schlüssel einsammeln, Türen aufschließen, Feuerstatuen spucken Feuer. */
+let tuerHinweis = 0;
+function schlossSchritt(dt) {
+  const { held, welt } = spiel;
+  const sichtbar = (x) => x > kam.x + 40 && x < kam.x + sichtB - 40;
+  tuerHinweis = Math.max(0, tuerHinweis - dt);
+  for (const s of welt.statuen) {
+    if (modus === 'spiel' && !gesehen.has('feuerstatue') && sichtbar(s.x)) entdeckt('feuerstatue', s.x, s.y - 90);
+    if (s.x < kam.x - 100 || s.x > kam.x + sichtB + 100) continue;
+    s.uhr -= dt;
+    if (s.uhr <= 0 && modus === 'spiel') {
+      s.uhr = 2.6;
+      spiel.geschosse.push({ art: 'feuer', abwehrbar: true, x: s.x + s.blick * 30, y: s.y - 54, r: 12, schwer: 0, vx: s.blick * 300, vy: 0, leben: 4 });
+      spiel.klang('wurf', { x: s.x, w: 1 });
+    }
+  }
+  if (held.tot) return;
+  for (const k of welt.schluessel) {
+    if (k.weg) continue;
+    if (modus === 'spiel' && !gesehen.has('schluessel') && sichtbar(k.x)) entdeckt('schluessel', k.x, k.y - 30);
+    if (Math.abs(k.x - (held.x + held.w / 2)) < 32 && Math.abs(k.y - (held.y + held.h / 2)) < 44) {
+      k.weg = true; held.schluessel = (held.schluessel ?? 0) + 1;
+      spiel.klang('herz'); textPartikel(k.x, k.y - 20, 'Schlüssel!');
+    }
+  }
+  // Tür direkt vor Theo?
+  const fy0 = Math.floor((held.y + 4) / T), fy1 = Math.floor((held.y + held.h - 4) / T);
+  for (const fx of [Math.floor((held.x - 6) / T), Math.floor((held.x + held.w + 6) / T)]) {
+    for (let fy = fy0; fy <= fy1; fy++) {
+      if (feld(welt, fx, fy) !== ':') continue;
+      if (!(held.schluessel > 0)) {
+        if (tuerHinweis <= 0) { textPartikel(fx * T + T / 2, fy * T - 10, 'Verschlossen! Such den Schlüssel.'); tuerHinweis = 2.5; }
+        return;
+      }
+      held.schluessel--;
+      let y = fy; while (feld(welt, fx, y - 1) === ':') y--;
+      while (feld(welt, fx, y) === ':') {
+        welt.karte[y][fx] = ' ';
+        for (let i = 0; i < 4; i++) partikel.push({ art: 'funke', x: fx * T + T / 2, y: y * T + T / 2, vx: (Math.random() - 0.5) * 300, vy: -Math.random() * 300, leben: 0.6, max: 0.6, farbe: '#ffd23f' });
+        y++;
+      }
+      spiel.klang('erscheint'); textPartikel(fx * T + T / 2, fy * T - 10, 'Offen!');
       return;
     }
   }
@@ -1027,6 +1079,40 @@ function funken(x, y) {
   }
 }
 
+/** Epilog: alte Bekannte stehen am Weg und erzählen etwas, wenn Theo vorbeikommt. */
+function zeichneEpilogFigur(f) {
+  const held = spiel.held, x = f.x * T + T / 2;
+  let fy = f.y ?? 0; while (fy < spiel.welt.hoehe && !istFest(feld(spiel.welt, f.x, fy))) fy++;
+  const boden = fy * T;
+  zeichneFigur(ctx, f.art, x, boden, zeit);
+  const nah = Math.abs(held.x + held.w / 2 - x) < 3.5 * T;
+  if (!nah) {
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = '700 22px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('💬', x, boden - (f.hoehe ?? 140) - 10 + Math.sin(zeit * 3) * 4);
+    return;
+  }
+  if (!f.gelesen) { f.gelesen = true; spiel.klang('erscheint'); }
+  // Sprechblase
+  ctx.font = '600 17px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+  const zeilen = [], max = 300;
+  for (const absatz of f.text.split('\n')) {
+    let z = '';
+    for (const wort of absatz.split(' ')) { const t = z ? z + ' ' + wort : wort; if (ctx.measureText(t).width > max && z) { zeilen.push(z); z = wort; } else z = t; }
+    zeilen.push(z);
+  }
+  const bw = max + 28, bh = zeilen.length * 22 + 42;
+  const bx = Math.max(kam.x + 10, Math.min(kam.x + sichtB - bw - 10, x - bw / 2)), by = boden - (f.hoehe ?? 140) - bh - 16;
+  ctx.fillStyle = '#fffdf6'; ctx.strokeStyle = UMRISS; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 16); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 10, by + bh - 1); ctx.lineTo(x, by + bh + 16); ctx.lineTo(x + 10, by + bh - 1); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x - 10, by + bh); ctx.lineTo(x, by + bh + 16); ctx.lineTo(x + 10, by + bh); ctx.stroke();
+  ctx.fillStyle = '#7a4fc9'; ctx.font = '700 17px Fredoka, ui-rounded, system-ui, sans-serif';
+  ctx.fillText(f.name, bx + 14, by + 10);
+  ctx.fillStyle = UMRISS; ctx.font = '600 17px Fredoka, ui-rounded, system-ui, sans-serif';
+  zeilen.forEach((z, i) => ctx.fillText(z, bx + 14, by + 34 + i * 22));
+  ctx.textBaseline = 'alphabetic';
+}
+
 function textPartikel(x, y, text) {
   partikel.push({ art: 'text', x, y, vx: 0, vy: -90, leben: 0.8, max: 0.8, text });
 }
@@ -1102,6 +1188,9 @@ function zeichne() {
   for (const f of welt.federn) if (sichtbar(f.x)) zeichneFeder(ctx, f, zeit);
   for (const s of welt.schilder) if (sichtbar(s.x)) schild(ctx, s, held);
   for (const m of welt.muenzen) if (!m.weg && sichtbar(m.x)) muenze(ctx, m.x, m.y, zeit);
+  for (const k of welt.schluessel) if (!k.weg && sichtbar(k.x)) zeichneSchluessel(ctx, k.x, k.y, zeit);
+  for (const s of welt.statuen) if (sichtbar(s.x)) zeichneStatue(ctx, s, zeit);
+  for (const f of welt.def.epilog ?? []) if (sichtbar(f.x * T)) zeichneEpilogFigur(f);
   for (const hz of welt.herzen) if (!hz.weg && sichtbar(hz.x)) herzchen(ctx, hz.x, hz.y, zeit);
   for (const g of gegenstaende) if (!g.steigt) gegenstand(ctx, g.art, g.x, g.y, zeit);
 
@@ -1138,12 +1227,17 @@ function zeichne() {
     ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.strokeStyle = UMRISS; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.roundRect(bx - 6, by - 26, bw + 12, 46, 12); ctx.fill(); ctx.stroke();
     ctx.fillStyle = UMRISS; ctx.font = '700 15px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    ctx.fillText(BOSS_INFOS[boss.art].name, sichtB / 2, by - 8);
+    ctx.fillText(boss.titel ?? BOSS_INFOS[boss.art].name, sichtB / 2, by - 8);
     for (let i = 0; i < boss.max; i++) {
       const w = (bw - (boss.max - 1) * 8) / boss.max;
       ctx.fillStyle = i < boss.leben ? '#e8463b' : '#e4e0ea';
       ctx.beginPath(); ctx.roundRect(bx + i * (w + 8), by, w, 12, 6); ctx.fill(); ctx.stroke();
     }
+  }
+  // Schlüssel, die Theo gerade bei sich trägt
+  if (spiel.held.schluessel > 0) {
+    ctx.setTransform(skala, 0, 0, skala, 0, 0);
+    for (let i = 0; i < spiel.held.schluessel; i++) zeichneSchluessel(ctx, 40 + i * 44, 92, 0);
   }
   hudAktualisieren();
 }
@@ -1496,9 +1590,9 @@ function schirmchen(ctx, x, y, zeit) {
 const LEXIKON = [
   { art: 'stufe1', gruppe: 'Ausrüstung' }, { art: 'stufe2', gruppe: 'Ausrüstung' }, { art: 'stufe3', gruppe: 'Ausrüstung' },
   ...Object.keys(GEGNER).map((art) => ({ art, gruppe: 'Gegner' })),
-  { art: 'distel', gruppe: 'Gefahren' }, { art: 'kristall', gruppe: 'Gefahren' }, { art: 'broeckel', gruppe: 'Gefahren' }, { art: 'hauchwolke', gruppe: 'Gefahren' },
-  { art: 'pusteblume', gruppe: 'Helfer' }, { art: 'sprungpilz', gruppe: 'Helfer' }, { art: 'seil', gruppe: 'Helfer' }, { art: 'sandblock', gruppe: 'Helfer' }, { art: 'strom', gruppe: 'Helfer' },
-  { art: 'maulwurf', gruppe: 'Endgegner' }, { art: 'eule', gruppe: 'Endgegner' }, { art: 'krabbe', gruppe: 'Endgegner' }, { art: 'krake', gruppe: 'Endgegner' }, { art: 'golem', gruppe: 'Endgegner' }, { art: 'grolli', gruppe: 'Endgegner' },
+  { art: 'distel', gruppe: 'Gefahren' }, { art: 'kristall', gruppe: 'Gefahren' }, { art: 'broeckel', gruppe: 'Gefahren' }, { art: 'hauchwolke', gruppe: 'Gefahren' }, { art: 'feuerstatue', gruppe: 'Gefahren' },
+  { art: 'pusteblume', gruppe: 'Helfer' }, { art: 'sprungpilz', gruppe: 'Helfer' }, { art: 'seil', gruppe: 'Helfer' }, { art: 'sandblock', gruppe: 'Helfer' }, { art: 'strom', gruppe: 'Helfer' }, { art: 'schluessel', gruppe: 'Helfer' },
+  { art: 'maulwurf', gruppe: 'Endgegner' }, { art: 'eule', gruppe: 'Endgegner' }, { art: 'krabbe', gruppe: 'Endgegner' }, { art: 'krake', gruppe: 'Endgegner' }, { art: 'golem', gruppe: 'Endgegner' }, { art: 'grolli', gruppe: 'Endgegner' }, { art: 'zauberer', gruppe: 'Endgegner' },
 ];
 
 function eintragText(art) {
@@ -1759,6 +1853,6 @@ requestAnimationFrame(schleife);
 window.jumprun = {
   spiel, starteLevel,
   get modus() { return modus; }, get kam() { return kam; }, get boss() { return boss; }, get platten() { return spiel.welt.muehlen.flatMap((m) => muehlenPlatten(m, levelZeit)); },
-  allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'eule', 'krabbe', 'krake', 'golem', 'grolli', 'broeckel', 'hauchwolke', 'strom', 'distel', 'kristall', 'pusteblume', 'sprungpilz', 'seil', 'sandblock', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
+  allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'eule', 'krabbe', 'krake', 'golem', 'grolli', 'zauberer', 'broeckel', 'hauchwolke', 'strom', 'schluessel', 'feuerstatue', 'distel', 'kristall', 'pusteblume', 'sprungpilz', 'seil', 'sandblock', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
   get herzen() { return herzen; }, get gegner() { return gegner; }, set herzen(v) { herzen = v; },
 };

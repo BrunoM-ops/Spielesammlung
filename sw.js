@@ -85,6 +85,7 @@ const DATEIEN = [
   'modules/jumprun/level/level-9.js',
   'modules/jumprun/level/level-10.js',
   'modules/jumprun/level/level-11.js',
+  'modules/jumprun/level/level-12.js',
   'modules/jumprun/schrift/fredoka-500.woff2',
   'modules/jumprun/schrift/fredoka-600.woff2',
   'modules/jumprun/schrift/fredoka-700.woff2',
