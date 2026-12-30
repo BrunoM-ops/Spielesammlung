@@ -16,13 +16,13 @@ export const DISTEL_INFO = {
 const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U', '&', '$', 's', 'W', '~', 'J']);
 // ~ = Bröckelplatte (bricht kurz nach dem Betreten weg, kommt wieder), J = Buckelstein (Rollfelsen springen daran hoch)
 // @ = Wolke (von unten durchspringbar), * = Hauchwolke (löst sich auf, kommt wieder), | = Luftstrom (trägt nach oben)
-// I = Wirbelwind, V = Felsquelle (oben am Hang: lässt immer wieder Rollfelsen los)
+// I = Wirbelwind, V = Felsquelle, 0 = Windmühle (Flügel tragen Plattformen im Kreis), < = Pendel-Wolke (fährt hin und her) (oben am Hang: lässt immer wieder Rollfelsen los)
 // & und $ = versteckte Kiste in der Decke (sieht aus wie Fels)
 // s = Sandblock (Schwert, Pfeil oder Kopfstoß zerbröseln ihn), W = Sandburg-Mauer
 // L = eingerolltes Seil (Pfeil drauf: es fällt herunter, mit Hoch klettern), B = Zielscheibe (lässt das nächste Seil fallen)
 const GEGNER_ZEICHEN = {
   k: 'kaefer', r: 'frosch', i: 'biene', e: 'eichhorn', y: 'igel', R: 'ritter',
-  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule', j: 'sandhuepfer', K: 'kokoskrabbe', Q: 'krabbe', F: 'fisch', N: 'krake', E: 'golem', I: 'wirbel',
+  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule', j: 'sandhuepfer', K: 'kokoskrabbe', Q: 'krabbe', F: 'fisch', N: 'krake', E: 'golem', I: 'wirbel', 8: 'grolli',
 };
 const DEKO_ZEICHEN = { f: 'blumen', b: 'busch', g: 'gras', t: 'baum', T: 'tanne', h: 'pilze', w: 'farn', D: 'pilzhaus',
   l: 'palme', C: 'burgturm', m: 'muscheln', A: 'hoehleneingang', G: 'lichtausgang', Y: 'taucherglocke' };
@@ -87,7 +87,7 @@ export function ladeLevel(def) {
     pxBreite: breite * T, pxHoehe: hoehe * T,
     start: { x: 2 * T, y: (hoehe - 3) * T },
     gegner: [], muenzen: [], herzen: [], deko: [], federn: [], kisten: new Map(), seile: [], scheiben: [],
-    ziel: null, arena: null, boss: null, muenzenGesamt: 0, quellen: [], broeckel: new Map(), stroeme: [],
+    ziel: null, arena: null, boss: null, muenzenGesamt: 0, quellen: [], broeckel: new Map(), stroeme: [], muehlen: [],
     stoss: new Map(),             // Kisten, die gerade angestoßen wurden
   };
   let arenaVon = null;
@@ -103,6 +103,13 @@ export function ladeLevel(def) {
         const oben = fy > 0 && istEinweg(karte[fy - 1][x]) ? (fy - 1) * T - 14 : fy * T;
         w.stroeme.push({ x: x * T + T / 2, oben, unten: (y + 1) * T }); leer();
       }
+      else if (c === '0') {
+        // Drehrichtung wechselt von Mühle zu Mühle, Tempo etwas unterschiedlich
+        const nr = w.muehlen.length;
+        w.muehlen.push({ art: 'muehle', x: x * T + T / 2, y: y * T + T / 2, r: 3.3 * T, tempo: (nr % 2 ? -1 : 1) * (0.55 + (nr % 3) * 0.12), boden: 0 });
+        leer();
+      }
+      else if (c === '<') { w.muehlen.push({ art: 'pendel', x: x * T + T / 2, y: y * T + T / 2, weite: 3.5 * T, tempo: 0.9 + (x % 3) * 0.15 }); leer(); }
       else if (c === 'V') { w.quellen.push({ x: x * T + T / 2, y: (y + 1) * T, uhr: 0.6 + (x % 5) * 0.4 }); leer(); }
       else if (c === 'L') { w.seile.push({ x: x * T + T / 2, oben: (y + 1) * T, unten: 0, offen: false, laenge: 0 }); leer(); }
       else if (c === 'B') { w.scheiben.push({ x: x * T + T / 2, y: y * T + T / 2, getroffen: false }); leer(); }
@@ -113,7 +120,7 @@ export function ladeLevel(def) {
       else if (c === ']') { w.arena = { von: (arenaVon ?? x - 20) * T, bis: (x + 1) * T, fx: x, fy: y }; leer(); }
       else if (GEGNER_ZEICHEN[c]) {
         const g = { art: GEGNER_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T };
-        if (c === 'M' || c === 'O' || c === 'Q' || c === 'N' || c === 'E') w.boss = g; else w.gegner.push(g);
+        if (c === 'M' || c === 'O' || c === 'Q' || c === 'N' || c === 'E' || c === '8') w.boss = g; else w.gegner.push(g);
         leer();
       } else if (FEDER_ZEICHEN[c]) { w.federn.push({ art: FEDER_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T, druck: 0, weg: 0 }); leer(); }
       else if (DEKO_ZEICHEN[c]) { w.deko.push({ art: DEKO_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T, saat: x * 7.3 }); leer(); }
@@ -346,6 +353,57 @@ function malZiegel(c) {
   c.stroke();
   c.fillStyle = '#f08a5e';
   c.fillRect(5, 5, T / 2 - 8, 4); c.fillRect(T / 2 + 3, 5, T / 2 - 8, 4);
+}
+
+/** Plattformen einer Mühle/Pendelwolke zur Zeit t (bestimmt nur durch die Zeit → kein Speichern nötig). */
+export function muehlenPlatten(m, t) {
+  if (m.art === 'pendel') {
+    const x = m.x + Math.sin(t * m.tempo) * m.weite;
+    return [{ x: x - 60, y: m.y - 8, w: 120, h: 18 }];
+  }
+  const liste = [];
+  for (let i = 0; i < 4; i++) {
+    const a = t * m.tempo + (i * Math.PI) / 2;
+    liste.push({ x: m.x + Math.cos(a) * m.r - 44, y: m.y + Math.sin(a) * m.r - 8, w: 88, h: 18, a });
+  }
+  return liste;
+}
+
+/** Windmühle: Turm, vier Flügel, an jedem Flügel eine Holzplattform (bleibt waagerecht). */
+export function zeichneMuehle(ctx, m, t, welt) {
+  if (m.art === 'pendel') {
+    const [p] = muehlenPlatten(m, t);
+    ctx.save(); ctx.translate(p.x + 60, p.y + 6);
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#7f9cc4'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(0, 0, 62, 14, 0, 0, 7); ctx.fill(); ctx.stroke();
+    for (const dx of [-30, 0, 30]) { ctx.beginPath(); ctx.arc(dx, -6, 16, Math.PI, 0); ctx.fill(); }
+    ctx.restore();
+    return;
+  }
+  if (!m.boden) { let fy = Math.floor(m.y / T); while (fy < welt.hoehe && !istFest(feld(welt, Math.floor(m.x / T), fy))) fy++; m.boden = fy * T; }
+  // Turm
+  ctx.beginPath(); ctx.moveTo(m.x - 30, m.y - 10); ctx.lineTo(m.x + 30, m.y - 10); ctx.lineTo(m.x + 52, m.boden + 4); ctx.lineTo(m.x - 52, m.boden + 4); ctx.closePath();
+  fuelle(ctx, '#f2e3c6');
+  ctx.fillStyle = '#c9b48c'; for (let y = m.y + 30; y < m.boden; y += 34) ctx.fillRect(m.x - 30 - (y - m.y) * 0.2, y, 60 + (y - m.y) * 0.4, 4);
+  rundesRechteck(ctx, m.x - 14, m.boden - 46, 28, 46, 12); fuelle(ctx, '#8a5a35');
+  ctx.beginPath(); ctx.moveTo(m.x - 40, m.y - 8); ctx.lineTo(m.x, m.y - 50); ctx.lineTo(m.x + 40, m.y - 8); ctx.closePath(); fuelle(ctx, '#c4553f');
+  // Flügel
+  for (const p of muehlenPlatten(m, t)) {
+    const ex = m.x + Math.cos(p.a) * m.r, ey = m.y + Math.sin(p.a) * m.r;
+    ctx.strokeStyle = UMRISS; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.strokeStyle = '#8a5a35'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(ex, ey); ctx.stroke();
+    // Segeltuch
+    const nx = -Math.sin(p.a) * 22, ny = Math.cos(p.a) * 22;
+    ctx.beginPath(); ctx.moveTo(m.x + Math.cos(p.a) * 30, m.y + Math.sin(p.a) * 30);
+    ctx.lineTo(m.x + Math.cos(p.a) * (m.r - 30), m.y + Math.sin(p.a) * (m.r - 30));
+    ctx.lineTo(m.x + Math.cos(p.a) * (m.r - 30) + nx, m.y + Math.sin(p.a) * (m.r - 30) + ny);
+    ctx.lineTo(m.x + Math.cos(p.a) * 30 + nx, m.y + Math.sin(p.a) * 30 + ny); ctx.closePath();
+    ctx.fillStyle = 'rgba(255,250,235,.9)'; ctx.fill(); ctx.strokeStyle = UMRISS; ctx.lineWidth = 2; ctx.stroke();
+    // Plattform (hängt an der Flügelspitze)
+    rundesRechteck(ctx, p.x, p.y, p.w, 14, 5); fuelle(ctx, '#c98a4b');
+    ctx.fillStyle = '#e0a868'; ctx.fillRect(p.x + 4, p.y + 3, p.w - 8, 3);
+  }
+  kreis(ctx, m.x, m.y, 10, '#6b4220');
 }
 
 /** Felsquelle: Geröllhaufen mit dunklem Spalt, aus dem Felsen rollen. */

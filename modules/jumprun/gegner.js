@@ -1446,6 +1446,155 @@ function zeichneGolem(ctx, b, zeit) {
   }
 }
 
+// ---------- Endgegner 6: Grolli (Windmühlen-Inseln) ----------
+BOSS_INFOS.grolli = {
+  name: 'Grolli',
+  faehigkeit: 'Grummelige Donnerwolke, die über der Insel schwebt.',
+  angriff: 'Wo es am Boden GELB blinkt, schlägt gleich ein Blitz ein – weg da! Bläst er die Backen auf, pustet er dich mit Sturm zur Seite. Kleine Regentropfen tun auch weh.',
+  schwachstelle: 'Nach seinen Blitzen ist er erschöpft und sinkt tief herab (Sterne): draufspringen, Schwert oder Pfeil! Er braucht 4 Treffer.',
+};
+
+function neuerGrolli(b) {
+  return {
+    art: 'grolli', x: b.x - 60, y: b.y - 6 * T, w: 120, h: 76, bodenY: b.y,
+    leben: 4, max: 4, zustand: 'schlaeft', uhr: 0, naechste: 'blitz', blick: -1, blitze: [], puste: 0, wind: 0,
+    schutz: 0, tot: false, todZeit: 0,
+  };
+}
+
+function bewegeGrolli(b, dt, spiel) {
+  const h = spiel.held;
+  const { von, bis } = spiel.welt.arena;
+  const boden = spiel.welt.arena.boden ?? b.bodenY;
+  b.bodenArena = boden;
+  b.uhr -= dt;
+  b.schutz = Math.max(0, b.schutz - dt);
+  // Blitze: erst gelbe Warnung am Boden, dann Einschlag
+  for (const z of b.blitze) {
+    z.uhr -= dt;
+    if (z.phase === 'warn' && z.uhr <= 0) { z.phase = 'schlag'; z.uhr = 0.28; spiel.klang('bosstreffer'); spiel.staub(z.x, boden, 8, '#fff3a0'); }
+    else if (z.phase === 'schlag' && z.uhr <= 0) z.phase = 'weg';
+    if (z.phase === 'schlag' && !h.tot && Math.abs(h.x + h.w / 2 - z.x) < 30 && h.y + h.h > b.y + b.h) spiel.heldGetroffen();
+  }
+  b.blitze = b.blitze.filter((z) => z.phase !== 'weg');
+  if (b.tot) { b.todZeit += dt; b.y -= 120 * dt; return; }
+  const wut = b.leben <= 2;
+  const hx = h.x + h.w / 2, mitte = b.x + b.w / 2;
+  const hoch = boden - 6.2 * T;
+  const gleite = (zx, zy, tempo) => {
+    const dx = zx - b.x, dy = zy - b.y, d = Math.hypot(dx, dy);
+    if (d > 1) { const s = Math.min(d, tempo * dt); b.x += (dx / d) * s; b.y += (dy / d) * s; }
+  };
+  b.blick = hx > mitte ? 1 : -1;
+  switch (b.zustand) {
+    case 'schlaeft': break;
+    case 'start': if (b.uhr <= 0) { b.zustand = 'schweben'; b.uhr = 1.6; } break;
+    case 'schweben':
+      gleite(hx - b.w / 2 + Math.sin(spiel.uhr() * 1.3) * 120, hoch + Math.sin(spiel.uhr() * 2) * 14, wut ? 260 : 200);
+      // ab und zu ein Regentropfen
+      if (Math.random() < dt * (wut ? 2.2 : 1.4)) spiel.geschosse.push({ art: 'tropfen', x: mitte + (Math.random() - 0.5) * 80, y: b.y + b.h, r: 8, schwer: 900, vx: 0, vy: 120, leben: 3 });
+      if (b.uhr <= 0) {
+        b.zustand = b.naechste; b.naechste = b.naechste === 'blitz' ? 'pusten' : 'blitz';
+        if (b.zustand === 'blitz') {
+          b.uhr = wut ? 2.6 : 2.4; b.serie = wut ? 5 : 3; b.takt = 0;
+        } else { b.uhr = 0.8; b.puste = 0; b.wind = 0; }
+      }
+      break;
+    case 'blitz':
+      gleite(b.x, hoch - 20, 120);
+      b.takt -= dt;
+      if (b.serie > 0 && b.takt <= 0) {
+        // immer dort, wo der Held gerade ist (im Wutmodus zusätzlich daneben)
+        b.blitze.push({ x: hx, phase: 'warn', uhr: wut ? 0.7 : 0.85 });
+        if (wut && b.serie % 2) b.blitze.push({ x: hx + (Math.random() < 0.5 ? -130 : 130), phase: 'warn', uhr: 0.85 });
+        b.serie--; b.takt = wut ? 0.5 : 0.65;
+      }
+      if (b.serie <= 0 && !b.blitze.length) { b.zustand = 'muede'; b.uhr = wut ? 2.0 : 2.6; }
+      break;
+    case 'pusten':
+      // Backen aufblasen (Warnung), dann Sturm vom Grolli weg
+      b.puste = Math.min(1, b.puste + dt * 1.4);
+      if (b.puste >= 1) {
+        b.wind += dt;
+        const richtung = hx > mitte ? 1 : -1;
+        bewege(h, spiel.welt, richtung * (wut ? 330 : 260) * dt, 0);
+        h.x = Math.max(von + 6, Math.min(bis - h.w - 6, h.x));
+        if (Math.random() < dt * 20) spiel.staub(h.x + h.w / 2, h.y + h.h / 2, 1, '#ffffff');
+        if (b.wind > (wut ? 2.2 : 1.8)) { b.zustand = 'schweben'; b.uhr = wut ? 1.2 : 1.6; b.puste = 0; }
+      }
+      break;
+    case 'muede':
+      gleite(b.x, boden - b.h - 24, 320);
+      if (b.uhr <= 0) { b.zustand = 'schweben'; b.uhr = 1.4; }
+      break;
+  }
+  b.x = Math.max(von + 6, Math.min(bis - b.w - 6, b.x));
+}
+
+function grolliGetroffen(b, spiel, art) {
+  if (b.tot || b.schutz > 0) return false;
+  if (b.zustand !== 'muede') { b.schutz = 0.15; spiel.klang('abprall'); return false; }
+  b.leben--; b.schutz = 1.0;
+  spiel.klang('bosstreffer');
+  if (b.leben <= 0) { b.tot = true; b.blitze = []; spiel.bossBesiegt(); }
+  else { b.zustand = 'schweben'; b.uhr = 1.3; }
+  return true;
+}
+
+function grolliBild(ctx, zeit, { muede = false, puste = 0, wut = false, blick = 1 } = {}) {
+  const farbe = wut ? '#5d6077' : '#7e8299', hell = wut ? '#7b7f97' : '#a3a8bf';
+  const s = 1 + puste * 0.12;
+  ctx.save(); ctx.scale(s, s);
+  ctx.fillStyle = UMRISS;
+  const blasen = [[-38, -30, 30], [0, -46, 38], [38, -30, 30], [-20, -20, 28], [22, -20, 28]];
+  for (const [x, y, r] of blasen) { ctx.beginPath(); ctx.arc(x, y, r + 3, 0, 7); ctx.fill(); }
+  ctx.fillStyle = farbe; for (const [x, y, r] of blasen) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+  ctx.fillStyle = hell; ctx.beginPath(); ctx.arc(-8, -58, 14, 0, 7); ctx.fill();
+  if (muede) {
+    for (const x of [-16, 16]) { ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.beginPath(); for (let a = 0; a < 11; a += 0.5) ctx.lineTo(x + Math.cos(a + zeit * 6) * a * 0.7, -36 + Math.sin(a + zeit * 6) * a * 0.7); ctx.stroke(); }
+  } else {
+    auge(ctx, -16, -36, 8, 9, blick, 0.3); auge(ctx, 16, -36, 8, 9, blick, 0.3);
+    boeseBrauen(ctx, -16, -48, 10); boeseBrauen(ctx, 16, -48, 10);
+  }
+  if (puste > 0.2) { kreis(ctx, -30, -20, 8 + puste * 6, '#c7cbe0'); kreis(ctx, 30, -20, 8 + puste * 6, '#c7cbe0'); kreis(ctx, 0, -16, 4 + puste * 2, '#2b2338'); }
+  else { ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -8, 9, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
+  // kleine Blitze an der Seite, wenn er wütend ist
+  if (wut && Math.floor(zeit * 6) % 2) {
+    ctx.fillStyle = '#ffe14a'; ctx.beginPath(); ctx.moveTo(52, -40); ctx.lineTo(62, -24); ctx.lineTo(56, -24); ctx.lineTo(64, -8); ctx.lineTo(50, -28); ctx.lineTo(56, -28); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function zeichneGrolli(ctx, b, zeit) {
+  const boden = b.bodenArena ?? b.bodenY;
+  for (const z of b.blitze) {
+    if (z.phase === 'warn') {
+      ctx.fillStyle = Math.floor(zeit * 12) % 2 ? 'rgba(255,225,74,.85)' : 'rgba(255,170,40,.5)';
+      ctx.beginPath(); ctx.ellipse(z.x, boden - 2, 30, 8, 0, 0, 7); ctx.fill();
+    } else {
+      ctx.strokeStyle = '#fff6a8'; ctx.lineWidth = 12; ctx.lineJoin = 'round';
+      const pfad = () => { ctx.beginPath(); ctx.moveTo(z.x + 10, b.y + b.h - 10); let y = b.y + b.h; let i = 0; while (y < boden) { y += 40; ctx.lineTo(z.x + (i++ % 2 ? 16 : -16), Math.min(y, boden)); } };
+      pfad(); ctx.stroke(); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 5; pfad(); ctx.stroke();
+    }
+  }
+  if (b.schutz > 0.2 && Math.floor(b.schutz * 16) % 2 === 0) return;
+  const mx = b.x + b.w / 2;
+  ctx.save(); ctx.translate(mx, b.y + b.h);
+  if (b.tot) ctx.globalAlpha = Math.max(0, 1 - b.todZeit / 2);
+  grolliBild(ctx, zeit, { muede: b.zustand === 'muede', puste: b.puste, wut: b.leben <= 2, blick: b.blick });
+  ctx.restore();
+  if (b.zustand === 'pusten' && b.puste >= 1) {
+    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    for (let i = 0; i < 8; i++) for (const r of [-1, 1]) {
+      const x = mx + r * (60 + ((zeit * 500 + i * 70) % 500)), y = b.y + b.h + 40 + i * 22;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + r * 50, y); ctx.stroke();
+    }
+  }
+  if (b.zustand === 'muede' && !b.tot) {
+    for (let i = 0; i < 3; i++) { const a = zeit * 4 + (i * Math.PI * 2) / 3; stern(ctx, mx + Math.cos(a) * 50, b.y - 4 + Math.sin(a) * 8, 7, '#ffd23f'); }
+  }
+}
+
 // ---------- Verteiler: ein Ort für alle Endgegner ----------
 const BOSSE = {
   maulwurf: { neu: neuerMaulwurf, bewege: bewegeMaulwurf, oben: maulwurfOben, getroffen: maulwurfGetroffen, zeichne: zeichneMaulwurf,
@@ -1456,6 +1605,9 @@ const BOSSE = {
   krabbe: { neu: neueKrabbe, bewege: bewegeKrabbe, oben: (b) => !b.tot && b.zustand === 'steckt', getroffen: krabbeGetroffen, zeichne: zeichneKrabbe,
     koerper: (b) => !b.tot && b.zustand !== 'schlaeft',
     gefaehrlich: (b) => !b.tot && b.schutz <= 0 && !['schlaeft', 'steckt', 'start', 'schlag'].includes(b.zustand) },
+  grolli: { neu: neuerGrolli, bewege: bewegeGrolli, oben: (b) => !b.tot && b.zustand === 'muede', getroffen: grolliGetroffen, zeichne: zeichneGrolli,
+    koerper: (b) => !b.tot && b.zustand !== 'schlaeft',
+    gefaehrlich: (b) => !b.tot && b.schutz <= 0 && !['schlaeft', 'start', 'muede'].includes(b.zustand) },
   golem: { neu: neuerGolem, bewege: bewegeGolem, oben: (b) => !b.tot && b.zustand === 'benommen', getroffen: golemGetroffen, zeichne: zeichneGolem,
     koerper: (b) => !b.tot && b.zustand !== 'schlaeft',
     gefaehrlich: (b) => !b.tot && b.schutz <= 0 && !['schlaeft', 'start', 'benommen'].includes(b.zustand) },
@@ -1488,6 +1640,11 @@ export function stern(ctx, x, y, r, farbe) {
 
 /** Feindliche Geschosse (Eicheln, Erdklumpen). */
 export function zeichneGeschoss(ctx, s, zeit) {
+  if (s.art === 'tropfen') {
+    ctx.fillStyle = '#7fc4ff'; ctx.strokeStyle = UMRISS; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(s.x, s.y - 12); ctx.quadraticCurveTo(s.x + 8, s.y, s.x, s.y + 6); ctx.quadraticCurveTo(s.x - 8, s.y, s.x, s.y - 12); ctx.fill(); ctx.stroke();
+    return;
+  }
   if (s.art === 'tinte') {
     ctx.fillStyle = '#2a1a3a';
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill();
@@ -1548,6 +1705,14 @@ export function zeichneVorschau(canvas, art, zeit = 0) {
     const b = { art, x: -38, y: -66, w: 76, h: 66, bodenY: 0, zustand: 'aufsteigen', uhr: 0, blick: 1, schutz: 0, tot: false };
     const s = Math.min(1.2, (h - 8) / 96);
     ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s); ctx.translate(0, 0);
+    zeichneBoss(ctx, b, zeit);
+    ctx.restore();
+    return;
+  }
+  if (art === 'grolli') {
+    const b = { art, x: -60, y: -76, w: 120, h: 76, leben: 4, zustand: 'schweben', blitze: [], puste: 0, blick: 1, schutz: 0, tot: false };
+    const s = Math.min(1, (h - 8) / 110);
+    ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s);
     zeichneBoss(ctx, b, zeit);
     ctx.restore();
     return;
