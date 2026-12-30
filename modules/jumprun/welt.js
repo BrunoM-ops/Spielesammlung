@@ -13,13 +13,15 @@ export const DISTEL_INFO = {
   angriff: 'Wer hineinläuft oder darauf springt, wird gestochen.',
   schwachstelle: 'Nicht zu besiegen – drüberspringen!',
 };
-const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U', '&', '$', 's', 'W']);
+const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U', '&', '$', 's', 'W', '~', 'J']);
+// ~ = Bröckelplatte (bricht kurz nach dem Betreten weg, kommt wieder), J = Buckelstein (Rollfelsen springen daran hoch)
+// V = Felsquelle (oben am Hang: lässt immer wieder Rollfelsen los)
 // & und $ = versteckte Kiste in der Decke (sieht aus wie Fels)
 // s = Sandblock (Schwert, Pfeil oder Kopfstoß zerbröseln ihn), W = Sandburg-Mauer
 // L = eingerolltes Seil (Pfeil drauf: es fällt herunter, mit Hoch klettern), B = Zielscheibe (lässt das nächste Seil fallen)
 const GEGNER_ZEICHEN = {
   k: 'kaefer', r: 'frosch', i: 'biene', e: 'eichhorn', y: 'igel', R: 'ritter',
-  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule', j: 'sandhuepfer', K: 'kokoskrabbe', Q: 'krabbe', F: 'fisch', N: 'krake',
+  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule', j: 'sandhuepfer', K: 'kokoskrabbe', Q: 'krabbe', F: 'fisch', N: 'krake', E: 'golem',
 };
 const DEKO_ZEICHEN = { f: 'blumen', b: 'busch', g: 'gras', t: 'baum', T: 'tanne', h: 'pilze', w: 'farn', D: 'pilzhaus',
   l: 'palme', C: 'burgturm', m: 'muscheln', A: 'hoehleneingang', G: 'lichtausgang', Y: 'taucherglocke' };
@@ -44,6 +46,12 @@ export const HELFER_INFO = {
     angriff: 'Keiner.',
     schwachstelle: 'Mit dem Schwert draufhauen, einen Pfeil hineinschießen oder von unten dagegen springen – schon zerbröselt er.',
   },
+  broeckel: {
+    name: 'Bröckelplatte',
+    faehigkeit: 'Rissige Steinplatte. Kurz nachdem du draufstehst, wackelt sie – und fällt weg! Nach ein paar Sekunden ist sie wieder da.',
+    angriff: 'Du fällst in die Tiefe, wenn du trödelst.',
+    schwachstelle: 'Schnell weiterlaufen oder gleich weiterspringen!',
+  },
   sprungpilz: {
     name: 'Sprungpilz',
     faehigkeit: 'Weicher, federnder Hut – wie ein Trampolin.',
@@ -63,7 +71,7 @@ export function ladeLevel(def) {
     pxBreite: breite * T, pxHoehe: hoehe * T,
     start: { x: 2 * T, y: (hoehe - 3) * T },
     gegner: [], muenzen: [], herzen: [], deko: [], federn: [], kisten: new Map(), seile: [], scheiben: [],
-    ziel: null, arena: null, boss: null, muenzenGesamt: 0,
+    ziel: null, arena: null, boss: null, muenzenGesamt: 0, quellen: [], broeckel: new Map(),
     stoss: new Map(),             // Kisten, die gerade angestoßen wurden
   };
   let arenaVon = null;
@@ -72,6 +80,7 @@ export function ladeLevel(def) {
       const c = karte[y][x];
       const leer = () => { karte[y][x] = ' '; };
       if (c === 'P') { w.start = { x: x * T + T / 2, y: (y + 1) * T }; leer(); }
+      else if (c === 'V') { w.quellen.push({ x: x * T + T / 2, y: (y + 1) * T, uhr: 0.6 + (x % 5) * 0.4 }); leer(); }
       else if (c === 'L') { w.seile.push({ x: x * T + T / 2, oben: (y + 1) * T, unten: 0, offen: false, laenge: 0 }); leer(); }
       else if (c === 'B') { w.scheiben.push({ x: x * T + T / 2, y: y * T + T / 2, getroffen: false }); leer(); }
       else if (c === 'H') { w.herzen.push({ x: x * T + T / 2, y: y * T + T / 2, weg: false }); leer(); }
@@ -81,7 +90,7 @@ export function ladeLevel(def) {
       else if (c === ']') { w.arena = { von: (arenaVon ?? x - 20) * T, bis: (x + 1) * T, fx: x, fy: y }; leer(); }
       else if (GEGNER_ZEICHEN[c]) {
         const g = { art: GEGNER_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T };
-        if (c === 'M' || c === 'O' || c === 'Q' || c === 'N') w.boss = g; else w.gegner.push(g);
+        if (c === 'M' || c === 'O' || c === 'Q' || c === 'N' || c === 'E') w.boss = g; else w.gegner.push(g);
         leer();
       } else if (FEDER_ZEICHEN[c]) { w.federn.push({ art: FEDER_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T, druck: 0, weg: 0 }); leer(); }
       else if (DEKO_ZEICHEN[c]) { w.deko.push({ art: DEKO_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T, saat: x * 7.3 }); leer(); }
@@ -206,6 +215,7 @@ const BODEN_FARBEN = {
   wald: { erde: '#7d5536', dunkel: '#5f3f27', hell: '#94694a', gras: '#3e9a52', grasHell: '#6cc46e' },
   hoehle: { erde: '#6b5848', dunkel: '#54443a', hell: '#86705e', gras: '#8e8a9c', grasHell: '#b4b0c2' },
   strand: { erde: '#e3b66a', dunkel: '#cf9d52', hell: '#f1cf8d', gras: '#f6dc9b', grasHell: '#fff0c4' },
+  berg: { erde: '#8c8f9c', dunkel: '#717484', hell: '#a9acb8', gras: '#7cb860', grasHell: '#a8d98a' },
   meer: { erde: '#4f7f8f', dunkel: '#3e6876', hell: '#6a98a6', gras: '#d9c48a', grasHell: '#efe0b0' },
 };
 
@@ -314,6 +324,35 @@ function malZiegel(c) {
   c.fillRect(5, 5, T / 2 - 8, 4); c.fillRect(T / 2 + 3, 5, T / 2 - 8, 4);
 }
 
+/** Felsquelle: Geröllhaufen mit dunklem Spalt, aus dem Felsen rollen. */
+export function zeichneQuelle(ctx, q, zeit) {
+  ctx.save(); ctx.translate(q.x, q.y);
+  ctx.beginPath(); ctx.moveTo(-40, 0); ctx.quadraticCurveTo(-34, -70, 0, -78); ctx.quadraticCurveTo(34, -70, 40, 0); ctx.closePath();
+  fuelle(ctx, '#717484');
+  ctx.beginPath(); ctx.ellipse(-4, -30, 20, 26, 0, 0, 7); ctx.fillStyle = '#2f3140'; ctx.fill();
+  const wackel = q.uhr < 0.5 ? Math.sin(zeit * 50) * 3 : 0;
+  ctx.fillStyle = '#8c8f9c'; for (const [x, y, r] of [[-28, -8, 10], [26, -10, 12], [10, -64, 8]]) { ctx.beginPath(); ctx.arc(x + wackel, y, r, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+
+/** Bröckelplatte: helle Steinplatte mit Rissen, unten zerklüftet. */
+export function malBroeckelAussen(c) { malBroeckel(c); }
+function malBroeckel(c) {
+  c.beginPath(); c.moveTo(2, 4); c.lineTo(T - 2, 4); c.lineTo(T - 4, 26); c.lineTo(T - 12, 34); c.lineTo(T - 20, 28); c.lineTo(T - 30, 36); c.lineTo(10, 28); c.lineTo(3, 24); c.closePath();
+  fuelle(c, '#b9b3a6');
+  c.fillStyle = '#d6d0c3'; c.fillRect(6, 8, T - 12, 5);
+  c.strokeStyle = '#7d7668'; c.lineWidth = 2; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(16, 6); c.lineTo(20, 16); c.lineTo(15, 24); c.moveTo(32, 6); c.lineTo(29, 14); c.lineTo(35, 22); c.stroke();
+}
+
+/** Buckelstein: runder, fester Felsbuckel. */
+function malBuckel(c) {
+  c.beginPath(); c.moveTo(1, T + 1); c.quadraticCurveTo(2, 6, T / 2, 5); c.quadraticCurveTo(T - 2, 6, T - 1, T + 1); c.closePath();
+  fuelle(c, '#8c8f9c');
+  c.fillStyle = '#a9acb8'; c.beginPath(); c.ellipse(17, 18, 8, 5, -0.4, 0, 7); c.fill();
+  c.fillStyle = '#717484'; c.beginPath(); c.ellipse(31, 34, 6, 3.5, 0, 0, 7); c.fill();
+}
+
 /** Sandblock: krümeliger Sand mit Rissen – zerbröselt bei einem Treffer. */
 export function malSandblockAussen(c) { malSandblock(c); }
 function malSandblock(c) {
@@ -418,6 +457,8 @@ export function zeichneKacheln(ctx, welt, kamX, kamY, sichtB, sichtH, skala, zei
       else if (c === '=' || c === '%') bild = kachelBild('=', skala, malZiegel);
       else if (c === 'X') bild = kachelBild('X', skala, malStein);
       else if (c === 's') bild = kachelBild('s', skala, malSandblock);
+      else if (c === '~') bild = kachelBild('~', skala, malBroeckel);
+      else if (c === 'J') bild = kachelBild('J', skala, malBuckel);
       else if (c === 'W') {
         const ob = feld(welt, fx, fy - 1) !== 'W', li = feld(welt, fx - 1, fy) !== 'W', re = feld(welt, fx + 1, fy) !== 'W';
         bild = kachelBild(`W${+ob}${+li}${+re}`, skala, (cc) => malSandmauer(cc, ob, li, re));
@@ -427,7 +468,8 @@ export function zeichneKacheln(ctx, welt, kamX, kamY, sichtB, sichtH, skala, zei
       if (!bild) continue;
       const stoss = welt.stoss.get(`${fx},${fy}`);
       const hoch = stoss ? Math.sin(Math.min(1, stoss / 0.18) * Math.PI) * 10 : 0;
-      ctx.drawImage(bild, fx * T - RAND, fy * T - RAND - hoch, T + RAND * 2, T + RAND * 2);
+      const wackel = c === '~' && welt.broeckel.get(`${fx},${fy}`)?.wackelt ? Math.sin(zeit * 60) * 3 : 0;
+      ctx.drawImage(bild, fx * T - RAND + wackel, fy * T - RAND - hoch, T + RAND * 2, T + RAND * 2);
       // Glitzern auf Kisten
       if ((c === '?' || c === '!') && Math.sin(zeit * 2 + fx) > 0.94) {
         ctx.fillStyle = 'rgba(255,255,255,.85)';
@@ -697,6 +739,7 @@ export function zeichneHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit, thema 
   if (thema === 'hoehle') return hoehlenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   if (thema === 'strand') return strandHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   if (thema === 'meer') return meerHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
+  if (thema === 'berg') return bergHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   wiesenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
 }
 
@@ -763,6 +806,37 @@ function hoehlenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
     ctx.fillStyle = `rgba(${f}, ${0.15 * hell})`; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill();
     ctx.fillStyle = `rgba(${f}, ${0.5 + 0.4 * hell})`;
     ctx.beginPath(); ctx.moveTo(x, y - 7); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 7); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.fill();
+  }
+}
+
+/** Berg: klarer Himmel, Schneegipfel weit hinten, graue Felsen davor, ziehende Wolken. */
+function bergHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
+  const g = ctx.createLinearGradient(0, 0, 0, sichtH);
+  g.addColorStop(0, '#6fb4f0'); g.addColorStop(0.7, '#cfe6fa'); g.addColorStop(1, '#eef4f8');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, sichtB, sichtH);
+  const gipfel = (faktor, basis, hoehe, breite, farbe, schnee) => {
+    const off = (kamX * faktor) % breite;
+    for (let x = -off - breite; x < sichtB + breite; x += breite) {
+      const h = hoehe * (0.75 + 0.25 * Math.sin((x + kamX * faktor) * 0.003));
+      ctx.fillStyle = farbe;
+      ctx.beginPath(); ctx.moveTo(x, basis); ctx.lineTo(x + breite / 2, basis - h); ctx.lineTo(x + breite, basis); ctx.closePath(); ctx.fill();
+      if (schnee) {
+        ctx.fillStyle = '#fbfdff';
+        ctx.beginPath(); ctx.moveTo(x + breite / 2, basis - h); ctx.lineTo(x + breite / 2 - breite * 0.13, basis - h * 0.74);
+        ctx.lineTo(x + breite / 2 - breite * 0.04, basis - h * 0.79); ctx.lineTo(x + breite / 2 + breite * 0.05, basis - h * 0.72);
+        ctx.lineTo(x + breite / 2 + breite * 0.13, basis - h * 0.75); ctx.closePath(); ctx.fill();
+      }
+    }
+  };
+  const y0 = sichtH - kamY * 0.08;
+  gipfel(0.08, y0 + 40, 380, 520, '#a9b9d2', true);
+  gipfel(0.22, y0 + 120, 300, 380, '#8c96ab', true);
+  gipfel(0.4, y0 + 220, 220, 300, '#767c8e', false);
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  for (let i = 0; i < 5; i++) {
+    const x = ((i * 330 + zeit * 12 - kamX * 0.15) % (sichtB + 300) + sichtB + 300) % (sichtB + 300) - 150;
+    const y = 90 + (i * 53) % 160;
+    for (const [dx, dy, r] of [[0, 0, 26], [28, -8, 32], [58, 0, 24]]) { ctx.beginPath(); ctx.arc(x + dx, y + dy, r, 0, 7); ctx.fill(); }
   }
 }
 
