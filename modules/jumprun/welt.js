@@ -13,13 +13,17 @@ export const DISTEL_INFO = {
   angriff: 'Wer hineinläuft oder darauf springt, wird gestochen.',
   schwachstelle: 'Nicht zu besiegen – drüberspringen!',
 };
-const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U', '&', '$', 's', 'W']);
+const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U', '&', '$', 's', 'W', '~', 'J', ':']);
+// ; = Schlüssel, : = verschlossene Tür (öffnet mit einem Schlüssel), { } = Feuerstatue (spuckt nach links/rechts)
+// ~ = Bröckelplatte (bricht kurz nach dem Betreten weg, kommt wieder), J = Buckelstein (Rollfelsen springen daran hoch)
+// @ = Wolke (von unten durchspringbar), * = Hauchwolke (löst sich auf, kommt wieder), | = Luftstrom (trägt nach oben)
+// I = Wirbelwind, V = Felsquelle, 0 = Windmühle (Flügel tragen Plattformen im Kreis), < = Pendel-Wolke (fährt hin und her) (oben am Hang: lässt immer wieder Rollfelsen los)
 // & und $ = versteckte Kiste in der Decke (sieht aus wie Fels)
 // s = Sandblock (Schwert, Pfeil oder Kopfstoß zerbröseln ihn), W = Sandburg-Mauer
 // L = eingerolltes Seil (Pfeil drauf: es fällt herunter, mit Hoch klettern), B = Zielscheibe (lässt das nächste Seil fallen)
 const GEGNER_ZEICHEN = {
   k: 'kaefer', r: 'frosch', i: 'biene', e: 'eichhorn', y: 'igel', R: 'ritter',
-  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule', j: 'sandhuepfer', K: 'kokoskrabbe', Q: 'krabbe', F: 'fisch',
+  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule', j: 'sandhuepfer', K: 'kokoskrabbe', Q: 'krabbe', F: 'fisch', N: 'krake', E: 'golem', I: 'wirbel', 8: 'grolli', 9: 'zauberer',
 };
 const DEKO_ZEICHEN = { f: 'blumen', b: 'busch', g: 'gras', t: 'baum', T: 'tanne', h: 'pilze', w: 'farn', D: 'pilzhaus',
   l: 'palme', C: 'burgturm', m: 'muscheln', A: 'hoehleneingang', G: 'lichtausgang', Y: 'taucherglocke' };
@@ -44,6 +48,36 @@ export const HELFER_INFO = {
     angriff: 'Keiner.',
     schwachstelle: 'Mit dem Schwert draufhauen, einen Pfeil hineinschießen oder von unten dagegen springen – schon zerbröselt er.',
   },
+  broeckel: {
+    name: 'Bröckelplatte',
+    faehigkeit: 'Rissige Steinplatte. Kurz nachdem du draufstehst, wackelt sie – und fällt weg! Nach ein paar Sekunden ist sie wieder da.',
+    angriff: 'Du fällst in die Tiefe, wenn du trödelst.',
+    schwachstelle: 'Schnell weiterlaufen oder gleich weiterspringen!',
+  },
+  hauchwolke: {
+    name: 'Hauchwolke',
+    faehigkeit: 'Ganz dünne, gestrichelte Wolke. Stehst du drauf, löst sie sich nach einem Moment in Luft auf – und kommt später wieder.',
+    angriff: 'Wer stehen bleibt, fällt hindurch.',
+    schwachstelle: 'Nicht trödeln: schnell weiterhüpfen!',
+  },
+  strom: {
+    name: 'Luftstrom',
+    faehigkeit: 'Warmer Wind, der nach oben weht – wie ein Fahrstuhl aus Luft.',
+    angriff: 'Keiner – er hilft dir!',
+    schwachstelle: 'Spring hinein und lass dich hochtragen. Oben links oder rechts hinaus auf die nächste Wolke!',
+  },
+  schluessel: {
+    name: 'Schlüssel',
+    faehigkeit: 'Goldener Schlüssel. Du siehst oben links, wie viele du dabei hast.',
+    angriff: 'Keiner – er hilft dir!',
+    schwachstelle: 'Lauf gegen eine verschlossene Tür (mit Schloss): Sie geht auf. Jeder Schlüssel passt einmal.',
+  },
+  feuerstatue: {
+    name: 'Feuerstatue',
+    faehigkeit: 'Steinerner Drachenkopf. Glühen die Augen, spuckt er gleich einen Feuerball.',
+    angriff: 'Feuerbälle fliegen geradeaus, bis sie an eine Wand stoßen.',
+    schwachstelle: 'Drüberspringen, ducken mit dem Schild – oder mit dem Schwert zurückschlagen!',
+  },
   sprungpilz: {
     name: 'Sprungpilz',
     faehigkeit: 'Weicher, federnder Hut – wie ein Trampolin.',
@@ -53,6 +87,9 @@ export const HELFER_INFO = {
 };
 
 /** Macht aus der Text-Karte eine Spielwelt. */
+/** Bretter und Wolken: Man steht darauf, springt aber von unten hindurch. */
+export const istEinweg = (c) => c === '-' || c === '@' || c === '*';
+
 export function ladeLevel(def) {
   const zeilen = def.karte;
   const hoehe = zeilen.length;
@@ -63,7 +100,7 @@ export function ladeLevel(def) {
     pxBreite: breite * T, pxHoehe: hoehe * T,
     start: { x: 2 * T, y: (hoehe - 3) * T },
     gegner: [], muenzen: [], herzen: [], deko: [], federn: [], kisten: new Map(), seile: [], scheiben: [],
-    ziel: null, arena: null, boss: null, muenzenGesamt: 0,
+    ziel: null, arena: null, boss: null, muenzenGesamt: 0, quellen: [], broeckel: new Map(), stroeme: [], muehlen: [], schluessel: [], statuen: [],
     stoss: new Map(),             // Kisten, die gerade angestoßen wurden
   };
   let arenaVon = null;
@@ -72,16 +109,33 @@ export function ladeLevel(def) {
       const c = karte[y][x];
       const leer = () => { karte[y][x] = ' '; };
       if (c === 'P') { w.start = { x: x * T + T / 2, y: (y + 1) * T }; leer(); }
+      else if (c === '|') {
+        let fy = y - 1;
+        while (fy > 0 && !istFest(karte[fy - 1][x]) && !istEinweg(karte[fy - 1][x])) fy--;
+        // Endet er unter einer Wolke, reicht er ein Stück darüber hinaus – so landet man oben auf der Wolke.
+        const oben = fy > 0 && istEinweg(karte[fy - 1][x]) ? (fy - 1) * T - 14 : fy * T;
+        w.stroeme.push({ x: x * T + T / 2, oben, unten: (y + 1) * T }); leer();
+      }
+      else if (c === ';') { w.schluessel.push({ x: x * T + T / 2, y: y * T + T / 2, weg: false }); leer(); }
+      else if (c === '{' || c === '}') { w.statuen.push({ x: x * T + T / 2, y: (y + 1) * T, blick: c === '{' ? -1 : 1, uhr: 1 + (x % 4) * 0.5 }); leer(); }
+      else if (c === '0') {
+        // Drehrichtung wechselt von Mühle zu Mühle, Tempo etwas unterschiedlich
+        const nr = w.muehlen.length;
+        w.muehlen.push({ art: 'muehle', x: x * T + T / 2, y: y * T + T / 2, r: 3.3 * T, tempo: (nr % 2 ? -1 : 1) * (0.55 + (nr % 3) * 0.12), boden: 0 });
+        leer();
+      }
+      else if (c === '<') { w.muehlen.push({ art: 'pendel', x: x * T + T / 2, y: y * T + T / 2, weite: 3.5 * T, tempo: 0.9 + (x % 3) * 0.15 }); leer(); }
+      else if (c === 'V') { w.quellen.push({ x: x * T + T / 2, y: (y + 1) * T, uhr: 0.6 + (x % 5) * 0.4 }); leer(); }
       else if (c === 'L') { w.seile.push({ x: x * T + T / 2, oben: (y + 1) * T, unten: 0, offen: false, laenge: 0 }); leer(); }
       else if (c === 'B') { w.scheiben.push({ x: x * T + T / 2, y: y * T + T / 2, getroffen: false }); leer(); }
       else if (c === 'H') { w.herzen.push({ x: x * T + T / 2, y: y * T + T / 2, weg: false }); leer(); }
       else if (c === 'o') { w.muenzen.push({ x: x * T + T / 2, y: y * T + T / 2, weg: false }); leer(); }
       else if (c === 'Z') { w.ziel = { x: x * T + T / 2, y: (y + 1) * T }; leer(); }
       else if (c === '[') { arenaVon = x; leer(); }
-      else if (c === ']') { w.arena = { von: (arenaVon ?? x - 20) * T, bis: (x + 1) * T }; leer(); }
+      else if (c === ']') { w.arena = { von: (arenaVon ?? x - 20) * T, bis: (x + 1) * T, fx: x, fy: y }; leer(); }
       else if (GEGNER_ZEICHEN[c]) {
         const g = { art: GEGNER_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T };
-        if (c === 'M' || c === 'O' || c === 'Q') w.boss = g; else w.gegner.push(g);
+        if (c === 'M' || c === 'O' || c === 'Q' || c === 'N' || c === 'E' || c === '8' || c === '9') w.boss = g; else w.gegner.push(g);
         leer();
       } else if (FEDER_ZEICHEN[c]) { w.federn.push({ art: FEDER_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T, druck: 0, weg: 0 }); leer(); }
       else if (DEKO_ZEICHEN[c]) { w.deko.push({ art: DEKO_ZEICHEN[c], x: x * T + T / 2, y: (y + 1) * T, saat: x * 7.3 }); leer(); }
@@ -141,7 +195,7 @@ export function bewege(o, welt, dx, dy, { einweg = true } = {}) {
     const fy = Math.floor((o.y + o.h) / T);
     for (let fx = links; fx <= rechts; fx++) {
       const c = feld(welt, fx, fy);
-      if (istFest(c) || (einweg && c === '-' && untenVorher <= fy * T + 0.5)) {
+      if (istFest(c) || (einweg && istEinweg(c) && untenVorher <= fy * T + 0.5)) {
         o.y = fy * T - o.h; r.boden = true; break;
       }
     }
@@ -165,7 +219,7 @@ export function kanteVoraus(o, welt, richtung) {
   const fx = Math.floor((richtung > 0 ? o.x + o.w + 2 : o.x - 2) / T);
   const fy = Math.floor((o.y + o.h + 2) / T);
   const c = feld(welt, fx, fy);
-  return !(istFest(c) || c === '-');
+  return !(istFest(c) || istEinweg(c));
 }
 
 export function stichtDistel(o, welt) {
@@ -206,6 +260,9 @@ const BODEN_FARBEN = {
   wald: { erde: '#7d5536', dunkel: '#5f3f27', hell: '#94694a', gras: '#3e9a52', grasHell: '#6cc46e' },
   hoehle: { erde: '#6b5848', dunkel: '#54443a', hell: '#86705e', gras: '#8e8a9c', grasHell: '#b4b0c2' },
   strand: { erde: '#e3b66a', dunkel: '#cf9d52', hell: '#f1cf8d', gras: '#f6dc9b', grasHell: '#fff0c4' },
+  schloss: { erde: '#9a8fb0', dunkel: '#7f7596', hell: '#b6acc9', gras: '#c9c0db', grasHell: '#e2dcef' },
+  luft: { erde: '#b98a5a', dunkel: '#9e7347', hell: '#d0a273', gras: '#6cd35a', grasHell: '#9ef08a' },
+  berg: { erde: '#8c8f9c', dunkel: '#717484', hell: '#a9acb8', gras: '#7cb860', grasHell: '#a8d98a' },
   meer: { erde: '#4f7f8f', dunkel: '#3e6876', hell: '#6a98a6', gras: '#d9c48a', grasHell: '#efe0b0' },
 };
 
@@ -264,6 +321,7 @@ function malBoden(c, oben, links, rechts, sorte, thema = 'wiese', unten = false)
     c.fillStyle = F.grasHell;
     c.fillRect(links ? 2 : 0, 1, T - (links ? 2 : 0) - (rechts ? 2 : 0), 4);
     // Grashalme (am Strand: kleine Muscheln statt Gras)
+    if (thema === 'schloss') return;            // Schloss: glatte Steinkante, kein Gras
     if (thema === 'strand' || thema === 'meer') {
       c.fillStyle = sorte ? '#ff9e8a' : '#fff';
       c.beginPath(); c.ellipse(14 + sorte * 18, 8, 4, 3, 0.3, 0, 7); c.fill();
@@ -314,6 +372,126 @@ function malZiegel(c) {
   c.fillRect(5, 5, T / 2 - 8, 4); c.fillRect(T / 2 + 3, 5, T / 2 - 8, 4);
 }
 
+/** Plattformen einer Mühle/Pendelwolke zur Zeit t (bestimmt nur durch die Zeit → kein Speichern nötig). */
+export function muehlenPlatten(m, t) {
+  if (m.art === 'pendel') {
+    const x = m.x + Math.sin(t * m.tempo) * m.weite;
+    return [{ x: x - 60, y: m.y - 8, w: 120, h: 18 }];
+  }
+  const liste = [];
+  for (let i = 0; i < 4; i++) {
+    const a = t * m.tempo + (i * Math.PI) / 2;
+    liste.push({ x: m.x + Math.cos(a) * m.r - 44, y: m.y + Math.sin(a) * m.r - 8, w: 88, h: 18, a });
+  }
+  return liste;
+}
+
+/** Windmühle: Turm, vier Flügel, an jedem Flügel eine Holzplattform (bleibt waagerecht). */
+export function zeichneMuehle(ctx, m, t, welt) {
+  if (m.art === 'pendel') {
+    const [p] = muehlenPlatten(m, t);
+    ctx.save(); ctx.translate(p.x + 60, p.y + 6);
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#7f9cc4'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(0, 0, 62, 14, 0, 0, 7); ctx.fill(); ctx.stroke();
+    for (const dx of [-30, 0, 30]) { ctx.beginPath(); ctx.arc(dx, -6, 16, Math.PI, 0); ctx.fill(); }
+    ctx.restore();
+    return;
+  }
+  if (!m.boden) { let fy = Math.floor(m.y / T); while (fy < welt.hoehe && !istFest(feld(welt, Math.floor(m.x / T), fy))) fy++; m.boden = fy * T; }
+  // Turm
+  ctx.beginPath(); ctx.moveTo(m.x - 30, m.y - 10); ctx.lineTo(m.x + 30, m.y - 10); ctx.lineTo(m.x + 52, m.boden + 4); ctx.lineTo(m.x - 52, m.boden + 4); ctx.closePath();
+  fuelle(ctx, '#f2e3c6');
+  ctx.fillStyle = '#c9b48c'; for (let y = m.y + 30; y < m.boden; y += 34) ctx.fillRect(m.x - 30 - (y - m.y) * 0.2, y, 60 + (y - m.y) * 0.4, 4);
+  rundesRechteck(ctx, m.x - 14, m.boden - 46, 28, 46, 12); fuelle(ctx, '#8a5a35');
+  ctx.beginPath(); ctx.moveTo(m.x - 40, m.y - 8); ctx.lineTo(m.x, m.y - 50); ctx.lineTo(m.x + 40, m.y - 8); ctx.closePath(); fuelle(ctx, '#c4553f');
+  // Flügel
+  for (const p of muehlenPlatten(m, t)) {
+    const ex = m.x + Math.cos(p.a) * m.r, ey = m.y + Math.sin(p.a) * m.r;
+    ctx.strokeStyle = UMRISS; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.strokeStyle = '#8a5a35'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(ex, ey); ctx.stroke();
+    // Segeltuch
+    const nx = -Math.sin(p.a) * 22, ny = Math.cos(p.a) * 22;
+    ctx.beginPath(); ctx.moveTo(m.x + Math.cos(p.a) * 30, m.y + Math.sin(p.a) * 30);
+    ctx.lineTo(m.x + Math.cos(p.a) * (m.r - 30), m.y + Math.sin(p.a) * (m.r - 30));
+    ctx.lineTo(m.x + Math.cos(p.a) * (m.r - 30) + nx, m.y + Math.sin(p.a) * (m.r - 30) + ny);
+    ctx.lineTo(m.x + Math.cos(p.a) * 30 + nx, m.y + Math.sin(p.a) * 30 + ny); ctx.closePath();
+    ctx.fillStyle = 'rgba(255,250,235,.9)'; ctx.fill(); ctx.strokeStyle = UMRISS; ctx.lineWidth = 2; ctx.stroke();
+    // Plattform (hängt an der Flügelspitze)
+    rundesRechteck(ctx, p.x, p.y, p.w, 14, 5); fuelle(ctx, '#c98a4b');
+    ctx.fillStyle = '#e0a868'; ctx.fillRect(p.x + 4, p.y + 3, p.w - 8, 3);
+  }
+  kreis(ctx, m.x, m.y, 10, '#6b4220');
+}
+
+/** Felsquelle: Geröllhaufen mit dunklem Spalt, aus dem Felsen rollen. */
+export function zeichneQuelle(ctx, q, zeit) {
+  ctx.save(); ctx.translate(q.x, q.y);
+  ctx.beginPath(); ctx.moveTo(-40, 0); ctx.quadraticCurveTo(-34, -70, 0, -78); ctx.quadraticCurveTo(34, -70, 40, 0); ctx.closePath();
+  fuelle(ctx, '#717484');
+  ctx.beginPath(); ctx.ellipse(-4, -30, 20, 26, 0, 0, 7); ctx.fillStyle = '#2f3140'; ctx.fill();
+  const wackel = q.uhr < 0.5 ? Math.sin(zeit * 50) * 3 : 0;
+  ctx.fillStyle = '#8c8f9c'; for (const [x, y, r] of [[-28, -8, 10], [26, -10, 12], [10, -64, 8]]) { ctx.beginPath(); ctx.arc(x + wackel, y, r, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+
+/** Verschlossene Holztür mit Eisenbeschlägen; das obere Feld bekommt den Rundbogen, das Schloss sitzt unten. */
+function malTuer(c, oben) {
+  c.beginPath();
+  if (oben) { c.moveTo(4, T + 1); c.lineTo(4, 22); c.quadraticCurveTo(4, 2, T / 2, 2); c.quadraticCurveTo(T - 4, 2, T - 4, 22); c.lineTo(T - 4, T + 1); }
+  else { c.moveTo(4, -1); c.lineTo(T - 4, -1); c.lineTo(T - 4, T); c.lineTo(4, T); }
+  c.closePath(); fuelle(c, '#8a5a35');
+  c.strokeStyle = '#6b4220'; c.lineWidth = 2;
+  for (const x of [16, 32]) { c.beginPath(); c.moveTo(x, oben ? 8 : 0); c.lineTo(x, T); c.stroke(); }
+  c.fillStyle = '#5b5e6e'; c.fillRect(4, oben ? 26 : 14, T - 8, 5);
+  if (!oben) {
+    rundesRechteck(c, T / 2 - 9, 24, 18, 18, 4); fuelle(c, '#ffd23f');
+    c.fillStyle = UMRISS; c.beginPath(); c.arc(T / 2, 31, 3, 0, 7); c.fill(); c.fillRect(T / 2 - 1.5, 31, 3, 7);
+  }
+}
+
+/** Schlüssel (goldig, schwebt und glitzert). */
+export function zeichneSchluessel(ctx, x, y, zeit) {
+  ctx.save(); ctx.translate(x, y + Math.sin(zeit * 3) * 4); ctx.rotate(-0.5);
+  ctx.fillStyle = 'rgba(255,230,120,.35)'; ctx.beginPath(); ctx.arc(0, 0, 24, 0, 7); ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = UMRISS; ctx.fillStyle = '#ffd23f';
+  ctx.beginPath(); ctx.arc(-10, 0, 9, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = UMRISS; ctx.beginPath(); ctx.arc(-10, 0, 3.5, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.rect(-2, -3, 22, 6); ctx.rect(12, 3, 4, 7); ctx.rect(17, 3, 3, 5); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+/** Feuerstatue: steinerner Drachenkopf auf einem Sockel. */
+export function zeichneStatue(ctx, s, zeit) {
+  ctx.save(); ctx.translate(s.x, s.y); ctx.scale(s.blick, 1);
+  rundesRechteck(ctx, -20, -40, 40, 40, 6); fuelle(ctx, '#8d84a6');
+  ctx.beginPath(); ctx.moveTo(-18, -40); ctx.lineTo(-14, -80); ctx.quadraticCurveTo(10, -88, 26, -66); ctx.lineTo(30, -52); ctx.lineTo(8, -46); ctx.lineTo(-18, -40); ctx.closePath();
+  fuelle(ctx, '#a39abb');
+  ctx.beginPath(); ctx.moveTo(-10, -80); ctx.lineTo(-18, -96); ctx.lineTo(-2, -84); ctx.closePath(); fuelle(ctx, '#a39abb');
+  const gluehen = s.uhr < 0.6 ? 1 - s.uhr / 0.6 : 0;
+  kreis(ctx, 8, -68, 5, gluehen > 0 ? `rgba(255,${160 - gluehen * 100},40,1)` : '#5b5470');
+  ctx.fillStyle = gluehen > 0 ? `rgba(255,120,40,${0.4 + gluehen * 0.6})` : '#3a3450';
+  ctx.beginPath(); ctx.ellipse(26, -54, 5, 6, 0, 0, 7); ctx.fill();
+  ctx.restore();
+}
+
+/** Bröckelplatte: helle Steinplatte mit Rissen, unten zerklüftet. */
+export function malBroeckelAussen(c) { malBroeckel(c); }
+function malBroeckel(c) {
+  c.beginPath(); c.moveTo(2, 4); c.lineTo(T - 2, 4); c.lineTo(T - 4, 26); c.lineTo(T - 12, 34); c.lineTo(T - 20, 28); c.lineTo(T - 30, 36); c.lineTo(10, 28); c.lineTo(3, 24); c.closePath();
+  fuelle(c, '#b9b3a6');
+  c.fillStyle = '#d6d0c3'; c.fillRect(6, 8, T - 12, 5);
+  c.strokeStyle = '#7d7668'; c.lineWidth = 2; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(16, 6); c.lineTo(20, 16); c.lineTo(15, 24); c.moveTo(32, 6); c.lineTo(29, 14); c.lineTo(35, 22); c.stroke();
+}
+
+/** Buckelstein: runder, fester Felsbuckel. */
+function malBuckel(c) {
+  c.beginPath(); c.moveTo(1, T + 1); c.quadraticCurveTo(2, 6, T / 2, 5); c.quadraticCurveTo(T - 2, 6, T - 1, T + 1); c.closePath();
+  fuelle(c, '#8c8f9c');
+  c.fillStyle = '#a9acb8'; c.beginPath(); c.ellipse(17, 18, 8, 5, -0.4, 0, 7); c.fill();
+  c.fillStyle = '#717484'; c.beginPath(); c.ellipse(31, 34, 6, 3.5, 0, 0, 7); c.fill();
+}
+
 /** Sandblock: krümeliger Sand mit Rissen – zerbröselt bei einem Treffer. */
 export function malSandblockAussen(c) { malSandblock(c); }
 function malSandblock(c) {
@@ -357,6 +535,59 @@ function malStein(c) {
   c.beginPath(); c.ellipse(T - 14, T - 13, 7, 5, 0.3, 0, 7); c.fill();
   c.strokeStyle = '#7d879b'; c.lineWidth = 2;
   c.beginPath(); c.moveTo(10, T - 10); c.lineTo(18, T - 18); c.lineTo(16, T - 26); c.stroke();
+}
+
+/** Wolkenplattform: dicke weiße Wolke. Hauchwolke (*) ist dünner und gestrichelt. */
+function malWolke(c, links, rechts, hauch) {
+  c.save();
+  if (hauch) c.globalAlpha = 0.72;
+  c.fillStyle = hauch ? '#eef6ff' : '#ffffff';
+  c.strokeStyle = hauch ? '#8aa6cc' : '#7f9cc4'; c.lineWidth = 3.5;
+  if (hauch) c.setLineDash([6, 5]);
+  c.beginPath();
+  const x0 = links ? 4 : -2, x1 = rechts ? T - 4 : T + 2;
+  c.moveTo(x0, 22);
+  if (links) c.arc(14, 18, 12, Math.PI, Math.PI * 1.5);
+  c.quadraticCurveTo(T / 2, -6, rechts ? T - 14 : T + 2, 6);
+  if (rechts) c.arc(T - 14, 18, 12, Math.PI * 1.5, 0);
+  c.lineTo(x1, 22); c.quadraticCurveTo(T / 2, 34, x0, 22); c.closePath();
+  c.fill(); c.stroke();
+  c.restore();
+  c.fillStyle = 'rgba(180,205,235,.55)'; c.beginPath(); c.ellipse(T / 2, 24, 18, 4, 0, 0, 7); c.fill();
+}
+
+/** Luftstrom: aufsteigende, flimmernde Streifen. */
+export function zeichneStrom(ctx, s, zeit) {
+  ctx.save();
+  const g = ctx.createLinearGradient(0, s.unten, 0, s.oben);
+  g.addColorStop(0, 'rgba(120,200,255,.55)'); g.addColorStop(1, 'rgba(120,200,255,.08)');
+  ctx.fillStyle = g; ctx.fillRect(s.x - 34, s.oben, 68, s.unten - s.oben);
+  ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  const hoehe = s.unten - s.oben;
+  for (let i = 0; i < 7; i++) {
+    const t = (zeit * 0.9 + i / 7) % 1;
+    const y = s.unten - t * hoehe, x = s.x + Math.sin(zeit * 3 + i * 2) * 20;
+    ctx.globalAlpha = Math.sin(t * Math.PI);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.sin(i) * 4, y - 30); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Windböe: waagerechte Windstriche über die ganze Bildhöhe. */
+export function zeichneBoe(ctx, b, kamX, kamY, sichtB, sichtH, zeit, staerke) {
+  if (staerke <= 0) return;
+  const von = Math.max(b.von * T, kamX), bis = Math.min(b.bis * T, kamX + sichtB);
+  if (bis <= von) return;
+  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineCap = 'round'; ctx.lineWidth = 3;
+  const r = Math.sign(b.kraft);
+  for (let i = 0; i < 18; i++) {
+    const breite = bis - von;
+    const x = von + (((i * 137 + zeit * 700 * r) % breite) + breite) % breite;
+    const y = kamY + 60 + ((i * 83) % (sichtH - 120));
+    ctx.globalAlpha = staerke * (0.4 + 0.6 * ((i % 3) / 2));
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - r * 30, y - 6, x - r * 70, y); ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function malBrett(c) {
@@ -418,16 +649,24 @@ export function zeichneKacheln(ctx, welt, kamX, kamY, sichtB, sichtH, skala, zei
       else if (c === '=' || c === '%') bild = kachelBild('=', skala, malZiegel);
       else if (c === 'X') bild = kachelBild('X', skala, malStein);
       else if (c === 's') bild = kachelBild('s', skala, malSandblock);
+      else if (c === '~') bild = kachelBild('~', skala, malBroeckel);
+      else if (c === ':') { const ob = feld(welt, fx, fy - 1) !== ':'; bild = kachelBild(`:${+ob}`, skala, (cc) => malTuer(cc, ob)); }
+      else if (c === 'J') bild = kachelBild('J', skala, malBuckel);
       else if (c === 'W') {
         const ob = feld(welt, fx, fy - 1) !== 'W', li = feld(welt, fx - 1, fy) !== 'W', re = feld(welt, fx + 1, fy) !== 'W';
         bild = kachelBild(`W${+ob}${+li}${+re}`, skala, (cc) => malSandmauer(cc, ob, li, re));
       }
       else if (c === '-') bild = kachelBild('-', skala, malBrett);
+      else if (c === '@' || c === '*') {
+        const li = !istEinweg(feld(welt, fx - 1, fy)), re = !istEinweg(feld(welt, fx + 1, fy));
+        bild = kachelBild(`${c}${+li}${+re}`, skala, (cc) => malWolke(cc, li, re, c === '*'));
+      }
       else if (c === '^') bild = thema === 'hoehle' ? kachelBild('^k', skala, malKristall) : kachelBild('^', skala, malDistel);
       if (!bild) continue;
       const stoss = welt.stoss.get(`${fx},${fy}`);
       const hoch = stoss ? Math.sin(Math.min(1, stoss / 0.18) * Math.PI) * 10 : 0;
-      ctx.drawImage(bild, fx * T - RAND, fy * T - RAND - hoch, T + RAND * 2, T + RAND * 2);
+      const wackel = (c === '~' || c === '*') && welt.broeckel.get(`${fx},${fy}`)?.wackelt ? Math.sin(zeit * 60) * 3 : 0;
+      ctx.drawImage(bild, fx * T - RAND + wackel, fy * T - RAND - hoch, T + RAND * 2, T + RAND * 2);
       // Glitzern auf Kisten
       if ((c === '?' || c === '!') && Math.sin(zeit * 2 + fx) > 0.94) {
         ctx.fillStyle = 'rgba(255,255,255,.85)';
@@ -697,6 +936,9 @@ export function zeichneHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit, thema 
   if (thema === 'hoehle') return hoehlenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   if (thema === 'strand') return strandHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   if (thema === 'meer') return meerHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
+  if (thema === 'berg') return bergHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
+  if (thema === 'luft') return luftHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
+  if (thema === 'schloss') return schlossHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   wiesenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
 }
 
@@ -763,6 +1005,99 @@ function hoehlenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
     ctx.fillStyle = `rgba(${f}, ${0.15 * hell})`; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill();
     ctx.fillStyle = `rgba(${f}, ${0.5 + 0.4 * hell})`;
     ctx.beginPath(); ctx.moveTo(x, y - 7); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 7); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.fill();
+  }
+}
+
+/** Wolkenschloss: Abendhimmel in Lila und Rosa, Sterne, Schlosstürme mit hellen Fenstern. */
+function schlossHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
+  const g = ctx.createLinearGradient(0, 0, 0, sichtH);
+  g.addColorStop(0, '#3b2f6b'); g.addColorStop(0.55, '#8d6bb8'); g.addColorStop(1, '#f2b6c8');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, sichtB, sichtH);
+  for (let i = 0; i < 40; i++) {
+    const x = ((i * 157 - kamX * 0.03) % sichtB + sichtB) % sichtB, y = (i * 61) % (sichtH * 0.5);
+    ctx.fillStyle = `rgba(255,255,240,${0.4 + 0.6 * Math.abs(Math.sin(zeit * 2 + i))})`; ctx.fillRect(x, y, 2.5, 2.5);
+  }
+  ctx.fillStyle = '#fff6d8'; ctx.beginPath(); ctx.arc(sichtB * 0.18, 110, 40, 0, 7); ctx.fill();
+  ctx.fillStyle = '#3b2f6b'; ctx.beginPath(); ctx.arc(sichtB * 0.18 + 16, 100, 36, 0, 7); ctx.fill();
+  const tuerme = (faktor, basis, farbe, fenster) => {
+    const breite = 340, off = (kamX * faktor) % breite;
+    for (let x = -off - breite; x < sichtB + breite; x += breite) {
+      ctx.fillStyle = farbe;
+      ctx.fillRect(x + 20, basis - 120, 300, 200);
+      for (const [tx, th] of [[30, 230], [150, 290], [270, 210]]) {
+        ctx.fillRect(x + tx, basis - th, 50, th);
+        ctx.beginPath(); ctx.moveTo(x + tx - 8, basis - th); ctx.lineTo(x + tx + 25, basis - th - 60); ctx.lineTo(x + tx + 58, basis - th); ctx.closePath(); ctx.fill();
+        if (fenster) { ctx.fillStyle = 'rgba(255,220,130,.85)'; ctx.fillRect(x + tx + 18, basis - th + 40, 14, 22); ctx.fillStyle = farbe; }
+      }
+      for (let k = 0; k < 10; k++) ctx.fillRect(x + 20 + k * 30, basis - 136, 18, 16);
+    }
+  };
+  const y0 = sichtH - kamY * 0.1;
+  tuerme(0.12, y0 - 40, 'rgba(70,52,120,.55)', false);
+  tuerme(0.3, y0 + 40, 'rgba(58,42,100,.85)', true);
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  for (let i = 0; i < 5; i++) {
+    const x = ((i * 300 + zeit * 10 - kamX * 0.4) % (sichtB + 300) + sichtB + 300) % (sichtB + 300) - 150;
+    const y = sichtH - 60 - (i % 3) * 30;
+    for (const [dx, r] of [[0, 34], [40, 44], [84, 30]]) { ctx.beginPath(); ctx.arc(x + dx, y, r, 0, 7); ctx.fill(); }
+  }
+}
+
+/** Luft: weiter Himmel, Sonne, viele Wolkenschichten, Vögel. */
+function luftHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
+  const g = ctx.createLinearGradient(0, 0, 0, sichtH);
+  g.addColorStop(0, '#4aa3f0'); g.addColorStop(0.6, '#a9d7ff'); g.addColorStop(1, '#fdeccf');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, sichtB, sichtH);
+  ctx.fillStyle = 'rgba(255,240,170,.35)'; ctx.beginPath(); ctx.arc(sichtB * 0.8, 120, 90, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(sichtB * 0.8, 120, 52, 0, 7); ctx.fill();
+  const schicht = (faktor, y, r, abstand, farbe, tempo) => {
+    ctx.fillStyle = farbe;
+    for (let i = 0; i < 8; i++) {
+      const x = ((i * abstand - kamX * faktor + zeit * tempo) % (sichtB + abstand) + sichtB + abstand) % (sichtB + abstand) - abstand / 2;
+      const yy = y + ((i * 47) % 60) - kamY * faktor * 0.3;
+      for (const [dx, dy, rr] of [[0, 0, r], [r * 1.1, -r * 0.4, r * 1.25], [r * 2.3, 0, r * 0.95], [r * 1.2, r * 0.3, r]]) { ctx.beginPath(); ctx.arc(x + dx, yy + dy, rr, 0, 7); ctx.fill(); }
+    }
+  };
+  schicht(0.08, sichtH * 0.82, 44, 420, 'rgba(255,255,255,.28)', 4);
+  schicht(0.2, sichtH * 0.6, 28, 330, 'rgba(235,245,255,.38)', 8);
+  schicht(0.35, sichtH * 0.3, 20, 280, 'rgba(235,245,255,.5)', 14);
+  // Vögel
+  ctx.strokeStyle = 'rgba(60,70,100,.6)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    const x = ((i * 290 + zeit * 40 - kamX * 0.25) % (sichtB + 200) + sichtB + 200) % (sichtB + 200) - 100;
+    const y = 160 + i * 40 + Math.sin(zeit + i) * 10, f = Math.sin(zeit * 8 + i) * 6;
+    ctx.beginPath(); ctx.moveTo(x - 10, y - f); ctx.quadraticCurveTo(x - 4, y - 6, x, y); ctx.quadraticCurveTo(x + 4, y - 6, x + 10, y - f); ctx.stroke();
+  }
+}
+
+/** Berg: klarer Himmel, Schneegipfel weit hinten, graue Felsen davor, ziehende Wolken. */
+function bergHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
+  const g = ctx.createLinearGradient(0, 0, 0, sichtH);
+  g.addColorStop(0, '#6fb4f0'); g.addColorStop(0.7, '#cfe6fa'); g.addColorStop(1, '#eef4f8');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, sichtB, sichtH);
+  const gipfel = (faktor, basis, hoehe, breite, farbe, schnee) => {
+    const off = (kamX * faktor) % breite;
+    for (let x = -off - breite; x < sichtB + breite; x += breite) {
+      const h = hoehe * (0.75 + 0.25 * Math.sin((x + kamX * faktor) * 0.003));
+      ctx.fillStyle = farbe;
+      ctx.beginPath(); ctx.moveTo(x, basis); ctx.lineTo(x + breite / 2, basis - h); ctx.lineTo(x + breite, basis); ctx.closePath(); ctx.fill();
+      if (schnee) {
+        ctx.fillStyle = '#fbfdff';
+        ctx.beginPath(); ctx.moveTo(x + breite / 2, basis - h); ctx.lineTo(x + breite / 2 - breite * 0.13, basis - h * 0.74);
+        ctx.lineTo(x + breite / 2 - breite * 0.04, basis - h * 0.79); ctx.lineTo(x + breite / 2 + breite * 0.05, basis - h * 0.72);
+        ctx.lineTo(x + breite / 2 + breite * 0.13, basis - h * 0.75); ctx.closePath(); ctx.fill();
+      }
+    }
+  };
+  const y0 = sichtH - kamY * 0.08;
+  gipfel(0.08, y0 + 40, 380, 520, '#a9b9d2', true);
+  gipfel(0.22, y0 + 120, 300, 380, '#8c96ab', true);
+  gipfel(0.4, y0 + 220, 220, 300, '#767c8e', false);
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  for (let i = 0; i < 5; i++) {
+    const x = ((i * 330 + zeit * 12 - kamX * 0.15) % (sichtB + 300) + sichtB + 300) % (sichtB + 300) - 150;
+    const y = 90 + (i * 53) % 160;
+    for (const [dx, dy, r] of [[0, 0, 26], [28, -8, 32], [58, 0, 24]]) { ctx.beginPath(); ctx.arc(x + dx, y + dy, r, 0, 7); ctx.fill(); }
   }
 }
 

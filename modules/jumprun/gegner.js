@@ -9,7 +9,7 @@
 //    zeichne()   Comic-Zeichnung (Füße bei 0,0, Blick nach rechts)
 // ============================================================
 
-import { T, bewege, kanteVoraus, malDistel, malKristall, zeichneFeder, zeichneSeil, malSandblockAussen, HELFER_INFO } from './welt.js';
+import { T, bewege, feld, istFest, kanteVoraus, malDistel, malKristall, zeichneFeder, zeichneSeil, malSandblockAussen, malBroeckelAussen, zeichneStrom, zeichneSchluessel, zeichneStatue, HELFER_INFO } from './welt.js';
 import { UMRISS, fuelle, kreis, ellipse, rundesRechteck, glied, auge, bodenSchatten } from './zeichnen.js';
 
 const SCHWERKRAFT = 2200;
@@ -228,6 +228,84 @@ export const GEGNER = {
       auge(ctx, 12, -18, 4.5, 4.5, 1, 0);
       boeseBrauen(ctx, 12, -24, 8);
       ctx.strokeStyle = UMRISS; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(19, -10, 3, 0.4, 2.6); ctx.stroke();
+    },
+  },
+
+  // Wolkenwege: Wirbelwind – tut nicht weh, wirbelt dich aber hoch in die Luft
+  wirbel: {
+    info: {
+      name: 'Wirbelwind',
+      faehigkeit: 'Ein kleiner Wirbelsturm, der hin und her saust.',
+      angriff: 'Tut nicht weh – aber er wirbelt dich hoch in die Luft und zur Seite. Pass auf, wo du landest!',
+      schwachstelle: 'Nicht zu besiegen. Manchmal hilft er dir sogar nach oben!',
+    },
+    groesse: [46, 84], stampfbar: true, punkte: 0, harmlos: () => true, gepanzert: () => true,
+    gestampft: () => 'wirbel',
+    bewege(g, welt, dt, spiel) {
+      laufen(g, welt, dt, 110, true);
+      g.pause = Math.max(0, (g.pause ?? 0) - dt);
+      const h = spiel?.held;
+      if (!h || h.tot || g.pause > 0) return;
+      if (h.x + h.w > g.x + 6 && h.x < g.x + g.w - 6 && h.y + h.h > g.y && h.y < g.y + g.h) {
+        h.vy = -1250; h.vx = g.blick * 320; h.doppel = false;
+        g.pause = 0.8;
+        spiel.klang('puste');
+        spiel.staub(h.x + h.w / 2, h.y + h.h, 6, '#ffffff');
+      }
+    },
+    zeichne(ctx, g, zeit) {
+      ctx.save(); ctx.lineCap = 'round';
+      for (let i = 0; i < 7; i++) {
+        const y = -6 - i * 12, r = 8 + i * 4.2, versatz = Math.sin(zeit * 6 + i * 0.8) * 6;
+        ctx.strokeStyle = i % 2 ? 'rgba(200,225,245,.95)' : 'rgba(255,255,255,.95)'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.ellipse(versatz, y, r, 4, 0, zeit * 8 + i, zeit * 8 + i + 5); ctx.stroke();
+      }
+      ctx.strokeStyle = UMRISS; ctx.lineWidth = 2; ctx.globalAlpha = 0.35;
+      ctx.beginPath(); ctx.ellipse(Math.sin(zeit * 6 + 5.6) * 6, -78, 35, 6, 0, 0, 7); ctx.stroke();
+      ctx.restore();
+    },
+  },
+
+  // Klapperberg: Rollfelsen (kommen aus einer Felsquelle V und rollen bergab)
+  rollfels: {
+    info: {
+      name: 'Rollfelsen',
+      faehigkeit: 'Poltert den Berg hinunter. Prallt er an einen Buckelstein oder fällt eine Stufe hinab, springt er hoch!',
+      angriff: 'Überrollt dich.',
+      schwachstelle: 'Drüberspringen – oder unter einem hochspringenden Felsen DRUNTER durchlaufen. Das Schwert oder ein Pfeil zerschlägt ihn.',
+    },
+    groesse: [44, 44], stampfbar: false, punkte: 50,
+    bewege(g, welt, dt, spiel) {
+      g.vx = g.blick * (g.tempo ?? 230);
+      const vorher = g.vy;
+      g.vy = Math.min(1100, g.vy + SCHWERKRAFT * dt);
+      const r = bewege(g, welt, g.vx * dt, g.vy * dt);
+      g.dreh = (g.dreh ?? 0) + (g.vx * dt) / 22;
+      if (r.boden) {
+        if (vorher > 420) { g.vy = -vorher * 0.42; spiel?.staub(g.x + g.w / 2, g.y + g.h, 4, '#a9acb8'); }
+        else g.vy = 0;
+      }
+      if (r.wand) {
+        // Nur ein Feld hoch? Dann springt er drüber – sonst zerbricht er.
+        const fx = Math.floor((g.blick > 0 ? g.x + g.w + 2 : g.x - 2) / T);
+        const fy = Math.floor((g.y + g.h - 2) / T);
+        if (g.x > 1 && !istFest(feld(welt, fx, fy - 1)) && !istFest(feld(welt, fx, fy - 2))) {
+          g.vy = -880; g.y -= 4;
+          spiel?.klang('stampf', g);
+          spiel?.staub(g.x + g.w / 2, g.y + g.h, 5, '#a9acb8');
+        } else { g.weg = true; spiel?.staub(g.x + g.w / 2, g.y + g.h / 2, 8, '#8c8f9c'); }
+      }
+    },
+    zeichne(ctx, g, zeit) {
+      bodenSchatten(ctx, 0, 0, 40);
+      ctx.save(); ctx.translate(0, -22); ctx.rotate((g.dreh ?? zeit * 3) * g.blick);
+      ctx.beginPath();
+      for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; const r = 22 - (i % 3 === 0 ? 3 : 0); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      ctx.closePath(); fuelle(ctx, '#8c8f9c');
+      ctx.fillStyle = '#a9acb8'; ctx.beginPath(); ctx.ellipse(-7, -8, 7, 4, -0.5, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#5d6070'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(2, -2); ctx.lineTo(10, 6); ctx.lineTo(6, 14); ctx.moveTo(-12, 6); ctx.lineTo(-4, 10); ctx.stroke();
+      ctx.restore();
     },
   },
 
@@ -1045,6 +1123,803 @@ function zeichneKrabbe(ctx, b, zeit) {
   }
 }
 
+// ---------- Endgegner 4: Oktavia (Blubbermeer) ----------
+BOSS_INFOS.krake = {
+  name: 'Oktavia',
+  faehigkeit: 'Riesenkrake, schwimmt durch die ganze Grotte.',
+  angriff: 'Bläst sich auf und spuckt Tintenkleckse (machen dunkle Wolken). Blubbert es am Boden, schießen gleich ARME aus dem Sand – schnell wegschwimmen!',
+  schwachstelle: 'Nach dem Arm-Angriff ist sie müde und sinkt zu Boden (Sterne). Dann treffen Schwert, Pfeil oder Draufspringen. Das Schwert schlägt Tinte zurück.',
+};
+
+function neueKrake(b) {
+  return {
+    art: 'krake', x: b.x - 50, y: b.y - 90, w: 100, h: 90, bodenY: b.y,
+    leben: 3, max: 3, zustand: 'schlaeft', uhr: 0, naechste: 'tinte', zx: b.x - 50, zy: b.y - 90,
+    blick: -1, schutz: 0, tot: false, todZeit: 0, arme: [], puste: 0,
+  };
+}
+
+function bewegeKrake(b, dt, spiel) {
+  const h = spiel.held;
+  const { von, bis } = spiel.welt.arena;
+  const boden = spiel.welt.arena.boden;
+  b.bodenArena = boden;
+  b.uhr -= dt;
+  b.schutz = Math.max(0, b.schutz - dt);
+  // Arme aus dem Boden: erst Warnung (Blasen), dann hoch, dann wieder runter
+  for (const a of b.arme) {
+    a.uhr -= dt;
+    if (a.phase === 'warn' && a.uhr <= 0) { a.phase = 'hoch'; a.uhr = 0.9; spiel.klang('stampf'); spiel.staub(a.x, boden, 8, '#d9c48a'); }
+    else if (a.phase === 'hoch' && a.uhr <= 0) a.phase = 'weg';
+    if (a.phase === 'hoch' && !h.tot) {
+      const hoehe = Math.min(1, (0.9 - a.uhr) * 6) * 4.2 * T;
+      if (h.x + h.w > a.x - 16 && h.x < a.x + 16 && h.y + h.h > boden - hoehe) spiel.heldGetroffen();
+    }
+  }
+  b.arme = b.arme.filter((a) => a.phase !== 'weg');
+  if (b.tot) { b.todZeit += dt; b.y -= 160 * dt; return; }
+  const wut = b.leben === 1;
+  const hx = h.x + h.w / 2, mitte = b.x + b.w / 2;
+  b.blick = hx > mitte ? 1 : -1;
+  const hinZiel = (tempo) => {
+    const dx = b.zx - b.x, dy = b.zy - b.y, d = Math.hypot(dx, dy);
+    if (d > 2) { const s = Math.min(d, tempo * dt); b.x += (dx / d) * s; b.y += (dy / d) * s; }
+    return d;
+  };
+  const neuesZiel = () => {
+    b.zx = von + 40 + Math.random() * (bis - von - 80 - b.w);
+    b.zy = boden - b.h - 2.5 * T - Math.random() * 3 * T;
+  };
+  switch (b.zustand) {
+    case 'schlaeft': break;
+    case 'start':
+      if (b.uhr <= 0) { b.zustand = 'schwimmen'; b.uhr = 1.6; neuesZiel(); }
+      break;
+    case 'schwimmen':
+      if (hinZiel(wut ? 230 : 170) < 4 && b.uhr > 0.4) neuesZiel();
+      if (b.uhr <= 0) {
+        b.zustand = b.naechste === 'tinte' ? 'aufblasen' : 'armeWarn';
+        b.uhr = b.zustand === 'aufblasen' ? (wut ? 0.5 : 0.7) : 0.2;
+        b.naechste = b.naechste === 'tinte' ? 'arme' : 'tinte';
+        if (b.zustand === 'armeWarn') {
+          // Zwei (wütend: drei) Arme, einer genau beim Helden
+          const xs = wut ? [hx, hx - 170, hx + 170] : [hx, hx + (hx > (von + bis) / 2 ? -190 : 190)];
+          for (const x of xs) if (x > von + 20 && x < bis - 20) b.arme.push({ x, phase: 'warn', uhr: 1.0 });
+          b.uhr = 2.0;
+        }
+      }
+      break;
+    case 'aufblasen':
+      b.puste = Math.min(1, b.puste + dt * 2);
+      if (b.uhr <= 0) {
+        const winkel = wut ? [-0.3, 0, 0.3] : [0];
+        const grund = Math.atan2(h.y + h.h / 2 - (b.y + b.h * 0.6), hx - mitte);
+        for (const w of winkel) {
+          const v = wut ? 380 : 320;
+          spiel.geschosse.push({ art: 'tinte', abwehrbar: true, x: mitte + Math.cos(grund) * 40, y: b.y + b.h * 0.6, r: 13, schwer: 0, vx: Math.cos(grund + w) * v, vy: Math.sin(grund + w) * v, leben: 3 });
+        }
+        spiel.tinte?.(mitte, b.y + b.h * 0.5);
+        spiel.klang('wurf');
+        b.puste = 0;
+        b.zustand = 'schwimmen'; b.uhr = wut ? 1.1 : 1.5; neuesZiel();
+      }
+      break;
+    case 'armeWarn':
+      // schwebt nach oben in die Mitte, während die Arme kommen
+      b.zx = (von + bis) / 2 - b.w / 2; b.zy = boden - b.h - 5 * T; hinZiel(200);
+      if (b.uhr <= 0) { b.zustand = 'muede'; b.uhr = wut ? 2.0 : 2.5; b.zx = b.x; b.zy = boden - b.h; }
+      break;
+    case 'muede':
+      hinZiel(260);
+      if (b.uhr <= 0) { b.zustand = 'schwimmen'; b.uhr = 1.4; neuesZiel(); }
+      break;
+  }
+  b.x = Math.max(von + 10, Math.min(bis - b.w - 10, b.x));
+}
+
+function krakeGetroffen(b, spiel, art) {
+  if (b.tot || b.schutz > 0) return false;
+  if (b.zustand !== 'muede') { b.schutz = 0.15; spiel.klang('abprall'); return false; }
+  b.leben--;
+  b.schutz = 1.0;
+  spiel.klang('bosstreffer');
+  if (b.leben <= 0) { b.tot = true; b.arme = []; spiel.bossBesiegt(); }
+  else { b.zustand = 'schwimmen'; b.uhr = 1.2; b.zy = b.y - 3 * T; b.zx = b.x; }
+  return true;
+}
+
+/** Oktavia: lila Krake mit Perlenkrone, 6 Arme. puste 0..1 = aufgeblasen. */
+function krakeBild(ctx, zeit, { puste = 0, muede = false, wut = false, blick = 1, froh = false } = {}) {
+  const farbe = wut ? '#c0417a' : '#9b59c9', dunkel = wut ? '#8d2d5a' : '#6f3a99';
+  // Arme
+  for (let i = 0; i < 6; i++) {
+    const x0 = -36 + i * 14.5;
+    ctx.strokeStyle = UMRISS; ctx.lineWidth = 15; ctx.lineCap = 'round';
+    const pfad = () => { ctx.beginPath(); ctx.moveTo(x0, -40); for (let k = 1; k <= 4; k++) ctx.lineTo(x0 + (i - 2.5) * k * 3 + Math.sin(zeit * 4 + i + k) * 6, -40 + k * 10); };
+    pfad(); ctx.stroke();
+    ctx.strokeStyle = dunkel; ctx.lineWidth = 10; pfad(); ctx.stroke();
+  }
+  // Kopf
+  const s = 1 + puste * 0.18;
+  ctx.save(); ctx.translate(0, -60); ctx.scale(s, s);
+  ctx.beginPath(); ctx.ellipse(0, 0, 44, 40, 0, 0, Math.PI * 2); fuelle(ctx, farbe);
+  ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.ellipse(-16, -18, 12, 8, -0.5, 0, 7); ctx.fill();
+  for (const [x, y] of [[-24, -6], [22, -14], [6, -28]]) kreis(ctx, x, y, 4, dunkel, false);
+  // Perlenkrone
+  for (let i = -2; i <= 2; i++) kreis(ctx, i * 9, -39 + Math.abs(i) * 2, 5, '#fff6f0');
+  if (muede) {
+    for (const x of [-15, 15]) {
+      ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.beginPath();
+      for (let a = 0; a < 12; a += 0.5) ctx.lineTo(x + Math.cos(a + zeit * 6) * a * 0.8, 6 + Math.sin(a + zeit * 6) * a * 0.8);
+      ctx.stroke();
+    }
+  } else {
+    auge(ctx, -15, 6, 10, 11, blick, 0.3);
+    auge(ctx, 15, 6, 10, 11, blick, 0.3);
+    if (!froh) { boeseBrauen(ctx, -15, -6, 11); boeseBrauen(ctx, 15, -6, 11); }
+  }
+  // Mund (spitz beim Aufblasen)
+  if (froh) { ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 20, 9, 0.2, Math.PI - 0.2); ctx.stroke(); }
+  else if (puste > 0.2) kreis(ctx, 0, 26, 5 + puste * 3, '#3a1d4f');
+  else { ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 30, 8, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
+  ctx.restore();
+}
+
+function zeichneKrake(ctx, b, zeit) {
+  const boden = b.bodenArena ?? b.bodenY;
+  // Arme aus dem Boden (auch Warnung) – unabhängig vom Blinken
+  for (const a of b.arme) {
+    if (a.phase === 'warn') {
+      ctx.fillStyle = Math.floor(zeit * 10) % 2 ? 'rgba(232,70,59,.55)' : 'rgba(43,35,56,.4)';
+      ctx.beginPath(); ctx.ellipse(a.x, a.bodenY ?? boden, 26, 7, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) { const t = (zeit * 1.5 + i / 3) % 1; ctx.beginPath(); ctx.arc(a.x + Math.sin(t * 8 + i) * 8, (a.bodenY ?? boden) - t * 90, 4 + t * 4, 0, 7); ctx.stroke(); }
+    } else if (a.phase === 'hoch') {
+      const hoehe = Math.min(1, (0.9 - a.uhr) * 6) * 4.2 * T;
+      const by = a.bodenY ?? boden;
+      ctx.strokeStyle = UMRISS; ctx.lineWidth = 34; ctx.lineCap = 'round';
+      const pfad = () => { ctx.beginPath(); ctx.moveTo(a.x, by + 10); for (let k = 1; k <= 6; k++) ctx.lineTo(a.x + Math.sin(zeit * 6 + k) * 7, by - (hoehe * k) / 6); };
+      pfad(); ctx.stroke(); ctx.strokeStyle = '#9b59c9'; ctx.lineWidth = 26; pfad(); ctx.stroke();
+      for (let k = 1; k < 6; k++) kreis(ctx, a.x + 6 + Math.sin(zeit * 6 + k) * 7, by - (hoehe * k) / 6, 4, '#e8c4f5', false);
+    }
+  }
+  if (b.schutz > 0.2 && Math.floor(b.schutz * 16) % 2 === 0) return;
+  const mx = b.x + b.w / 2;
+  ctx.save(); ctx.translate(mx, b.y + b.h);
+  if (b.tot) { ctx.rotate(Math.sin(b.todZeit * 10) * 0.3); ctx.globalAlpha = Math.max(0, 1 - b.todZeit / 2); }
+  ctx.scale(1.15, 1.15);
+  krakeBild(ctx, zeit, { puste: b.puste, muede: b.zustand === 'muede', wut: b.leben === 1, blick: b.blick, froh: b.froh });
+  ctx.restore();
+  if (b.zustand === 'muede' && !b.tot) {
+    for (let i = 0; i < 3; i++) { const a = zeit * 4 + (i * Math.PI * 2) / 3; stern(ctx, mx + Math.cos(a) * 44, b.y - 6 + Math.sin(a) * 8, 7, '#ffd23f'); }
+  }
+}
+
+// ---------- Endgegner 5: Grummel (Klapperberg) ----------
+BOSS_INFOS.golem = {
+  name: 'Grummel',
+  faehigkeit: 'Riesiger Steingolem mit einem Kristall auf dem Kopf.',
+  angriff: 'Duckt er sich mit ⬇, springt er hoch und lässt Steine von oben fallen (Schatten am Boden!). Zeigt er ⬅ oder ➡, rollt er sich zur Kugel und donnert los – drüberspringen!',
+  schwachstelle: 'Rollt er gegen die Wand, sitzt er benommen da und der Kristall leuchtet: draufspringen, Schwert oder Pfeil!',
+};
+
+function neuerGolem(b) {
+  return {
+    art: 'golem', x: b.x - 55, y: b.y - 110, w: 110, h: 110, bodenY: b.y, normH: 110,
+    leben: 3, max: 3, zustand: 'schlaeft', uhr: 0, naechste: 'stampfen', blick: -1, vy: 0, roll: 0, abpraller: 0,
+    schutz: 0, tot: false, todZeit: 0, lauf: 0,
+  };
+}
+
+const golemKugel = (b) => b.zustand === 'rollen';
+
+function bewegeGolem(b, dt, spiel) {
+  const h = spiel.held;
+  const { von, bis } = spiel.welt.arena;
+  const boden = spiel.welt.arena.boden ?? b.bodenY;
+  b.uhr -= dt;
+  b.schutz = Math.max(0, b.schutz - dt);
+  if (b.tot) { b.todZeit += dt; return; }
+  const wut = b.leben === 1;
+  const hx = h.x + h.w / 2, mitte = b.x + b.w / 2;
+  // Kugel ist kleiner als der stehende Golem
+  const zielH = golemKugel(b) ? 84 : b.normH;
+  if (b.h !== zielH) { b.y += b.h - zielH; b.x += (b.w - zielH) / 2; b.w = b.h = zielH; if (zielH === b.normH) b.w = 110; }
+  switch (b.zustand) {
+    case 'schlaeft': break;
+    case 'start': if (b.uhr <= 0) { b.zustand = 'laufen'; b.uhr = 1.4; } break;
+    case 'laufen':
+      b.blick = hx > mitte ? 1 : -1; b.lauf += dt;
+      b.x += b.blick * (wut ? 120 : 85) * dt;
+      if (b.uhr <= 0) {
+        b.zustand = b.naechste === 'stampfen' ? 'ducken' : 'zeigen';
+        b.naechste = b.naechste === 'stampfen' ? 'rollen' : 'stampfen';
+        b.uhr = 0.7;
+      }
+      break;
+    case 'ducken':
+      if (b.uhr <= 0) { b.zustand = 'sprung'; b.vy = -900; spiel.klang('sprung'); }
+      break;
+    case 'sprung':
+      b.vy += 2200 * dt; b.y += b.vy * dt;
+      if (b.y + b.h >= boden) {
+        b.y = boden - b.h; b.vy = 0;
+        spiel.klang('stampf'); spiel.staub(mitte, boden, 14, '#a9acb8');
+        // Steine fallen von oben: einer genau beim Helden, die anderen verteilt
+        const anzahl = wut ? 5 : 3;
+        for (let i = 0; i < anzahl; i++) {
+          const x = i === 0 ? hx : von + 40 + Math.random() * (bis - von - 80);
+          spiel.geschosse.push({ art: 'stein', abwehrbar: true, x, y: boden - 9 * T, bodenY: boden, r: 16, schwer: 1500, vx: 0, vy: 0, leben: 4, warte: 0.7 + i * 0.15 });
+        }
+        b.zustand = 'laufen'; b.uhr = wut ? 1.4 : 1.9;
+      }
+      break;
+    case 'zeigen':
+      b.blick = hx > mitte ? 1 : -1;
+      if (b.uhr <= 0) { b.zustand = 'rollen'; b.abpraller = wut ? 1 : 0; spiel.klang('wurf'); }
+      break;
+    case 'rollen': {
+      b.roll += b.blick * dt * 9;
+      b.x += b.blick * (wut ? 640 : 520) * dt;
+      const anWand = b.blick > 0 ? b.x + b.w >= bis - 6 : b.x <= von + 6;
+      if (anWand) {
+        b.x = Math.max(von + 6, Math.min(bis - 6 - b.w, b.x));
+        spiel.klang('stampf'); spiel.staub(b.blick > 0 ? b.x + b.w : b.x, boden - 40, 12, '#a9acb8');
+        if (b.abpraller > 0) { b.abpraller--; b.blick *= -1; }
+        else { b.zustand = 'benommen'; b.uhr = wut ? 2.0 : 2.5; }
+      }
+      break;
+    }
+    case 'benommen':
+      if (b.uhr <= 0) { b.zustand = 'laufen'; b.uhr = 1.2; }
+      break;
+  }
+  b.x = Math.max(von + 6, Math.min(bis - 6 - b.w, b.x));
+}
+
+function golemGetroffen(b, spiel, art) {
+  if (b.tot || b.schutz > 0) return false;
+  if (b.zustand !== 'benommen') { b.schutz = 0.15; spiel.klang('abprall'); return false; }
+  b.leben--; b.schutz = 1.0;
+  spiel.klang('bosstreffer');
+  spiel.staub(b.x + b.w / 2, b.y + 10, 10, '#c9a8ff');
+  if (b.leben <= 0) { b.tot = true; spiel.bossBesiegt(); }
+  else { b.zustand = 'laufen'; b.uhr = 1.0; }
+  return true;
+}
+
+function golemBild(ctx, zeit, { zustand = 'laufen', lauf = 0, wut = false, roll = 0, kristall = false, froh = false } = {}) {
+  const stein = wut ? '#8f7f86' : '#8c8f9c', dunkel = '#6a6d7c', hell = '#b3b6c2';
+  if (zustand === 'rollen') {
+    ctx.save(); ctx.translate(0, -42); ctx.rotate(roll);
+    ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; const r = 42 - (i % 2) * 4; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    ctx.closePath(); fuelle(ctx, stein);
+    ctx.strokeStyle = dunkel; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 24, 0.3, 2.6); ctx.stroke();
+    kreis(ctx, 0, -30, 7, '#b88cff');
+    ctx.restore();
+    return;
+  }
+  const duck = zustand === 'ducken' ? 14 : 0;
+  const schritt = Math.sin(lauf * 6) * 6;
+  // Beine
+  rundesRechteck(ctx, -38, -36 + duck / 2, 28, 36 - duck / 2, 8); fuelle(ctx, dunkel);
+  rundesRechteck(ctx, 10, -36 + duck / 2 - schritt * 0.3, 28, 36 - duck / 2, 8); fuelle(ctx, dunkel);
+  ctx.save(); ctx.translate(0, duck);
+  // Körper
+  rundesRechteck(ctx, -50, -100, 100, 70, 22); fuelle(ctx, stein);
+  ctx.fillStyle = hell; ctx.beginPath(); ctx.ellipse(-24, -84, 14, 7, -0.3, 0, 7); ctx.fill();
+  ctx.fillStyle = dunkel; for (const [x, y] of [[20, -50], [-30, -46], [32, -82]]) { ctx.beginPath(); ctx.ellipse(x, y, 6, 4, 0, 0, 7); ctx.fill(); }
+  // Arme
+  const arm = zustand === 'ducken' ? -20 : schritt;
+  rundesRechteck(ctx, -66, -92 + arm, 24, 52, 10); fuelle(ctx, stein);
+  rundesRechteck(ctx, 42, -92 - arm, 24, 52, 10); fuelle(ctx, stein);
+  // Gesicht
+  if (zustand === 'benommen') {
+    for (const x of [-16, 16]) { ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.beginPath(); for (let a = 0; a < 12; a += 0.5) ctx.lineTo(x + Math.cos(a + zeit * 6) * a * 0.7, -72 + Math.sin(a + zeit * 6) * a * 0.7); ctx.stroke(); }
+  } else {
+    auge(ctx, -16, -72, 8, 8, 1, 0.2); auge(ctx, 16, -72, 8, 8, 1, 0.2);
+    if (!froh) { boeseBrauen(ctx, -16, -82, 10); boeseBrauen(ctx, 16, -82, 10); }
+  }
+  if (froh) { ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -58, 10, 0.2, Math.PI - 0.2); ctx.stroke(); }
+  else { ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-12, -50); ctx.lineTo(-4, -54); ctx.lineTo(4, -50); ctx.lineTo(12, -54); ctx.stroke(); }
+  // Kristall auf dem Kopf (leuchtet, wenn er benommen ist)
+  if (kristall) { ctx.fillStyle = 'rgba(200,160,255,.45)'; ctx.beginPath(); ctx.arc(0, -112, 22 + Math.sin(zeit * 10) * 4, 0, 7); ctx.fill(); }
+  ctx.beginPath(); ctx.moveTo(-10, -100); ctx.lineTo(-6, -120); ctx.lineTo(0, -128); ctx.lineTo(6, -120); ctx.lineTo(10, -100); ctx.closePath();
+  fuelle(ctx, kristall ? '#e2c8ff' : '#a77bea');
+  ctx.restore();
+}
+
+function zeichneGolem(ctx, b, zeit) {
+  if (b.schutz > 0.2 && Math.floor(b.schutz * 16) % 2 === 0) return;
+  const mx = b.x + b.w / 2;
+  ctx.save(); ctx.translate(mx, b.y + b.h);
+  if (b.tot) { ctx.globalAlpha = Math.max(0, 1 - b.todZeit / 1.5); ctx.translate(Math.sin(b.todZeit * 40) * 4, b.todZeit * 30); }
+  ctx.scale(b.blick, 1);
+  golemBild(ctx, zeit, { zustand: b.zustand, lauf: b.lauf, wut: b.leben === 1, roll: b.roll, kristall: b.zustand === 'benommen', froh: b.froh });
+  ctx.restore();
+  if ((b.zustand === 'ducken' || b.zustand === 'zeigen') && Math.floor(zeit * 8) % 2 === 0) {
+    ctx.font = '700 34px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center';
+    const zeichen = b.zustand === 'ducken' ? '⬇' : b.blick > 0 ? '➡' : '⬅';
+    ctx.lineWidth = 6; ctx.strokeStyle = UMRISS; ctx.strokeText(zeichen, mx, b.y - 40);
+    ctx.fillStyle = '#ffd23f'; ctx.fillText(zeichen, mx, b.y - 40);
+  }
+  if (b.zustand === 'benommen' && !b.tot) {
+    for (let i = 0; i < 3; i++) { const a = zeit * 4 + (i * Math.PI * 2) / 3; stern(ctx, mx + Math.cos(a) * 44, b.y - 30 + Math.sin(a) * 8, 7, '#ffd23f'); }
+  }
+}
+
+// ---------- Endgegner 6: Grolli (Windmühlen-Inseln) ----------
+BOSS_INFOS.grolli = {
+  name: 'Grolli',
+  faehigkeit: 'Grummelige Donnerwolke, die über der Insel schwebt.',
+  angriff: 'Wo es am Boden GELB blinkt, schlägt gleich ein Blitz ein – weg da! Bläst er die Backen auf, pustet er dich mit Sturm zur Seite. Kleine Regentropfen tun auch weh.',
+  schwachstelle: 'Nach seinen Blitzen ist er erschöpft und sinkt tief herab (Sterne): draufspringen, Schwert oder Pfeil! Er braucht 4 Treffer.',
+};
+
+function neuerGrolli(b) {
+  return {
+    art: 'grolli', x: b.x - 60, y: b.y - 6 * T, w: 120, h: 76, bodenY: b.y,
+    leben: 4, max: 4, zustand: 'schlaeft', uhr: 0, naechste: 'blitz', blick: -1, blitze: [], puste: 0, wind: 0,
+    schutz: 0, tot: false, todZeit: 0,
+  };
+}
+
+function bewegeGrolli(b, dt, spiel) {
+  const h = spiel.held;
+  const { von, bis } = spiel.welt.arena;
+  const boden = spiel.welt.arena.boden ?? b.bodenY;
+  b.bodenArena = boden;
+  b.uhr -= dt;
+  b.schutz = Math.max(0, b.schutz - dt);
+  // Blitze: erst gelbe Warnung am Boden, dann Einschlag
+  for (const z of b.blitze) {
+    z.uhr -= dt;
+    if (z.phase === 'warn' && z.uhr <= 0) { z.phase = 'schlag'; z.uhr = 0.28; spiel.klang('bosstreffer'); spiel.staub(z.x, boden, 8, '#fff3a0'); }
+    else if (z.phase === 'schlag' && z.uhr <= 0) z.phase = 'weg';
+    if (z.phase === 'schlag' && !h.tot && Math.abs(h.x + h.w / 2 - z.x) < 30 && h.y + h.h > b.y + b.h) spiel.heldGetroffen();
+  }
+  b.blitze = b.blitze.filter((z) => z.phase !== 'weg');
+  if (b.tot) { b.todZeit += dt; b.y -= 120 * dt; return; }
+  const wut = b.leben <= 2;
+  const hx = h.x + h.w / 2, mitte = b.x + b.w / 2;
+  const hoch = boden - 6.2 * T;
+  const gleite = (zx, zy, tempo) => {
+    const dx = zx - b.x, dy = zy - b.y, d = Math.hypot(dx, dy);
+    if (d > 1) { const s = Math.min(d, tempo * dt); b.x += (dx / d) * s; b.y += (dy / d) * s; }
+  };
+  b.blick = hx > mitte ? 1 : -1;
+  switch (b.zustand) {
+    case 'schlaeft': break;
+    case 'start': if (b.uhr <= 0) { b.zustand = 'schweben'; b.uhr = 1.6; } break;
+    case 'schweben':
+      gleite(hx - b.w / 2 + Math.sin(spiel.uhr() * 1.3) * 120, hoch + Math.sin(spiel.uhr() * 2) * 14, wut ? 260 : 200);
+      // ab und zu ein Regentropfen
+      if (Math.random() < dt * (wut ? 2.2 : 1.4)) spiel.geschosse.push({ art: 'tropfen', x: mitte + (Math.random() - 0.5) * 80, y: b.y + b.h, r: 8, schwer: 900, vx: 0, vy: 120, leben: 3 });
+      if (b.uhr <= 0) {
+        b.zustand = b.naechste; b.naechste = b.naechste === 'blitz' ? 'pusten' : 'blitz';
+        if (b.zustand === 'blitz') {
+          b.uhr = wut ? 2.6 : 2.4; b.serie = wut ? 5 : 3; b.takt = 0;
+        } else { b.uhr = 0.8; b.puste = 0; b.wind = 0; }
+      }
+      break;
+    case 'blitz':
+      gleite(b.x, hoch - 20, 120);
+      b.takt -= dt;
+      if (b.serie > 0 && b.takt <= 0) {
+        // immer dort, wo der Held gerade ist (im Wutmodus zusätzlich daneben)
+        b.blitze.push({ x: hx, phase: 'warn', uhr: wut ? 0.7 : 0.85 });
+        if (wut && b.serie % 2) b.blitze.push({ x: hx + (Math.random() < 0.5 ? -130 : 130), phase: 'warn', uhr: 0.85 });
+        b.serie--; b.takt = wut ? 0.5 : 0.65;
+      }
+      if (b.serie <= 0 && !b.blitze.length) { b.zustand = 'muede'; b.uhr = wut ? 2.0 : 2.6; }
+      break;
+    case 'pusten':
+      // Backen aufblasen (Warnung), dann Sturm vom Grolli weg
+      b.puste = Math.min(1, b.puste + dt * 1.4);
+      if (b.puste >= 1) {
+        b.wind += dt;
+        const richtung = hx > mitte ? 1 : -1;
+        bewege(h, spiel.welt, richtung * (wut ? 330 : 260) * dt, 0);
+        h.x = Math.max(von + 6, Math.min(bis - h.w - 6, h.x));
+        if (Math.random() < dt * 20) spiel.staub(h.x + h.w / 2, h.y + h.h / 2, 1, '#ffffff');
+        if (b.wind > (wut ? 2.2 : 1.8)) { b.zustand = 'schweben'; b.uhr = wut ? 1.2 : 1.6; b.puste = 0; }
+      }
+      break;
+    case 'muede':
+      gleite(b.x, boden - b.h - 24, 320);
+      if (b.uhr <= 0) { b.zustand = 'schweben'; b.uhr = 1.4; }
+      break;
+  }
+  b.x = Math.max(von + 6, Math.min(bis - b.w - 6, b.x));
+}
+
+function grolliGetroffen(b, spiel, art) {
+  if (b.tot || b.schutz > 0) return false;
+  if (b.zustand !== 'muede') { b.schutz = 0.15; spiel.klang('abprall'); return false; }
+  b.leben--; b.schutz = 1.0;
+  spiel.klang('bosstreffer');
+  if (b.leben <= 0) { b.tot = true; b.blitze = []; spiel.bossBesiegt(); }
+  else { b.zustand = 'schweben'; b.uhr = 1.3; }
+  return true;
+}
+
+function grolliBild(ctx, zeit, { muede = false, puste = 0, wut = false, blick = 1, froh = false } = {}) {
+  const farbe = froh ? '#f4f7ff' : wut ? '#5d6077' : '#7e8299', hell = froh ? '#ffffff' : wut ? '#7b7f97' : '#a3a8bf';
+  const s = 1 + puste * 0.12;
+  ctx.save(); ctx.scale(s, s);
+  ctx.fillStyle = UMRISS;
+  const blasen = [[-38, -30, 30], [0, -46, 38], [38, -30, 30], [-20, -20, 28], [22, -20, 28]];
+  for (const [x, y, r] of blasen) { ctx.beginPath(); ctx.arc(x, y, r + 3, 0, 7); ctx.fill(); }
+  ctx.fillStyle = farbe; for (const [x, y, r] of blasen) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+  ctx.fillStyle = hell; ctx.beginPath(); ctx.arc(-8, -58, 14, 0, 7); ctx.fill();
+  if (muede) {
+    for (const x of [-16, 16]) { ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.beginPath(); for (let a = 0; a < 11; a += 0.5) ctx.lineTo(x + Math.cos(a + zeit * 6) * a * 0.7, -36 + Math.sin(a + zeit * 6) * a * 0.7); ctx.stroke(); }
+  } else {
+    auge(ctx, -16, -36, 8, 9, blick, 0.3); auge(ctx, 16, -36, 8, 9, blick, 0.3);
+    if (!froh) { boeseBrauen(ctx, -16, -48, 10); boeseBrauen(ctx, 16, -48, 10); }
+  }
+  if (froh) { ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -18, 9, 0.2, Math.PI - 0.2); ctx.stroke(); kreis(ctx, -30, -22, 6, 'rgba(255,140,160,.5)', false); kreis(ctx, 30, -22, 6, 'rgba(255,140,160,.5)', false); }
+  else if (puste > 0.2) { kreis(ctx, -30, -20, 8 + puste * 6, '#c7cbe0'); kreis(ctx, 30, -20, 8 + puste * 6, '#c7cbe0'); kreis(ctx, 0, -16, 4 + puste * 2, '#2b2338'); }
+  else { ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -8, 9, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
+  // kleine Blitze an der Seite, wenn er wütend ist
+  if (wut && Math.floor(zeit * 6) % 2) {
+    ctx.fillStyle = '#ffe14a'; ctx.beginPath(); ctx.moveTo(52, -40); ctx.lineTo(62, -24); ctx.lineTo(56, -24); ctx.lineTo(64, -8); ctx.lineTo(50, -28); ctx.lineTo(56, -28); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function zeichneGrolli(ctx, b, zeit) {
+  const boden = b.bodenArena ?? b.bodenY;
+  for (const z of b.blitze) {
+    if (z.phase === 'warn') {
+      ctx.fillStyle = Math.floor(zeit * 12) % 2 ? 'rgba(255,225,74,.85)' : 'rgba(255,170,40,.5)';
+      ctx.beginPath(); ctx.ellipse(z.x, boden - 2, 30, 8, 0, 0, 7); ctx.fill();
+    } else {
+      ctx.strokeStyle = '#fff6a8'; ctx.lineWidth = 12; ctx.lineJoin = 'round';
+      const pfad = () => { ctx.beginPath(); ctx.moveTo(z.x + 10, b.y + b.h - 10); let y = b.y + b.h; let i = 0; while (y < boden) { y += 40; ctx.lineTo(z.x + (i++ % 2 ? 16 : -16), Math.min(y, boden)); } };
+      pfad(); ctx.stroke(); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 5; pfad(); ctx.stroke();
+    }
+  }
+  if (b.schutz > 0.2 && Math.floor(b.schutz * 16) % 2 === 0) return;
+  const mx = b.x + b.w / 2;
+  ctx.save(); ctx.translate(mx, b.y + b.h);
+  if (b.tot) ctx.globalAlpha = Math.max(0, 1 - b.todZeit / 2);
+  grolliBild(ctx, zeit, { muede: b.zustand === 'muede', puste: b.puste, wut: b.leben <= 2, blick: b.blick, froh: b.froh });
+  ctx.restore();
+  if (b.zustand === 'pusten' && b.puste >= 1) {
+    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    for (let i = 0; i < 8; i++) for (const r of [-1, 1]) {
+      const x = mx + r * (60 + ((zeit * 500 + i * 70) % 500)), y = b.y + b.h + 40 + i * 22;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + r * 50, y); ctx.stroke();
+    }
+  }
+  if (b.zustand === 'muede' && !b.tot) {
+    for (let i = 0; i < 3; i++) { const a = zeit * 4 + (i * Math.PI * 2) / 3; stern(ctx, mx + Math.cos(a) * 50, b.y - 4 + Math.sin(a) * 8, 7, '#ffd23f'); }
+  }
+}
+
+// ---------- Endgegner 7: Zauberer Zappelbart (Wolkenschloss) – drei Gestalten ----------
+BOSS_INFOS.zauberer = {
+  name: 'Zauberer Zappelbart',
+  faehigkeit: 'Der Herr des Wolkenschlosses. Verwandelt sich zweimal: erst in einen Feuerdrachen, dann in einen Elementargeist mit den Kräften ALLER Endgegner.',
+  angriff: '1. Zauberer: Zauberkugeln, dann verschwindet er und taucht woanders auf. 2. Drache: lässt Feuer regnen und stürzt herab (⬇). 3. Elementargeist: Blitze (gelb am Boden), Steine (Schatten) und Tinte mit Kokosnüssen.',
+  schwachstelle: 'Zauberer: nach dem Zaubern kurz außer Puste. Drache: nach dem Sturzflug keucht er am Boden. Geist: nach zwei Angriffen sinkt er müde herab. Dann: draufspringen, Schwert oder Pfeil! Das Schwert schlägt Kugeln, Feuer und Tinte zurück.',
+};
+const ZAUBER_PHASEN = [
+  null,
+  { titel: 'Zauberer Zappelbart', leben: 2, w: 70, h: 112 },
+  { titel: 'Zappelbart – Feuerdrache', leben: 2, w: 150, h: 104 },
+  { titel: 'Zappelbart – Elementargeist', leben: 3, w: 130, h: 130 },
+];
+
+function neuerZauberer(b) {
+  const z = { art: 'zauberer', x: b.x - 35, y: b.y - 112, w: 70, h: 112, bodenY: b.y, phase: 1, leben: 2, max: 2, titel: ZAUBER_PHASEN[1].titel,
+    zustand: 'schlaeft', uhr: 0, blick: -1, schutz: 0, tot: false, todZeit: 0, blitze: [], angriffe: 0, folge: 0, takt: 0, serie: 0, vy: 0 };
+  return z;
+}
+
+function setzePhase(b, p) {
+  const d = ZAUBER_PHASEN[p];
+  const mitteX = b.x + b.w / 2, unten = b.y + b.h;
+  b.phase = p; b.leben = b.max = d.leben; b.titel = d.titel;
+  b.w = d.w; b.h = d.h; b.x = mitteX - b.w / 2; b.y = unten - b.h;
+}
+
+function bewegeZauberer(b, dt, spiel) {
+  const h = spiel.held;
+  const { von, bis } = spiel.welt.arena;
+  const boden = spiel.welt.arena.boden ?? b.bodenY;
+  b.bodenArena = boden;
+  b.uhr -= dt; b.takt -= dt;
+  b.schutz = Math.max(0, b.schutz - dt);
+  for (const z of b.blitze) {
+    z.uhr -= dt;
+    if (z.phase === 'warn' && z.uhr <= 0) { z.phase = 'schlag'; z.uhr = 0.28; spiel.klang('bosstreffer'); spiel.staub(z.x, boden, 8, '#fff3a0'); }
+    else if (z.phase === 'schlag' && z.uhr <= 0) z.phase = 'weg';
+    if (z.phase === 'schlag' && !h.tot && Math.abs(h.x + h.w / 2 - z.x) < 30) spiel.heldGetroffen();
+  }
+  b.blitze = b.blitze.filter((z) => z.phase !== 'weg');
+  const hx = h.x + h.w / 2, hy = h.y + h.h / 2, mitte = b.x + b.w / 2;
+  if (b.tot) {
+    // Aufklärung: der kleine Zauberer sitzt da, erzählt kurz und spaziert dann nach rechts davon
+    b.todZeit += dt;
+    b.y = Math.min(boden - b.h, b.y + 300 * dt);
+    if (b.todZeit > 5) { b.blick = 1; b.x += 90 * dt; }
+    return;
+  }
+  const gleite = (zx, zy, tempo) => {
+    const dx = zx - b.x, dy = zy - b.y, d = Math.hypot(dx, dy);
+    if (d > 1) { const s = Math.min(d, tempo * dt); b.x += (dx / d) * s; b.y += (dy / d) * s; }
+    return d;
+  };
+  const kugel = (art, winkel, tempo, extra = {}) => {
+    const sx = mitte + b.blick * b.w * 0.4, sy = b.y + b.h * 0.35;
+    const a = Math.atan2(hy - sy, hx - sx) + winkel;
+    spiel.geschosse.push({ art, abwehrbar: true, x: sx, y: sy, r: 12, schwer: 0, vx: Math.cos(a) * tempo, vy: Math.sin(a) * tempo, leben: 4, ...extra });
+  };
+  if (b.zustand !== 'verwandeln') b.blick = hx > mitte ? 1 : -1;
+  switch (b.zustand) {
+    case 'schlaeft': break;
+    case 'start': if (b.uhr <= 0) { b.zustand = 'zaubern'; b.uhr = 0.9; } break;
+    case 'verwandeln':
+      if (b.uhr <= 0) {
+        setzePhase(b, b.phase + 1);
+        if (b.phase === 2) { b.zustand = 'fliegen'; b.uhr = 2.4; b.takt = 0.8; }
+        else { b.zustand = 'schweben'; b.uhr = 1.4; }
+      }
+      break;
+    // ----- Gestalt 1: Zauberer -----
+    case 'zaubern':
+      if (b.uhr <= 0) {
+        for (const w of [-0.28, 0, 0.28]) kugel('magie', w, 280);
+        spiel.klang('wurf');
+        b.zustand = 'puste'; b.uhr = 1.7;
+      }
+      break;
+    case 'puste': if (b.uhr <= 0) { b.zustand = 'weg'; b.uhr = 0.35; } break;
+    case 'weg':
+      if (b.uhr <= 0) {
+        // Taucht an einer anderen Stelle wieder auf – möglichst weit weg von Theo
+        const plaetze = [von + 2 * T, (von + bis) / 2 - b.w / 2, bis - 2 * T - b.w];
+        plaetze.sort((p, q) => Math.abs(q + b.w / 2 - hx) - Math.abs(p + b.w / 2 - hx));
+        b.x = plaetze[Math.random() < 0.7 ? 0 : 1];
+        b.zustand = 'auftauchen'; b.uhr = 0.35;
+      }
+      break;
+    case 'auftauchen': if (b.uhr <= 0) { b.zustand = 'zaubern'; b.uhr = 0.8; } break;
+    // ----- Gestalt 2: Feuerdrache -----
+    case 'fliegen': {
+      const t = spiel.uhr();
+      gleite((von + bis) / 2 - b.w / 2 + Math.sin(t * 0.9) * (bis - von) * 0.35, boden - 6 * T + Math.sin(t * 2.4) * 16, 260);
+      if (b.takt <= 0) {
+        b.takt = b.leben === 1 ? 0.55 : 0.8;
+        spiel.geschosse.push({ art: 'feuer', abwehrbar: true, x: mitte, y: b.y + b.h * 0.7, r: 12, schwer: 700, vx: Math.sign(hx - mitte) * (60 + Math.random() * 120), vy: 60, leben: 4 });
+        spiel.klang('wurf');
+      }
+      if (b.uhr <= 0) { b.zustand = 'zielen'; b.uhr = 0.75; }
+      break;
+    }
+    case 'zielen':
+      gleite(hx - b.w / 2, boden - 6 * T, 420);
+      if (b.uhr <= 0) { b.zustand = 'sturz'; b.vy = 300; }
+      break;
+    case 'sturz':
+      b.vy += 2600 * dt; b.y += b.vy * dt;
+      if (b.y + b.h >= boden) { b.y = boden - b.h; b.zustand = 'keucht'; b.uhr = b.leben === 1 ? 1.9 : 2.3; spiel.klang('stampf'); spiel.staub(mitte, boden, 16, '#b6acc9'); }
+      break;
+    case 'keucht': if (b.uhr <= 0) { b.zustand = 'fliegen'; b.uhr = 2.4; b.takt = 0.6; } break;
+    // ----- Gestalt 3: Elementargeist (alle Kräfte der Endgegner) -----
+    case 'schweben':
+      gleite(hx - b.w / 2 + Math.sin(spiel.uhr()) * 140, boden - 6.4 * T, 220);
+      if (b.uhr <= 0) {
+        const arten = ['blitz', 'steine', 'tinte'];
+        b.zustand = arten[b.folge % 3]; b.folge++;
+        b.serie = b.zustand === 'blitz' ? 4 : b.zustand === 'steine' ? 5 : 1; b.takt = 0.2; b.uhr = 3;
+      }
+      break;
+    case 'blitz':
+      if (b.serie > 0 && b.takt <= 0) { b.blitze.push({ x: hx, phase: 'warn', uhr: 0.75 }); b.serie--; b.takt = 0.55; }
+      if (b.serie <= 0 && !b.blitze.length) naechsterAngriff(b);
+      break;
+    case 'steine':
+      if (b.serie > 0 && b.takt <= 0) {
+        const x = b.serie === 5 ? hx : von + 40 + Math.random() * (bis - von - 80);
+        spiel.geschosse.push({ art: 'stein', abwehrbar: true, x, y: boden - 9 * T, bodenY: boden, r: 16, schwer: 1500, vx: 0, vy: 0, leben: 4, warte: 0.7 });
+        b.serie--; b.takt = 0.25;
+      }
+      if (b.serie <= 0 && b.uhr <= 1.4) naechsterAngriff(b);
+      break;
+    case 'tinte':
+      if (b.serie > 0) {
+        spiel.tinte?.(mitte, b.y + b.h / 2);
+        for (const w of [-0.3, 0, 0.3]) kugel('tinte', w, 330, { r: 13 });
+        // und von der Seite rollt eine Kokosnuss heran
+        const links = hx > (von + bis) / 2;
+        spiel.geschosse.push({ art: 'kokos', abwehrbar: true, x: links ? von + 20 : bis - 20, y: boden - 30, r: 14, schwer: 0, vx: links ? 420 : -420, vy: 0, leben: 4 });
+        spiel.klang('wurf'); b.serie = 0;
+      }
+      if (b.uhr <= 1.6) naechsterAngriff(b);
+      break;
+    case 'muede':
+      gleite(b.x, boden - b.h, 300);
+      if (b.uhr <= 0) { b.zustand = 'schweben'; b.uhr = 1.2; }
+      break;
+  }
+  b.x = Math.max(von + 6, Math.min(bis - b.w - 6, b.x));
+}
+
+function naechsterAngriff(b) {
+  b.angriffe++;
+  if (b.angriffe % 2 === 0) { b.zustand = 'muede'; b.uhr = b.leben === 1 ? 2.0 : 2.4; }
+  else { b.zustand = 'schweben'; b.uhr = 0.9; }
+}
+
+const zaubererVerwundbar = (b) => !b.tot && ['puste', 'keucht', 'muede'].includes(b.zustand);
+
+function zaubererGetroffen(b, spiel, art) {
+  if (b.tot || b.schutz > 0) return false;
+  if (!zaubererVerwundbar(b)) { b.schutz = 0.15; spiel.klang('abprall'); return false; }
+  b.leben--; b.schutz = 1.0;
+  spiel.klang('bosstreffer');
+  if (b.leben > 0) {
+    if (b.phase === 1) { b.zustand = 'weg'; b.uhr = 0.3; }
+    else if (b.phase === 2) { b.zustand = 'fliegen'; b.uhr = 2.2; b.takt = 0.8; }
+    else { b.zustand = 'schweben'; b.uhr = 1.2; }
+    return true;
+  }
+  if (b.phase < 3) {
+    // Verwandlung!
+    b.zustand = 'verwandeln'; b.uhr = 2.2; b.schutz = 2.2; b.blitze = [];
+    spiel.klang('erscheint');
+    for (let i = 0; i < 3; i++) spiel.staub(b.x + b.w / 2, b.y + b.h / 2, 10, ['#c9a8ff', '#ffd23f', '#ff8fa3'][i]);
+    return true;
+  }
+  // Endgültig besiegt: wird wieder zum kleinen Zauberer
+  setzePhase(b, 1); b.titel = ZAUBER_PHASEN[1].titel;
+  b.tot = true; b.blitze = []; b.zustand = 'besiegt';
+  spiel.bossBesiegt();
+  return true;
+}
+
+/** Zauberer Zappelbart: lila Mantel mit Sternen, Spitzhut, langer zappelnder Bart, Zauberstab. */
+function zaubererBild(ctx, zeit, { zauber = 0, puste = false, froh = false, traurig = false } = {}) {
+  // Mantel
+  ctx.beginPath(); ctx.moveTo(-30, 0); ctx.quadraticCurveTo(-26, -50, -16, -70); ctx.lineTo(16, -70); ctx.quadraticCurveTo(26, -50, 30, 0); ctx.closePath();
+  fuelle(ctx, '#6a3fb0');
+  for (const [x, y] of [[-14, -20], [10, -40], [16, -12]]) stern(ctx, x, y, 4, '#ffd23f');
+  // Kopf
+  kreis(ctx, 0, -80, 15, '#f5d3b3');
+  // Bart (zappelt!)
+  ctx.beginPath(); ctx.moveTo(-13, -78);
+  for (let i = 0; i <= 6; i++) ctx.lineTo(-10 + i * 0.6 + Math.sin(zeit * 9 + i) * 3, -70 + i * 7);
+  ctx.quadraticCurveTo(0, -20 + Math.sin(zeit * 9) * 3, 6 + Math.sin(zeit * 9 + 6) * 3, -28);
+  for (let i = 6; i >= 0; i--) ctx.lineTo(10 - i * 0.6 + Math.sin(zeit * 9 + i + 1) * 3, -70 + i * 7);
+  ctx.lineTo(13, -78); ctx.closePath(); fuelle(ctx, '#f4f4f8');
+  // Augen
+  if (puste || traurig) { for (const x of [-6, 6]) { ctx.strokeStyle = UMRISS; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, -82, 3.5, traurig ? Math.PI * 1.1 : 0.2, traurig ? Math.PI * 1.9 : Math.PI - 0.2, traurig); ctx.stroke(); } }
+  else { auge(ctx, -6, -83, 3.5, 4, 1, 0); auge(ctx, 6, -83, 3.5, 4, 1, 0); if (!froh) { boeseBrauen(ctx, -6, -89, 6); boeseBrauen(ctx, 6, -89, 6); } }
+  // Hut
+  ctx.beginPath(); ctx.moveTo(-24, -92); ctx.lineTo(24, -92); ctx.lineTo(6, -132); ctx.quadraticCurveTo(14, -140, 20, -136); ctx.lineTo(-2, -132); ctx.closePath(); fuelle(ctx, '#6a3fb0');
+  stern(ctx, 2, -108, 5, '#ffd23f');
+  // Zauberstab
+  ctx.strokeStyle = UMRISS; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(22, -40); ctx.lineTo(34, -84); ctx.stroke();
+  ctx.strokeStyle = '#8a5a35'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(22, -40); ctx.lineTo(34, -84); ctx.stroke();
+  if (zauber > 0) { ctx.fillStyle = `rgba(200,160,255,${0.3 + zauber * 0.4})`; ctx.beginPath(); ctx.arc(34, -88, 14 + zauber * 10 + Math.sin(zeit * 20) * 3, 0, 7); ctx.fill(); }
+  stern(ctx, 34, -88, 7, '#ffe14a');
+  if (puste) { ctx.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 3; i++) { const t = (zeit + i / 3) % 1; ctx.beginPath(); ctx.arc(18 + t * 20, -78 - t * 20, 3 + t * 4, 0, 7); ctx.fill(); } }
+}
+
+/** Feuerdrache (mit Zauberhut und Bart – man erkennt ihn noch!). */
+function drachenBild(ctx, zeit, { fluegel = 0, keucht = false } = {}) {
+  // Flügel
+  const f = Math.sin(fluegel) * 0.5;
+  for (const r of [-1, 1]) {
+    ctx.save(); ctx.translate(r * 20, -70); ctx.rotate(r * (-0.6 + f));
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(r * 70, -40); ctx.lineTo(r * 60, -8); ctx.lineTo(r * 74, 10); ctx.lineTo(r * 40, 6); ctx.closePath(); fuelle(ctx, '#c4553f');
+    ctx.restore();
+  }
+  // Körper
+  ctx.beginPath(); ctx.ellipse(-6, -42, 50, 34, 0, 0, 7); fuelle(ctx, '#e8663f');
+  ctx.fillStyle = '#ffcf7a'; ctx.beginPath(); ctx.ellipse(0, -34, 28, 20, 0, 0, 7); ctx.fill();
+  // Schwanz
+  ctx.strokeStyle = UMRISS; ctx.lineWidth = 12; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-50, -40); ctx.quadraticCurveTo(-80, -20 + Math.sin(zeit * 4) * 8, -70, -60); ctx.stroke();
+  ctx.strokeStyle = '#e8663f'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(-50, -40); ctx.quadraticCurveTo(-80, -20 + Math.sin(zeit * 4) * 8, -70, -60); ctx.stroke();
+  // Beine
+  for (const x of [-24, 14]) { rundesRechteck(ctx, x, -16, 18, 16, 6); fuelle(ctx, '#c4553f'); }
+  // Kopf
+  ctx.beginPath(); ctx.ellipse(46, -70, 28, 22, 0.2, 0, 7); fuelle(ctx, '#e8663f');
+  kreis(ctx, 66, -64, 3, UMRISS, false);
+  if (keucht) {
+    ctx.beginPath(); ctx.moveTo(60, -56); ctx.quadraticCurveTo(70, -40, 64, -34); ctx.lineTo(58, -54); ctx.closePath(); fuelle(ctx, '#ff8fa3');
+    for (const x of [36, 50]) { ctx.strokeStyle = UMRISS; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x - 4, -78); ctx.lineTo(x + 4, -74); ctx.moveTo(x - 4, -74); ctx.lineTo(x + 4, -78); ctx.stroke(); }
+  } else { auge(ctx, 44, -76, 5, 6, 1, 0); boeseBrauen(ctx, 44, -84, 8); }
+  // Bart und Hut
+  ctx.beginPath(); ctx.moveTo(40, -54); ctx.quadraticCurveTo(46, -24 + Math.sin(zeit * 9) * 4, 52, -54); ctx.closePath(); fuelle(ctx, '#f4f4f8');
+  ctx.beginPath(); ctx.moveTo(26, -86); ctx.lineTo(58, -90); ctx.lineTo(38, -124); ctx.closePath(); fuelle(ctx, '#6a3fb0');
+  stern(ctx, 40, -100, 4, '#ffd23f');
+}
+
+/** Elementargeist: wirbelnder Geist mit Bart; um ihn kreisen Wasser, Stein, Blitz und Kokosnuss. */
+function geistBild(ctx, zeit, { muede = false } = {}) {
+  const g = ctx.createRadialGradient(0, -70, 10, 0, -70, 70);
+  g.addColorStop(0, '#f1e6ff'); g.addColorStop(1, '#9d7be0');
+  ctx.fillStyle = g; ctx.strokeStyle = UMRISS; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-54, -70); ctx.quadraticCurveTo(-56, -130, 0, -132); ctx.quadraticCurveTo(56, -130, 54, -70);
+  for (let i = 0; i <= 6; i++) ctx.lineTo(54 - i * 18, -20 + (i % 2 ? -14 : 0) + Math.sin(zeit * 5 + i) * 5);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  if (muede) { for (const x of [-18, 18]) { ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.beginPath(); for (let a = 0; a < 11; a += 0.5) ctx.lineTo(x + Math.cos(a + zeit * 6) * a * 0.7, -86 + Math.sin(a + zeit * 6) * a * 0.7); ctx.stroke(); } }
+  else { auge(ctx, -18, -88, 9, 10, 1, 0.2); auge(ctx, 18, -88, 9, 10, 1, 0.2); boeseBrauen(ctx, -18, -100, 11); boeseBrauen(ctx, 18, -100, 11); }
+  ctx.beginPath(); ctx.moveTo(-22, -66); ctx.quadraticCurveTo(0, -10 + Math.sin(zeit * 9) * 6, 22, -66); ctx.closePath(); fuelle(ctx, '#f4f4f8');
+  ctx.beginPath(); ctx.moveTo(-34, -124); ctx.lineTo(34, -124); ctx.lineTo(6, -176); ctx.closePath(); fuelle(ctx, '#6a3fb0');
+  stern(ctx, 2, -146, 6, '#ffd23f');
+  const kreisend = [['#7fc4ff', 'wasser'], ['#8c8f9c', 'stein'], ['#ffe14a', 'blitz'], ['#7a4a28', 'kokos']];
+  kreisend.forEach(([farbe], i) => {
+    const a = zeit * 1.8 + (i * Math.PI) / 2;
+    kreis(ctx, Math.cos(a) * 78, -76 + Math.sin(a) * 30, 11, farbe);
+  });
+}
+
+function zeichneZauberer(ctx, b, zeit) {
+  const boden = b.bodenArena ?? b.bodenY;
+  for (const z of b.blitze) {
+    if (z.phase === 'warn') {
+      ctx.fillStyle = Math.floor(zeit * 12) % 2 ? 'rgba(255,225,74,.85)' : 'rgba(255,170,40,.5)';
+      ctx.beginPath(); ctx.ellipse(z.x, boden - 2, 30, 8, 0, 0, 7); ctx.fill();
+    } else {
+      const pfad = () => { ctx.beginPath(); ctx.moveTo(z.x, boden - 9 * T); let y = boden - 9 * T, i = 0; while (y < boden) { y += 44; ctx.lineTo(z.x + (i++ % 2 ? 16 : -16), Math.min(y, boden)); } };
+      ctx.strokeStyle = '#fff6a8'; ctx.lineWidth = 12; ctx.lineJoin = 'round'; pfad(); ctx.stroke();
+      ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 5; pfad(); ctx.stroke();
+    }
+  }
+  if (b.schutz > 0.2 && b.zustand !== 'verwandeln' && Math.floor(b.schutz * 16) % 2 === 0) return;
+  const mx = b.x + b.w / 2;
+  ctx.save(); ctx.translate(mx, b.y + b.h);
+  if (b.zustand === 'weg') ctx.globalAlpha = Math.max(0, b.uhr / 0.35);
+  if (b.zustand === 'auftauchen') ctx.globalAlpha = 1 - Math.max(0, b.uhr / 0.35);
+  if (b.zustand === 'verwandeln') {
+    // wirbelt immer schneller und leuchtet
+    ctx.rotate(Math.sin(zeit * 30) * 0.2);
+    ctx.fillStyle = 'rgba(255,240,200,.6)'; ctx.beginPath(); ctx.arc(0, -b.h / 2, 60 + Math.sin(zeit * 20) * 10, 0, 7); ctx.fill();
+  }
+  ctx.scale(b.blick, 1);
+  if (b.phase === 1) zaubererBild(ctx, zeit, { zauber: b.zustand === 'zaubern' ? 1 - Math.max(0, b.uhr) : 0, puste: b.zustand === 'puste', traurig: b.tot });
+  else if (b.phase === 2) drachenBild(ctx, zeit, { fluegel: zeit * (b.zustand === 'keucht' ? 2 : 12), keucht: b.zustand === 'keucht' });
+  else geistBild(ctx, zeit, { muede: b.zustand === 'muede' });
+  ctx.restore();
+  if (b.zustand === 'zielen' && Math.floor(zeit * 8) % 2 === 0) {
+    ctx.font = '700 34px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.lineWidth = 6; ctx.strokeStyle = UMRISS; ctx.strokeText('⬇', mx, b.y + b.h + 50);
+    ctx.fillStyle = '#ffd23f'; ctx.fillText('⬇', mx, b.y + b.h + 50);
+  }
+  if (zaubererVerwundbar(b)) {
+    for (let i = 0; i < 3; i++) { const a = zeit * 4 + (i * Math.PI * 2) / 3; stern(ctx, mx + Math.cos(a) * 40, b.y - 14 + Math.sin(a) * 8, 7, '#ffd23f'); }
+  }
+  if (b.tot && b.todZeit < 5 && b.todZeit > 0.6) {
+    const text = 'Oh je … ich wollte doch nur nicht mehr allein sein. Komm mit, ich erkläre dir alles!';
+    ctx.font = '600 16px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    const bw = 360, bx = mx - bw / 2, by = b.y - 70;
+    ctx.fillStyle = '#fffdf6'; ctx.strokeStyle = UMRISS; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(bx, by, bw, 50, 14); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = UMRISS; ctx.fillText(text.slice(0, 48), mx, by + 21); ctx.fillText(text.slice(48), mx, by + 41);
+  }
+}
+
+/** Figuren für den Epilog: alte Bekannte, ganz friedlich. */
+export function zeichneFigur(ctx, art, x, boden, zeit) {
+  const b = { x: 0, y: 0, w: 0, h: 0, blick: -1, schutz: 0, tot: false, froh: true, leben: 3, panzer: 0, lauf: zeit, blitze: [], arme: [], puste: 0, roll: 0, todZeit: 0 };
+  ctx.save(); ctx.translate(x, boden);
+  if (art === 'zauberer') { ctx.scale(-1, 1); zaubererBild(ctx, zeit, { froh: true }); }
+  else {
+    const masse = { maulwurf: [70, 70, 'werfen'], eule: [76, 66, 'aufsteigen'], krabbe: [100, 70, 'laufen'], krake: [100, 90, 'schwimmen'], golem: [110, 110, 'laufen'], grolli: [120, 76, 'schweben'] }[art];
+    if (masse) {
+      Object.assign(b, { art, x: -masse[0] / 2, y: -masse[1], w: masse[0], h: masse[1], zustand: masse[2], normH: masse[1], hoehe: 1, bodenY: 0 });
+      if (art === 'grolli') ctx.translate(0, -50 + Math.sin(zeit * 2) * 6);
+      zeichneBoss(ctx, b, zeit);
+    }
+  }
+  ctx.restore();
+}
+
 // ---------- Verteiler: ein Ort für alle Endgegner ----------
 const BOSSE = {
   maulwurf: { neu: neuerMaulwurf, bewege: bewegeMaulwurf, oben: maulwurfOben, getroffen: maulwurfGetroffen, zeichne: zeichneMaulwurf,
@@ -1055,6 +1930,18 @@ const BOSSE = {
   krabbe: { neu: neueKrabbe, bewege: bewegeKrabbe, oben: (b) => !b.tot && b.zustand === 'steckt', getroffen: krabbeGetroffen, zeichne: zeichneKrabbe,
     koerper: (b) => !b.tot && b.zustand !== 'schlaeft',
     gefaehrlich: (b) => !b.tot && b.schutz <= 0 && !['schlaeft', 'steckt', 'start', 'schlag'].includes(b.zustand) },
+  zauberer: { neu: neuerZauberer, bewege: bewegeZauberer, oben: zaubererVerwundbar, getroffen: zaubererGetroffen, zeichne: zeichneZauberer,
+    koerper: (b) => !b.tot && !['schlaeft', 'weg', 'verwandeln'].includes(b.zustand),
+    gefaehrlich: (b) => !b.tot && b.schutz <= 0 && b.phase > 1 && !['schlaeft', 'start', 'keucht', 'muede', 'verwandeln'].includes(b.zustand) },
+  grolli: { neu: neuerGrolli, bewege: bewegeGrolli, oben: (b) => !b.tot && b.zustand === 'muede', getroffen: grolliGetroffen, zeichne: zeichneGrolli,
+    koerper: (b) => !b.tot && b.zustand !== 'schlaeft',
+    gefaehrlich: (b) => !b.tot && b.schutz <= 0 && !['schlaeft', 'start', 'muede'].includes(b.zustand) },
+  golem: { neu: neuerGolem, bewege: bewegeGolem, oben: (b) => !b.tot && b.zustand === 'benommen', getroffen: golemGetroffen, zeichne: zeichneGolem,
+    koerper: (b) => !b.tot && b.zustand !== 'schlaeft',
+    gefaehrlich: (b) => !b.tot && b.schutz <= 0 && !['schlaeft', 'start', 'benommen'].includes(b.zustand) },
+  krake: { neu: neueKrake, bewege: bewegeKrake, oben: (b) => !b.tot && b.zustand === 'muede', getroffen: krakeGetroffen, zeichne: zeichneKrake,
+    koerper: (b) => !b.tot && b.zustand !== 'schlaeft',
+    gefaehrlich: (b) => !b.tot && b.schutz <= 0 && !['schlaeft', 'muede', 'start'].includes(b.zustand) },
 };
 export const neuerBoss = (b) => BOSSE[b.art].neu(b);
 export const bewegeBoss = (b, dt, spiel) => BOSSE[b.art].bewege(b, dt, spiel);
@@ -1081,12 +1968,40 @@ export function stern(ctx, x, y, r, farbe) {
 
 /** Feindliche Geschosse (Eicheln, Erdklumpen). */
 export function zeichneGeschoss(ctx, s, zeit) {
-  if (s.art === 'kokos') {
+  if (s.art === 'feuer' || s.art === 'magie') {
+    const feuer = s.art === 'feuer';
+    ctx.fillStyle = feuer ? 'rgba(255,150,40,.45)' : 'rgba(200,160,255,.45)';
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r + 6 + Math.sin(zeit * 30) * 2, 0, 7); ctx.fill();
+    kreis(ctx, s.x, s.y, s.r, feuer ? '#ff7a2f' : '#a77bea');
+    kreis(ctx, s.x - 3, s.y - 3, s.r * 0.45, feuer ? '#ffe14a' : '#f1e6ff', false);
+    return;
+  }
+  if (s.art === 'tropfen') {
+    ctx.fillStyle = '#7fc4ff'; ctx.strokeStyle = UMRISS; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(s.x, s.y - 12); ctx.quadraticCurveTo(s.x + 8, s.y, s.x, s.y + 6); ctx.quadraticCurveTo(s.x - 8, s.y, s.x, s.y - 12); ctx.fill(); ctx.stroke();
+    return;
+  }
+  if (s.art === 'tinte') {
+    ctx.fillStyle = '#2a1a3a';
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill();
+    for (let i = 0; i < 3; i++) { const a = zeit * 6 + i * 2.1; kreis(ctx, s.x + Math.cos(a) * s.r * 0.9, s.y + Math.sin(a) * s.r * 0.9, 5, '#2a1a3a', false); }
+    kreis(ctx, s.x - 4, s.y - 4, 3, 'rgba(255,255,255,.5)', false);
+    return;
+  }
+  if (s.art === 'kokos' || s.art === 'stein') {
     if (s.warte > 0 && s.bodenY) {
       // Schatten am Boden: Hier fällt gleich eine Kokosnuss herunter!
       const blink = Math.floor(zeit * 10) % 2 === 0;
       ctx.fillStyle = blink ? 'rgba(43,35,56,.45)' : 'rgba(232,70,59,.5)';
       ctx.beginPath(); ctx.ellipse(s.x, s.bodenY - 2, 24 - s.warte * 10, 6, 0, 0, 7); ctx.fill();
+      return;
+    }
+    if (s.art === 'stein') {
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(zeit * 3);
+      ctx.beginPath(); for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; ctx.lineTo(Math.cos(a) * s.r * (i % 2 ? 0.85 : 1), Math.sin(a) * s.r * (i % 2 ? 0.85 : 1)); }
+      ctx.closePath(); fuelle(ctx, '#8c8f9c');
+      ctx.fillStyle = '#b3b6c2'; ctx.beginPath(); ctx.ellipse(-4, -5, 5, 3, -0.4, 0, 7); ctx.fill();
+      ctx.restore();
       return;
     }
     kokosnuss(ctx, s.x, s.y, s.r, zeit * (s.vx ? 10 * Math.sign(s.vx) : 3));
@@ -1130,6 +2045,41 @@ export function zeichneVorschau(canvas, art, zeit = 0) {
     ctx.restore();
     return;
   }
+  if (art === 'zauberer') {
+    const s = Math.min(1.2, (h - 8) / 150);
+    ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s); zaubererBild(ctx, zeit, {}); ctx.restore();
+    return;
+  }
+  if (art === 'schluessel') { zeichneSchluessel(ctx, w / 2, h / 2, zeit); return; }
+  if (art === 'feuerstatue') {
+    const s = Math.min(1.2, (h - 8) / 100);
+    ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s); zeichneStatue(ctx, { x: 0, y: 0, blick: 1, uhr: (zeit % 2.6) }, zeit); ctx.restore();
+    return;
+  }
+  if (art === 'grolli') {
+    const b = { art, x: -60, y: -76, w: 120, h: 76, leben: 4, zustand: 'schweben', blitze: [], puste: 0, blick: 1, schutz: 0, tot: false };
+    const s = Math.min(1, (h - 8) / 110);
+    ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s);
+    zeichneBoss(ctx, b, zeit);
+    ctx.restore();
+    return;
+  }
+  if (art === 'golem') {
+    const b = { art, x: -55, y: -110, w: 110, h: 110, normH: 110, leben: 3, zustand: 'benommen', lauf: zeit, roll: 0, blick: 1, schutz: 0, tot: false };
+    const s = Math.min(1, (h - 8) / 150);
+    ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s);
+    zeichneBoss(ctx, b, zeit);
+    ctx.restore();
+    return;
+  }
+  if (art === 'krake') {
+    const b = { art, x: -50, y: -90, w: 100, h: 90, leben: 3, zustand: 'schwimmen', arme: [], puste: 0, blick: 1, schutz: 0, tot: false };
+    const s = Math.min(1, (h - 8) / 160);
+    ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s);
+    zeichneBoss(ctx, b, zeit);
+    ctx.restore();
+    return;
+  }
   if (art === 'krabbe') {
     const b = { art, x: -50, y: -70, w: 100, h: 70, panzer: 2, leben: 3, zustand: 'laufen', lauf: zeit, blick: 1, schutz: 0, tot: false };
     const s = Math.min(1, (h - 8) / 150);
@@ -1144,6 +2094,22 @@ export function zeichneVorschau(canvas, art, zeit = 0) {
     ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s);
     zeichneBoss(ctx, b, zeit);
     ctx.restore();
+    return;
+  }
+  if (art === 'strom') {
+    ctx.save(); ctx.translate(w / 2, 0); zeichneStrom(ctx, { x: 0, oben: 6, unten: h - 4 }, zeit); ctx.restore();
+    return;
+  }
+  if (art === 'hauchwolke') {
+    ctx.save(); ctx.translate(w / 2 - 48, h / 2 - 16);
+    ctx.globalAlpha = 0.6 + 0.4 * Math.abs(Math.sin(zeit * 2));
+    ctx.fillStyle = '#eef6ff'; ctx.strokeStyle = '#9fb7d6'; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.ellipse(48, 16, 46, 16, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore();
+    return;
+  }
+  if (art === 'broeckel') {
+    const s = Math.min(1.6, (h - 8) / 60);
+    ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s); ctx.translate(-24, -44); malBroeckelAussen(ctx); ctx.restore();
     return;
   }
   if (art === 'seil' || art === 'sandblock') {

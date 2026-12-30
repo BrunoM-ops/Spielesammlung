@@ -18,9 +18,10 @@ import { erstelleSteuerung } from '../../js/input.js';
 import { profil } from '../../js/profile.js';
 import { richteVollbildEin } from '../../js/vollbild.js';
 import { beiUnterbrechung } from '../../js/unterbrechung.js';
-import { T, DISTEL_INFO, KRISTALL_INFO, HELFER_INFO, FEDER_HOEHE, zeichneFeder, ladeLevel, feld, istFest, zeichneKacheln, zeichneHintergrund, zeichneDeko, zeichneZiel, zeichneHecke, zeichneSeil, zeichneScheibe } from './welt.js';
+import { T, DISTEL_INFO, KRISTALL_INFO, HELFER_INFO, FEDER_HOEHE, zeichneFeder, ladeLevel, feld, istFest, zeichneKacheln, zeichneHintergrund, zeichneDeko, zeichneZiel, zeichneHecke, zeichneSeil, zeichneScheibe, zeichneQuelle, zeichneStrom, zeichneBoe, bewege, muehlenPlatten, zeichneMuehle, zeichneSchluessel, zeichneStatue } from './welt.js';
 import { abkuehlungAn, neuerHeld, bewegeHeld, angreifen, schwertBereich, zeichneHeld, zeichneJunge, zeichnePfeil, HELD_TIPPS, STUFEN,
   ausStufe, stufeVon, wechseln, verliereAusruestung, naechsteAusruestung, nimmAusruestung } from './held.js';
+import { zeichneFigur } from './gegner.js';
 import { GEGNER, BOSS_INFOS, neuerBoss, bewegeBoss, bossOben, bossKoerper, bossGefaehrlich, bossGetroffen, zeichneBoss, zeichneGeschoss, zeichneVorschau, stern } from './gegner.js';
 import { muenze, gegenstand, kreis, glied, fuelle, UMRISS } from './zeichnen.js';
 import * as klang from './klang.js';
@@ -33,6 +34,10 @@ import LEVEL_5 from './level/level-5.js';
 import LEVEL_6 from './level/level-6.js';
 import LEVEL_7 from './level/level-7.js';
 import LEVEL_8 from './level/level-8.js';
+import LEVEL_9 from './level/level-9.js';
+import LEVEL_10 from './level/level-10.js';
+import LEVEL_11 from './level/level-11.js';
+import LEVEL_12 from './level/level-12.js';
 
 const HELD_NAME = 'Theo';             // Name des Jungen – hier änderbar
 const SCHRITT = 1 / 120;              // Physik rechnet 120-mal pro Sekunde
@@ -48,10 +53,10 @@ const LEVELS = [
   { nummer: 6, welt: 'Strand', name: 'Sandburg-Strand', farbe: '#ffe7a8', def: LEVEL_6 },
   { nummer: 7, welt: 'Strand', name: 'Die Kokos-Küste', farbe: '#ffd98a', def: LEVEL_7 },
   { nummer: 8, welt: 'Unterwasser', name: 'Das Blubbermeer', farbe: '#a8dcf5', def: LEVEL_8 },
-  { nummer: 9, welt: 'Steine', name: 'Der Klapperberg', farbe: '#cfd3dc' },
-  { nummer: 10, welt: 'Luft', name: 'Wolkenwege', farbe: '#e3f1ff' },
-  { nummer: 11, welt: 'Luft', name: 'Die Windmühlen-Inseln', farbe: '#d6e8ff' },
-  { nummer: 12, welt: 'Schloss', name: 'Das Wolkenschloss', farbe: '#e2cdf5' },
+  { nummer: 9, welt: 'Berg', name: 'Der Klapperberg', farbe: '#cfd3dc', def: LEVEL_9 },
+  { nummer: 10, welt: 'Luft', name: 'Wolkenwege', farbe: '#e3f1ff', def: LEVEL_10 },
+  { nummer: 11, welt: 'Luft', name: 'Die Windmühlen-Inseln', farbe: '#d6e8ff', def: LEVEL_11 },
+  { nummer: 12, welt: 'Schloss', name: 'Das Wolkenschloss', farbe: '#e2cdf5', def: LEVEL_12 },
 ];
 
 // ---------- Start, Profil, Speicherstand ----------
@@ -127,6 +132,9 @@ const spiel = {
   uhr: () => zeit,
   heldGetroffen,
   heldStirbt,
+  tinte(x, y) {   // dunkle Tintenwolke, nimmt kurz die Sicht
+    for (let i = 0; i < 7; i++) partikel.push({ art: 'tinte', x: x + (Math.random() - 0.5) * 80, y: y + (Math.random() - 0.5) * 60, vx: (Math.random() - 0.5) * 120, vy: (Math.random() - 0.5) * 80, leben: 3.2, max: 3.2, r: 40 + Math.random() * 30 });
+  },
   bossBesiegt,
 };
 
@@ -258,6 +266,12 @@ function starteLevel(nr, ausruestung = {}, neuerVersuch = false, zwischen = null
     while (fy < welt.hoehe && !istFest(feld(welt, t.x, fy))) fy++;
     return { x: t.x * T + T / 2, y: fy * T, text: t.text };
   });
+  if (welt.arena) {
+    // Boden der Arena: erster fester Block unter dem ]-Zeichen (für Hecken und Krakenarme)
+    let fy = welt.arena.fy;
+    while (fy < welt.hoehe - 1 && !istFest(feld(welt, welt.arena.fx, fy))) fy++;
+    welt.arena.boden = fy * T;
+  }
   boss = welt.boss ? neuerBoss(welt.boss) : null;
   punkte = 0; muenzen = 0; levelZeit = 0; getroffen = false;
   herzen = startHerzen(nr, mit); halbesHerz = !!mit?.halb && MODI[mein.modus]?.mitnehmen; sicher = null;
@@ -304,7 +318,8 @@ function merkeZwischenstand() {
   speichereZwischenstand(GAME_ID, {
     levelNr, versuch, punkte, muenzen, levelZeit, getroffen, arenaAktiv, bossWeg, herzen, halbesHerz,
     held: spiel.held, gegner, gegenstaende, boss,
-    karte: w.karte.map((z) => z.join('')),
+    karte: w.karte.map((z, fy) => z.map((c, fx) => { const b = w.broeckel.get(`${fx},${fy}`); return b && !b.wackelt ? b.c ?? '~' : c; }).join('')),
+    schluesselListe: w.schluessel,
     muenzenWeg: w.muenzen.map((m) => m.weg),
     herzenWeg: w.herzen.map((h) => h.weg),
     herzenListe: w.herzen,
@@ -323,6 +338,7 @@ function setzeFort(d) {
   if (Array.isArray(d.herzenListe)) w.herzen = d.herzenListe;
   else d.herzenWeg?.forEach((weg, i) => { if (w.herzen[i]) w.herzen[i].weg = weg; });
   w.kisten = new Map(d.kisten);
+  if (Array.isArray(d.schluesselListe)) w.schluessel = d.schluesselListe;
   d.seileOffen?.forEach((o, i) => { const s = w.seile[i]; if (s && o) { s.offen = true; s.laenge = s.unten - s.oben; } });
   d.scheibenGetroffen?.forEach((g, i) => { if (w.scheiben[i]) w.scheiben[i].getroffen = g; });
   Object.assign(spiel.held, d.held, { sprungPuffer: 0, schild: null, klettert: false });
@@ -355,6 +371,7 @@ function schritt(dt) {
   const { held, welt } = spiel;
   levelZeit += modus === 'spiel' ? dt : 0;
   bewegeHeld(held, modus === 'spiel' ? steuerung : keineEingabe, welt, dt, spiel);
+  plattformenSchritt(dt);
 
   // Arena-Wände
   if (welt.arena && arenaAktiv && !held.tot) {
@@ -366,7 +383,7 @@ function schritt(dt) {
 
   if (held.amBoden && !held.tot) {
     const fy = Math.floor((held.y + held.h + 2) / T);
-    const fest = (x) => { const c = feld(welt, Math.floor(x / T), fy); return istFest(c) || c === '-'; };
+    const fest = (x) => { const c = feld(welt, Math.floor(x / T), fy); return istFest(c) || c === '-' || c === '@'; };
     if (fest(held.x - 20) && fest(held.x + held.w + 20)) sicher = { x: held.x, y: held.y };
   }
   const stachelArt = welt.def.welt === 'hoehle' ? 'kristall' : 'distel';
@@ -380,6 +397,9 @@ function schritt(dt) {
   }
   federnSchritt(dt);
   sandUndSeile(dt);
+  bergSchritt(dt);
+  luftSchritt(dt);
+  schlossSchritt(dt);
   kistenStoss(dt);
   sammeln();
   if (modus === 'spiel') {
@@ -519,6 +539,145 @@ function sandUndSeile(dt) {
       if (welt.karte[fy]?.[fx] === 's') { entdeckt('sandblock', fx * T + T / 2, fy * T); return; }
     }
   }
+}
+
+/** Klapperberg: Felsquellen lassen Rollfelsen los, Bröckelplatten brechen weg und kommen wieder. */
+function bergSchritt(dt) {
+  const { held, welt } = spiel;
+  for (const q of welt.quellen) {
+    // nur aktiv, wenn die Quelle in der Nähe des Bildschirms ist
+    if (q.x < kam.x - 200 || q.x > kam.x + sichtB + 700) continue;
+    q.uhr -= dt;
+    if (q.uhr <= 0 && modus === 'spiel') {
+      q.uhr = q.takt ?? 3.4;
+      spiel.neuerGegner('rollfels', q.x - 30, q.y, { blick: -1, schonung: 0, vy: -200 });
+    }
+  }
+  // Bröckelplatten
+  if (held.amBoden && !held.tot) {
+    const fy = Math.floor((held.y + held.h + 2) / T);
+    for (const fx of [Math.floor((held.x + 4) / T), Math.floor((held.x + held.w - 4) / T)]) {
+      const c = feld(welt, fx, fy);
+      if (c !== '~' && c !== '*') continue;
+      const k = `${fx},${fy}`;
+      if (!welt.broeckel.has(k)) { welt.broeckel.set(k, { fx, fy, c, uhr: c === '*' ? 0.7 : 0.45, wackelt: true }); spiel.klang(c === '*' ? 'puste' : 'abprall'); }
+      const art = c === '~' ? 'broeckel' : 'hauchwolke';
+      if (!gesehen.has(art) && modus === 'spiel') entdeckt(art, fx * T + T / 2, fy * T);
+    }
+  }
+  for (const [k, b] of welt.broeckel) {
+    b.uhr -= dt;
+    if (b.wackelt && b.uhr <= 0) {
+      b.wackelt = false; b.uhr = 4;
+      welt.karte[b.fy][b.fx] = ' ';
+      if (b.c === '*') { spiel.staub(b.fx * T + T / 2, b.fy * T + 20, 6, '#ffffff'); continue; }
+      for (let i = 0; i < 4; i++) partikel.push({ art: 'ziegel', x: b.fx * T + 10 + i * 9, y: b.fy * T + 10, vx: (Math.random() - 0.5) * 120, vy: -80, leben: 1, max: 1, dreh: Math.random() * 6 });
+    } else if (!b.wackelt && b.uhr <= 0) {
+      const platz = { x: b.fx * T, y: b.fy * T, w: T, h: T };
+      if (ueberlappt(held, platz)) { b.uhr = 0.5; continue; }
+      welt.karte[b.fy][b.fx] = b.c ?? '~';
+      welt.broeckel.delete(k);
+    }
+  }
+}
+
+/** Mühlenflügel und Pendelwolken: Wer von oben landet, fährt mit. */
+function plattformenSchritt(dt) {
+  const { held, welt } = spiel;
+  if (held.tot || !welt.muehlen.length || held.klettert) return;
+  const t = levelZeit, vorher = levelZeit - (modus === 'spiel' ? dt : 0);
+  for (const m of welt.muehlen) {
+    if (Math.abs(m.x - held.x) > 8 * T) continue;
+    const jetzt = muehlenPlatten(m, t), alt = muehlenPlatten(m, vorher);
+    for (let i = 0; i < jetzt.length; i++) {
+      const p = jetzt[i], dx = p.x - alt[i].x, dy = p.y - alt[i].y;
+      if (held.vy < 0) continue;
+      if (held.x + held.w - 6 < p.x || held.x + 6 > p.x + p.w) continue;
+      const fuss = held.y + held.h;
+      if (fuss < p.y - 4 || fuss > p.y + Math.max(10, held.vy * dt + Math.abs(dy) + 6)) continue;
+      held.y = p.y - held.h;
+      held.x += dx;
+      held.vy = 0; held.amBoden = true; held.doppel = false;
+      return;
+    }
+  }
+}
+
+/** Wolkenschloss: Schlüssel einsammeln, Türen aufschließen, Feuerstatuen spucken Feuer. */
+let tuerHinweis = 0;
+function schlossSchritt(dt) {
+  const { held, welt } = spiel;
+  const sichtbar = (x) => x > kam.x + 40 && x < kam.x + sichtB - 40;
+  tuerHinweis = Math.max(0, tuerHinweis - dt);
+  for (const s of welt.statuen) {
+    if (modus === 'spiel' && !gesehen.has('feuerstatue') && sichtbar(s.x)) entdeckt('feuerstatue', s.x, s.y - 90);
+    if (s.x < kam.x - 100 || s.x > kam.x + sichtB + 100) continue;
+    s.uhr -= dt;
+    if (s.uhr <= 0 && modus === 'spiel') {
+      s.uhr = 2.6;
+      spiel.geschosse.push({ art: 'feuer', abwehrbar: true, x: s.x + s.blick * 30, y: s.y - 54, r: 12, schwer: 0, vx: s.blick * 300, vy: 0, leben: 4 });
+      spiel.klang('wurf', { x: s.x, w: 1 });
+    }
+  }
+  if (held.tot) return;
+  for (const k of welt.schluessel) {
+    if (k.weg) continue;
+    if (modus === 'spiel' && !gesehen.has('schluessel') && sichtbar(k.x)) entdeckt('schluessel', k.x, k.y - 30);
+    if (Math.abs(k.x - (held.x + held.w / 2)) < 32 && Math.abs(k.y - (held.y + held.h / 2)) < 44) {
+      k.weg = true; held.schluessel = (held.schluessel ?? 0) + 1;
+      spiel.klang('herz'); textPartikel(k.x, k.y - 20, 'Schlüssel!');
+    }
+  }
+  // Tür direkt vor Theo?
+  const fy0 = Math.floor((held.y + 4) / T), fy1 = Math.floor((held.y + held.h - 4) / T);
+  for (const fx of [Math.floor((held.x - 6) / T), Math.floor((held.x + held.w + 6) / T)]) {
+    for (let fy = fy0; fy <= fy1; fy++) {
+      if (feld(welt, fx, fy) !== ':') continue;
+      if (!(held.schluessel > 0)) {
+        if (tuerHinweis <= 0) { textPartikel(fx * T + T / 2, fy * T - 10, 'Verschlossen! Such den Schlüssel.'); tuerHinweis = 2.5; }
+        return;
+      }
+      held.schluessel--;
+      let y = fy; while (feld(welt, fx, y - 1) === ':') y--;
+      while (feld(welt, fx, y) === ':') {
+        welt.karte[y][fx] = ' ';
+        for (let i = 0; i < 4; i++) partikel.push({ art: 'funke', x: fx * T + T / 2, y: y * T + T / 2, vx: (Math.random() - 0.5) * 300, vy: -Math.random() * 300, leben: 0.6, max: 0.6, farbe: '#ffd23f' });
+        y++;
+      }
+      spiel.klang('erscheint'); textPartikel(fx * T + T / 2, fy * T - 10, 'Offen!');
+      return;
+    }
+  }
+}
+
+/** Himmel: Luftströme tragen nach oben, Windböen schieben zur Seite. */
+function luftSchritt(dt) {
+  const { held, welt } = spiel;
+  if (held.tot) return;
+  const mitte = held.x + held.w / 2;
+  for (const s of welt.stroeme) {
+    if (modus === 'spiel' && !gesehen.has('strom') && s.x > kam.x + 60 && s.x < kam.x + sichtB - 60) entdeckt('strom', s.x, s.unten - 80);
+    if (Math.abs(mitte - s.x) > 34 || held.y + held.h < s.oben || held.y > s.unten) continue;
+    // stärker als die Schwerkraft: Theo schwebt hinauf (oben wird es schwächer)
+    const oben = held.y + held.h - s.oben < 60;
+    held.vy = Math.max(oben ? -120 : -460, held.vy - (oben ? 6600 : 9000) * dt);   // Schwerkraft ohne Sprungtaste ist 6000
+    if (held.amBoden && !oben) { held.vy = -320; held.amBoden = false; }
+    held.doppel = false; held.schweben = 0;
+    if (Math.random() < dt * 8) spiel.staub(mitte, held.y + held.h, 1, '#ffffff');
+  }
+  for (const b of welt.def.boeen ?? []) {
+    if (mitte < b.von * T || mitte > b.bis * T) continue;
+    const s = boeStaerke(b);
+    if (s > 0) bewege(held, welt, b.kraft * s * dt, 0);
+  }
+}
+/** 0 = Pause, 1 = volle Böe. Erst kündigt sie sich leise an. */
+function boeStaerke(b) {
+  const t = (levelZeit + (b.versatz ?? 0)) % b.takt;
+  const an = b.takt * 0.45;
+  if (t < 0.6) return t / 0.6 * 0.3;               // Vorwarnung: leichte Striche
+  if (t < an) return 1;
+  return 0;
 }
 
 function seilFaellt(s) {
@@ -920,6 +1079,40 @@ function funken(x, y) {
   }
 }
 
+/** Epilog: alte Bekannte stehen am Weg und erzählen etwas, wenn Theo vorbeikommt. */
+function zeichneEpilogFigur(f) {
+  const held = spiel.held, x = f.x * T + T / 2;
+  let fy = f.y ?? 0; while (fy < spiel.welt.hoehe && !istFest(feld(spiel.welt, f.x, fy))) fy++;
+  const boden = fy * T;
+  zeichneFigur(ctx, f.art, x, boden, zeit);
+  const nah = Math.abs(held.x + held.w / 2 - x) < 3.5 * T;
+  if (!nah) {
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = '700 22px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('💬', x, boden - (f.hoehe ?? 140) - 10 + Math.sin(zeit * 3) * 4);
+    return;
+  }
+  if (!f.gelesen) { f.gelesen = true; spiel.klang('erscheint'); }
+  // Sprechblase
+  ctx.font = '600 17px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+  const zeilen = [], max = 300;
+  for (const absatz of f.text.split('\n')) {
+    let z = '';
+    for (const wort of absatz.split(' ')) { const t = z ? z + ' ' + wort : wort; if (ctx.measureText(t).width > max && z) { zeilen.push(z); z = wort; } else z = t; }
+    zeilen.push(z);
+  }
+  const bw = max + 28, bh = zeilen.length * 22 + 42;
+  const bx = Math.max(kam.x + 10, Math.min(kam.x + sichtB - bw - 10, x - bw / 2)), by = boden - (f.hoehe ?? 140) - bh - 16;
+  ctx.fillStyle = '#fffdf6'; ctx.strokeStyle = UMRISS; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 16); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 10, by + bh - 1); ctx.lineTo(x, by + bh + 16); ctx.lineTo(x + 10, by + bh - 1); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x - 10, by + bh); ctx.lineTo(x, by + bh + 16); ctx.lineTo(x + 10, by + bh); ctx.stroke();
+  ctx.fillStyle = '#7a4fc9'; ctx.font = '700 17px Fredoka, ui-rounded, system-ui, sans-serif';
+  ctx.fillText(f.name, bx + 14, by + 10);
+  ctx.fillStyle = UMRISS; ctx.font = '600 17px Fredoka, ui-rounded, system-ui, sans-serif';
+  zeilen.forEach((z, i) => ctx.fillText(z, bx + 14, by + 34 + i * 22));
+  ctx.textBaseline = 'alphabetic';
+}
+
 function textPartikel(x, y, text) {
   partikel.push({ art: 'text', x, y, vx: 0, vy: -90, leben: 0.8, max: 0.8, text });
 }
@@ -932,6 +1125,7 @@ function partikelSchritt(dt) {
     if (p.art === 'ziegel' || p.art === 'kokos') p.vy += 1800 * dt;
     if (p.art === 'muenze') p.vy += 1600 * dt;
     if (p.art === 'staub') { p.vx *= 0.92; p.vy *= 0.92; }
+    if (p.art === 'tinte') { p.vx *= 0.97; p.vy *= 0.97; }
     if (p.art === 'schirmchen') { p.vx *= 0.98; p.vy = p.vy * 0.97 + 30 * dt; p.x += Math.sin(p.leben * 4) * 20 * dt; }
   }
   partikel = partikel.filter((p) => p.leben > 0);
@@ -955,6 +1149,8 @@ function kameraFolgen(dt) {
   let zielY = kam.y;
   if (mitteY - kam.y > SICHT_H * 0.72) zielY = mitteY - SICHT_H * 0.72;
   else if (mitteY - kam.y < SICHT_H * 0.35) zielY = mitteY - SICHT_H * 0.35;
+  // Berg- und Himmelslevel: Steht Theo, rückt die Kamera so, dass mehr Himmel (und was herunterkommt) zu sehen ist.
+  if (welt.def.kamera === 'boden' && held.amBoden) zielY = mitteY - SICHT_H * 0.62;
   kam.y += (zielY - kam.y) * Math.min(1, dt * 6);
   kam.y = Math.max(0, Math.min(unten, kam.y));
 }
@@ -984,11 +1180,17 @@ function zeichne() {
   for (const g of gegenstaende) if (g.steigt) gegenstand(ctx, g.art, g.x, g.y, zeit);
   zeichneKacheln(ctx, welt, px / skala, py / skala, sichtB, SICHT_H, skala, zeit);
   for (const s of welt.seile) if (sichtbar(s.x)) zeichneSeil(ctx, s, zeit);
+  for (const q of welt.quellen) if (sichtbar(q.x)) zeichneQuelle(ctx, q, zeit);
+  for (const s of welt.stroeme) if (sichtbar(s.x)) zeichneStrom(ctx, s, zeit);
+  for (const m of welt.muehlen) if (Math.abs(m.x - (kam.x + sichtB / 2)) < sichtB) zeichneMuehle(ctx, m, levelZeit, welt);
   for (const z of welt.scheiben) if (sichtbar(z.x)) zeichneScheibe(ctx, z, zeit);
   for (const d of welt.deko) if (sichtbar(d.x)) zeichneDeko(ctx, d, zeit, true);
   for (const f of welt.federn) if (sichtbar(f.x)) zeichneFeder(ctx, f, zeit);
   for (const s of welt.schilder) if (sichtbar(s.x)) schild(ctx, s, held);
   for (const m of welt.muenzen) if (!m.weg && sichtbar(m.x)) muenze(ctx, m.x, m.y, zeit);
+  for (const k of welt.schluessel) if (!k.weg && sichtbar(k.x)) zeichneSchluessel(ctx, k.x, k.y, zeit);
+  for (const s of welt.statuen) if (sichtbar(s.x)) zeichneStatue(ctx, s, zeit);
+  for (const f of welt.def.epilog ?? []) if (sichtbar(f.x * T)) zeichneEpilogFigur(f);
   for (const hz of welt.herzen) if (!hz.weg && sichtbar(hz.x)) herzchen(ctx, hz.x, hz.y, zeit);
   for (const g of gegenstaende) if (!g.steigt) gegenstand(ctx, g.art, g.x, g.y, zeit);
 
@@ -1010,12 +1212,13 @@ function zeichne() {
 
   // Dornenhecken der Arena
   if (welt.arena && boss) {
-    const boden = welt.pxHoehe - 2 * T;
+    const boden = welt.arena.boden ?? welt.pxHoehe - 2 * T;
     if (arenaAktiv) zeichneHecke(ctx, welt.arena.von, boden, 9 * T, zeit);
     if (!bossWeg || arenaAktiv) zeichneHecke(ctx, welt.arena.bis, boden, 9 * T, zeit);
   }
 
   for (const p of partikel) zeichnePartikel(p);
+  for (const b of welt.def.boeen ?? []) zeichneBoe(ctx, b, kam.x, kam.y, sichtB, SICHT_H, zeit, boeStaerke(b));
 
   // Boss-Lebensleiste
   if (boss && arenaAktiv && !boss.tot) {
@@ -1023,13 +1226,18 @@ function zeichne() {
     const bw = 260, bx = sichtB / 2 - bw / 2, by = SICHT_H - 40;
     ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.strokeStyle = UMRISS; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.roundRect(bx - 6, by - 26, bw + 12, 46, 12); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = UMRISS; ctx.font = '700 15px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(BOSS_INFOS[boss.art].name, sichtB / 2, by - 8);
+    ctx.fillStyle = UMRISS; ctx.font = '700 15px Fredoka, ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(boss.titel ?? BOSS_INFOS[boss.art].name, sichtB / 2, by - 8);
     for (let i = 0; i < boss.max; i++) {
       const w = (bw - (boss.max - 1) * 8) / boss.max;
       ctx.fillStyle = i < boss.leben ? '#e8463b' : '#e4e0ea';
       ctx.beginPath(); ctx.roundRect(bx + i * (w + 8), by, w, 12, 6); ctx.fill(); ctx.stroke();
     }
+  }
+  // Schlüssel, die Theo gerade bei sich trägt
+  if (spiel.held.schluessel > 0) {
+    ctx.setTransform(skala, 0, 0, skala, 0, 0);
+    for (let i = 0; i < spiel.held.schluessel; i++) zeichneSchluessel(ctx, 40 + i * 44, 92, 0);
   }
   hudAktualisieren();
 }
@@ -1052,6 +1260,10 @@ function zeichnePartikel(p) {
     ctx.globalAlpha = 1;
   } else if (p.art === 'muenze') {
     muenze(ctx, p.x, p.y, zeit * 3);
+  } else if (p.art === 'tinte') {
+    ctx.globalAlpha = Math.min(1, a * 2) * 0.85;
+    kreis(ctx, p.x, p.y, p.r * (1.6 - a * 0.6), '#1e1230', false);
+    ctx.globalAlpha = 1;
   } else if (p.art === 'kokos') {
     // halbe Kokosnuss-Schale fliegt weg
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.dreh * zeit * 8);
@@ -1378,9 +1590,9 @@ function schirmchen(ctx, x, y, zeit) {
 const LEXIKON = [
   { art: 'stufe1', gruppe: 'Ausrüstung' }, { art: 'stufe2', gruppe: 'Ausrüstung' }, { art: 'stufe3', gruppe: 'Ausrüstung' },
   ...Object.keys(GEGNER).map((art) => ({ art, gruppe: 'Gegner' })),
-  { art: 'distel', gruppe: 'Gefahren' }, { art: 'kristall', gruppe: 'Gefahren' },
-  { art: 'pusteblume', gruppe: 'Helfer' }, { art: 'sprungpilz', gruppe: 'Helfer' }, { art: 'seil', gruppe: 'Helfer' }, { art: 'sandblock', gruppe: 'Helfer' },
-  { art: 'maulwurf', gruppe: 'Endgegner' }, { art: 'eule', gruppe: 'Endgegner' }, { art: 'krabbe', gruppe: 'Endgegner' },
+  { art: 'distel', gruppe: 'Gefahren' }, { art: 'kristall', gruppe: 'Gefahren' }, { art: 'broeckel', gruppe: 'Gefahren' }, { art: 'hauchwolke', gruppe: 'Gefahren' }, { art: 'feuerstatue', gruppe: 'Gefahren' },
+  { art: 'pusteblume', gruppe: 'Helfer' }, { art: 'sprungpilz', gruppe: 'Helfer' }, { art: 'seil', gruppe: 'Helfer' }, { art: 'sandblock', gruppe: 'Helfer' }, { art: 'strom', gruppe: 'Helfer' }, { art: 'schluessel', gruppe: 'Helfer' },
+  { art: 'maulwurf', gruppe: 'Endgegner' }, { art: 'eule', gruppe: 'Endgegner' }, { art: 'krabbe', gruppe: 'Endgegner' }, { art: 'krake', gruppe: 'Endgegner' }, { art: 'golem', gruppe: 'Endgegner' }, { art: 'grolli', gruppe: 'Endgegner' }, { art: 'zauberer', gruppe: 'Endgegner' },
 ];
 
 function eintragText(art) {
@@ -1640,7 +1852,7 @@ requestAnimationFrame(schleife);
 // Zum Testen in der Browser-Konsole erreichbar
 window.jumprun = {
   spiel, starteLevel,
-  get modus() { return modus; }, get kam() { return kam; }, get boss() { return boss; },
-  allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'eule', 'krabbe', 'distel', 'kristall', 'pusteblume', 'sprungpilz', 'seil', 'sandblock', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
+  get modus() { return modus; }, get kam() { return kam; }, get boss() { return boss; }, get platten() { return spiel.welt.muehlen.flatMap((m) => muehlenPlatten(m, levelZeit)); },
+  allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'eule', 'krabbe', 'krake', 'golem', 'grolli', 'zauberer', 'broeckel', 'hauchwolke', 'strom', 'schluessel', 'feuerstatue', 'distel', 'kristall', 'pusteblume', 'sprungpilz', 'seil', 'sandblock', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
   get herzen() { return herzen; }, get gegner() { return gegner; }, set herzen(v) { herzen = v; },
 };
