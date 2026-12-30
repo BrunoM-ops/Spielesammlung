@@ -9,7 +9,7 @@
 //    zeichne()   Comic-Zeichnung (Füße bei 0,0, Blick nach rechts)
 // ============================================================
 
-import { T, bewege, feld, istFest, kanteVoraus, malDistel, malKristall, zeichneFeder, zeichneSeil, malSandblockAussen, malBroeckelAussen, HELFER_INFO } from './welt.js';
+import { T, bewege, feld, istFest, kanteVoraus, malDistel, malKristall, zeichneFeder, zeichneSeil, malSandblockAussen, malBroeckelAussen, zeichneStrom, HELFER_INFO } from './welt.js';
 import { UMRISS, fuelle, kreis, ellipse, rundesRechteck, glied, auge, bodenSchatten } from './zeichnen.js';
 
 const SCHWERKRAFT = 2200;
@@ -228,6 +228,41 @@ export const GEGNER = {
       auge(ctx, 12, -18, 4.5, 4.5, 1, 0);
       boeseBrauen(ctx, 12, -24, 8);
       ctx.strokeStyle = UMRISS; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(19, -10, 3, 0.4, 2.6); ctx.stroke();
+    },
+  },
+
+  // Wolkenwege: Wirbelwind – tut nicht weh, wirbelt dich aber hoch in die Luft
+  wirbel: {
+    info: {
+      name: 'Wirbelwind',
+      faehigkeit: 'Ein kleiner Wirbelsturm, der hin und her saust.',
+      angriff: 'Tut nicht weh – aber er wirbelt dich hoch in die Luft und zur Seite. Pass auf, wo du landest!',
+      schwachstelle: 'Nicht zu besiegen. Manchmal hilft er dir sogar nach oben!',
+    },
+    groesse: [46, 84], stampfbar: true, punkte: 0, harmlos: () => true, gepanzert: () => true,
+    gestampft: () => 'wirbel',
+    bewege(g, welt, dt, spiel) {
+      laufen(g, welt, dt, 110, true);
+      g.pause = Math.max(0, (g.pause ?? 0) - dt);
+      const h = spiel?.held;
+      if (!h || h.tot || g.pause > 0) return;
+      if (h.x + h.w > g.x + 6 && h.x < g.x + g.w - 6 && h.y + h.h > g.y && h.y < g.y + g.h) {
+        h.vy = -1250; h.vx = g.blick * 320; h.doppel = false;
+        g.pause = 0.8;
+        spiel.klang('puste');
+        spiel.staub(h.x + h.w / 2, h.y + h.h, 6, '#ffffff');
+      }
+    },
+    zeichne(ctx, g, zeit) {
+      ctx.save(); ctx.lineCap = 'round';
+      for (let i = 0; i < 7; i++) {
+        const y = -6 - i * 12, r = 8 + i * 4.2, versatz = Math.sin(zeit * 6 + i * 0.8) * 6;
+        ctx.strokeStyle = i % 2 ? 'rgba(200,225,245,.95)' : 'rgba(255,255,255,.95)'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.ellipse(versatz, y, r, 4, 0, zeit * 8 + i, zeit * 8 + i + 5); ctx.stroke();
+      }
+      ctx.strokeStyle = UMRISS; ctx.lineWidth = 2; ctx.globalAlpha = 0.35;
+      ctx.beginPath(); ctx.ellipse(Math.sin(zeit * 6 + 5.6) * 6, -78, 35, 6, 0, 0, 7); ctx.stroke();
+      ctx.restore();
     },
   },
 
@@ -1547,6 +1582,17 @@ export function zeichneVorschau(canvas, art, zeit = 0) {
     ctx.save(); ctx.translate(w / 2, h - 4); ctx.scale(s, s);
     zeichneBoss(ctx, b, zeit);
     ctx.restore();
+    return;
+  }
+  if (art === 'strom') {
+    ctx.save(); ctx.translate(w / 2, 0); zeichneStrom(ctx, { x: 0, oben: 6, unten: h - 4 }, zeit); ctx.restore();
+    return;
+  }
+  if (art === 'hauchwolke') {
+    ctx.save(); ctx.translate(w / 2 - 48, h / 2 - 16);
+    ctx.globalAlpha = 0.6 + 0.4 * Math.abs(Math.sin(zeit * 2));
+    ctx.fillStyle = '#eef6ff'; ctx.strokeStyle = '#9fb7d6'; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.ellipse(48, 16, 46, 16, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore();
     return;
   }
   if (art === 'broeckel') {

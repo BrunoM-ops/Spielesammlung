@@ -15,13 +15,14 @@ export const DISTEL_INFO = {
 };
 const FEST = new Set(['#', 'X', '=', '%', '?', '!', 'U', '&', '$', 's', 'W', '~', 'J']);
 // ~ = Bröckelplatte (bricht kurz nach dem Betreten weg, kommt wieder), J = Buckelstein (Rollfelsen springen daran hoch)
-// V = Felsquelle (oben am Hang: lässt immer wieder Rollfelsen los)
+// @ = Wolke (von unten durchspringbar), * = Hauchwolke (löst sich auf, kommt wieder), | = Luftstrom (trägt nach oben)
+// I = Wirbelwind, V = Felsquelle (oben am Hang: lässt immer wieder Rollfelsen los)
 // & und $ = versteckte Kiste in der Decke (sieht aus wie Fels)
 // s = Sandblock (Schwert, Pfeil oder Kopfstoß zerbröseln ihn), W = Sandburg-Mauer
 // L = eingerolltes Seil (Pfeil drauf: es fällt herunter, mit Hoch klettern), B = Zielscheibe (lässt das nächste Seil fallen)
 const GEGNER_ZEICHEN = {
   k: 'kaefer', r: 'frosch', i: 'biene', e: 'eichhorn', y: 'igel', R: 'ritter',
-  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule', j: 'sandhuepfer', K: 'kokoskrabbe', Q: 'krabbe', F: 'fisch', N: 'krake', E: 'golem',
+  S: 'schnecke', p: 'pilzling', c: 'kraehe', v: 'fledermaus', M: 'maulwurf', O: 'eule', j: 'sandhuepfer', K: 'kokoskrabbe', Q: 'krabbe', F: 'fisch', N: 'krake', E: 'golem', I: 'wirbel',
 };
 const DEKO_ZEICHEN = { f: 'blumen', b: 'busch', g: 'gras', t: 'baum', T: 'tanne', h: 'pilze', w: 'farn', D: 'pilzhaus',
   l: 'palme', C: 'burgturm', m: 'muscheln', A: 'hoehleneingang', G: 'lichtausgang', Y: 'taucherglocke' };
@@ -52,6 +53,18 @@ export const HELFER_INFO = {
     angriff: 'Du fällst in die Tiefe, wenn du trödelst.',
     schwachstelle: 'Schnell weiterlaufen oder gleich weiterspringen!',
   },
+  hauchwolke: {
+    name: 'Hauchwolke',
+    faehigkeit: 'Ganz dünne, gestrichelte Wolke. Stehst du drauf, löst sie sich nach einem Moment in Luft auf – und kommt später wieder.',
+    angriff: 'Wer stehen bleibt, fällt hindurch.',
+    schwachstelle: 'Nicht trödeln: schnell weiterhüpfen!',
+  },
+  strom: {
+    name: 'Luftstrom',
+    faehigkeit: 'Warmer Wind, der nach oben weht – wie ein Fahrstuhl aus Luft.',
+    angriff: 'Keiner – er hilft dir!',
+    schwachstelle: 'Spring hinein und lass dich hochtragen. Oben links oder rechts hinaus auf die nächste Wolke!',
+  },
   sprungpilz: {
     name: 'Sprungpilz',
     faehigkeit: 'Weicher, federnder Hut – wie ein Trampolin.',
@@ -61,6 +74,9 @@ export const HELFER_INFO = {
 };
 
 /** Macht aus der Text-Karte eine Spielwelt. */
+/** Bretter und Wolken: Man steht darauf, springt aber von unten hindurch. */
+export const istEinweg = (c) => c === '-' || c === '@' || c === '*';
+
 export function ladeLevel(def) {
   const zeilen = def.karte;
   const hoehe = zeilen.length;
@@ -71,7 +87,7 @@ export function ladeLevel(def) {
     pxBreite: breite * T, pxHoehe: hoehe * T,
     start: { x: 2 * T, y: (hoehe - 3) * T },
     gegner: [], muenzen: [], herzen: [], deko: [], federn: [], kisten: new Map(), seile: [], scheiben: [],
-    ziel: null, arena: null, boss: null, muenzenGesamt: 0, quellen: [], broeckel: new Map(),
+    ziel: null, arena: null, boss: null, muenzenGesamt: 0, quellen: [], broeckel: new Map(), stroeme: [],
     stoss: new Map(),             // Kisten, die gerade angestoßen wurden
   };
   let arenaVon = null;
@@ -80,6 +96,13 @@ export function ladeLevel(def) {
       const c = karte[y][x];
       const leer = () => { karte[y][x] = ' '; };
       if (c === 'P') { w.start = { x: x * T + T / 2, y: (y + 1) * T }; leer(); }
+      else if (c === '|') {
+        let fy = y - 1;
+        while (fy > 0 && !istFest(karte[fy - 1][x]) && !istEinweg(karte[fy - 1][x])) fy--;
+        // Endet er unter einer Wolke, reicht er ein Stück darüber hinaus – so landet man oben auf der Wolke.
+        const oben = fy > 0 && istEinweg(karte[fy - 1][x]) ? (fy - 1) * T - 14 : fy * T;
+        w.stroeme.push({ x: x * T + T / 2, oben, unten: (y + 1) * T }); leer();
+      }
       else if (c === 'V') { w.quellen.push({ x: x * T + T / 2, y: (y + 1) * T, uhr: 0.6 + (x % 5) * 0.4 }); leer(); }
       else if (c === 'L') { w.seile.push({ x: x * T + T / 2, oben: (y + 1) * T, unten: 0, offen: false, laenge: 0 }); leer(); }
       else if (c === 'B') { w.scheiben.push({ x: x * T + T / 2, y: y * T + T / 2, getroffen: false }); leer(); }
@@ -150,7 +173,7 @@ export function bewege(o, welt, dx, dy, { einweg = true } = {}) {
     const fy = Math.floor((o.y + o.h) / T);
     for (let fx = links; fx <= rechts; fx++) {
       const c = feld(welt, fx, fy);
-      if (istFest(c) || (einweg && c === '-' && untenVorher <= fy * T + 0.5)) {
+      if (istFest(c) || (einweg && istEinweg(c) && untenVorher <= fy * T + 0.5)) {
         o.y = fy * T - o.h; r.boden = true; break;
       }
     }
@@ -174,7 +197,7 @@ export function kanteVoraus(o, welt, richtung) {
   const fx = Math.floor((richtung > 0 ? o.x + o.w + 2 : o.x - 2) / T);
   const fy = Math.floor((o.y + o.h + 2) / T);
   const c = feld(welt, fx, fy);
-  return !(istFest(c) || c === '-');
+  return !(istFest(c) || istEinweg(c));
 }
 
 export function stichtDistel(o, welt) {
@@ -215,6 +238,7 @@ const BODEN_FARBEN = {
   wald: { erde: '#7d5536', dunkel: '#5f3f27', hell: '#94694a', gras: '#3e9a52', grasHell: '#6cc46e' },
   hoehle: { erde: '#6b5848', dunkel: '#54443a', hell: '#86705e', gras: '#8e8a9c', grasHell: '#b4b0c2' },
   strand: { erde: '#e3b66a', dunkel: '#cf9d52', hell: '#f1cf8d', gras: '#f6dc9b', grasHell: '#fff0c4' },
+  luft: { erde: '#b98a5a', dunkel: '#9e7347', hell: '#d0a273', gras: '#6cd35a', grasHell: '#9ef08a' },
   berg: { erde: '#8c8f9c', dunkel: '#717484', hell: '#a9acb8', gras: '#7cb860', grasHell: '#a8d98a' },
   meer: { erde: '#4f7f8f', dunkel: '#3e6876', hell: '#6a98a6', gras: '#d9c48a', grasHell: '#efe0b0' },
 };
@@ -398,6 +422,59 @@ function malStein(c) {
   c.beginPath(); c.moveTo(10, T - 10); c.lineTo(18, T - 18); c.lineTo(16, T - 26); c.stroke();
 }
 
+/** Wolkenplattform: dicke weiße Wolke. Hauchwolke (*) ist dünner und gestrichelt. */
+function malWolke(c, links, rechts, hauch) {
+  c.save();
+  if (hauch) c.globalAlpha = 0.72;
+  c.fillStyle = hauch ? '#eef6ff' : '#ffffff';
+  c.strokeStyle = hauch ? '#8aa6cc' : '#7f9cc4'; c.lineWidth = 3.5;
+  if (hauch) c.setLineDash([6, 5]);
+  c.beginPath();
+  const x0 = links ? 4 : -2, x1 = rechts ? T - 4 : T + 2;
+  c.moveTo(x0, 22);
+  if (links) c.arc(14, 18, 12, Math.PI, Math.PI * 1.5);
+  c.quadraticCurveTo(T / 2, -6, rechts ? T - 14 : T + 2, 6);
+  if (rechts) c.arc(T - 14, 18, 12, Math.PI * 1.5, 0);
+  c.lineTo(x1, 22); c.quadraticCurveTo(T / 2, 34, x0, 22); c.closePath();
+  c.fill(); c.stroke();
+  c.restore();
+  c.fillStyle = 'rgba(180,205,235,.55)'; c.beginPath(); c.ellipse(T / 2, 24, 18, 4, 0, 0, 7); c.fill();
+}
+
+/** Luftstrom: aufsteigende, flimmernde Streifen. */
+export function zeichneStrom(ctx, s, zeit) {
+  ctx.save();
+  const g = ctx.createLinearGradient(0, s.unten, 0, s.oben);
+  g.addColorStop(0, 'rgba(120,200,255,.55)'); g.addColorStop(1, 'rgba(120,200,255,.08)');
+  ctx.fillStyle = g; ctx.fillRect(s.x - 34, s.oben, 68, s.unten - s.oben);
+  ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  const hoehe = s.unten - s.oben;
+  for (let i = 0; i < 7; i++) {
+    const t = (zeit * 0.9 + i / 7) % 1;
+    const y = s.unten - t * hoehe, x = s.x + Math.sin(zeit * 3 + i * 2) * 20;
+    ctx.globalAlpha = Math.sin(t * Math.PI);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.sin(i) * 4, y - 30); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Windböe: waagerechte Windstriche über die ganze Bildhöhe. */
+export function zeichneBoe(ctx, b, kamX, kamY, sichtB, sichtH, zeit, staerke) {
+  if (staerke <= 0) return;
+  const von = Math.max(b.von * T, kamX), bis = Math.min(b.bis * T, kamX + sichtB);
+  if (bis <= von) return;
+  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineCap = 'round'; ctx.lineWidth = 3;
+  const r = Math.sign(b.kraft);
+  for (let i = 0; i < 18; i++) {
+    const breite = bis - von;
+    const x = von + (((i * 137 + zeit * 700 * r) % breite) + breite) % breite;
+    const y = kamY + 60 + ((i * 83) % (sichtH - 120));
+    ctx.globalAlpha = staerke * (0.4 + 0.6 * ((i % 3) / 2));
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - r * 30, y - 6, x - r * 70, y); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function malBrett(c) {
   c.fillStyle = '#7d4b2a';
   c.fillRect(8, 10, 5, T - 14); c.fillRect(T - 13, 10, 5, T - 14);
@@ -464,11 +541,15 @@ export function zeichneKacheln(ctx, welt, kamX, kamY, sichtB, sichtH, skala, zei
         bild = kachelBild(`W${+ob}${+li}${+re}`, skala, (cc) => malSandmauer(cc, ob, li, re));
       }
       else if (c === '-') bild = kachelBild('-', skala, malBrett);
+      else if (c === '@' || c === '*') {
+        const li = !istEinweg(feld(welt, fx - 1, fy)), re = !istEinweg(feld(welt, fx + 1, fy));
+        bild = kachelBild(`${c}${+li}${+re}`, skala, (cc) => malWolke(cc, li, re, c === '*'));
+      }
       else if (c === '^') bild = thema === 'hoehle' ? kachelBild('^k', skala, malKristall) : kachelBild('^', skala, malDistel);
       if (!bild) continue;
       const stoss = welt.stoss.get(`${fx},${fy}`);
       const hoch = stoss ? Math.sin(Math.min(1, stoss / 0.18) * Math.PI) * 10 : 0;
-      const wackel = c === '~' && welt.broeckel.get(`${fx},${fy}`)?.wackelt ? Math.sin(zeit * 60) * 3 : 0;
+      const wackel = (c === '~' || c === '*') && welt.broeckel.get(`${fx},${fy}`)?.wackelt ? Math.sin(zeit * 60) * 3 : 0;
       ctx.drawImage(bild, fx * T - RAND + wackel, fy * T - RAND - hoch, T + RAND * 2, T + RAND * 2);
       // Glitzern auf Kisten
       if ((c === '?' || c === '!') && Math.sin(zeit * 2 + fx) > 0.94) {
@@ -740,6 +821,7 @@ export function zeichneHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit, thema 
   if (thema === 'strand') return strandHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   if (thema === 'meer') return meerHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   if (thema === 'berg') return bergHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
+  if (thema === 'luft') return luftHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
   wiesenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit);
 }
 
@@ -806,6 +888,33 @@ function hoehlenHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
     ctx.fillStyle = `rgba(${f}, ${0.15 * hell})`; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill();
     ctx.fillStyle = `rgba(${f}, ${0.5 + 0.4 * hell})`;
     ctx.beginPath(); ctx.moveTo(x, y - 7); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 7); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.fill();
+  }
+}
+
+/** Luft: weiter Himmel, Sonne, viele Wolkenschichten, Vögel. */
+function luftHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
+  const g = ctx.createLinearGradient(0, 0, 0, sichtH);
+  g.addColorStop(0, '#4aa3f0'); g.addColorStop(0.6, '#a9d7ff'); g.addColorStop(1, '#fdeccf');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, sichtB, sichtH);
+  ctx.fillStyle = 'rgba(255,240,170,.35)'; ctx.beginPath(); ctx.arc(sichtB * 0.8, 120, 90, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(sichtB * 0.8, 120, 52, 0, 7); ctx.fill();
+  const schicht = (faktor, y, r, abstand, farbe, tempo) => {
+    ctx.fillStyle = farbe;
+    for (let i = 0; i < 8; i++) {
+      const x = ((i * abstand - kamX * faktor + zeit * tempo) % (sichtB + abstand) + sichtB + abstand) % (sichtB + abstand) - abstand / 2;
+      const yy = y + ((i * 47) % 60) - kamY * faktor * 0.3;
+      for (const [dx, dy, rr] of [[0, 0, r], [r * 1.1, -r * 0.4, r * 1.25], [r * 2.3, 0, r * 0.95], [r * 1.2, r * 0.3, r]]) { ctx.beginPath(); ctx.arc(x + dx, yy + dy, rr, 0, 7); ctx.fill(); }
+    }
+  };
+  schicht(0.08, sichtH * 0.82, 44, 420, 'rgba(255,255,255,.28)', 4);
+  schicht(0.2, sichtH * 0.6, 28, 330, 'rgba(235,245,255,.38)', 8);
+  schicht(0.35, sichtH * 0.3, 20, 280, 'rgba(235,245,255,.5)', 14);
+  // Vögel
+  ctx.strokeStyle = 'rgba(60,70,100,.6)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    const x = ((i * 290 + zeit * 40 - kamX * 0.25) % (sichtB + 200) + sichtB + 200) % (sichtB + 200) - 100;
+    const y = 160 + i * 40 + Math.sin(zeit + i) * 10, f = Math.sin(zeit * 8 + i) * 6;
+    ctx.beginPath(); ctx.moveTo(x - 10, y - f); ctx.quadraticCurveTo(x - 4, y - 6, x, y); ctx.quadraticCurveTo(x + 4, y - 6, x + 10, y - f); ctx.stroke();
   }
 }
 

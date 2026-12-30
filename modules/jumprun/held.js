@@ -11,7 +11,7 @@
 //  Ausrüstung ist das Level verloren.
 // ============================================================
 
-import { T, bewege, stichtDistel, feld, istFest } from './welt.js';
+import { T, bewege, stichtDistel, feld, istFest, istEinweg } from './welt.js';
 import { UMRISS, fuelle, kreis, ellipse, rundesRechteck, glied, auge, bodenSchatten, pfeilForm } from './zeichnen.js';
 
 export const STUFEN = [
@@ -38,7 +38,7 @@ function bodenNah(h, welt) {
   const fy = Math.floor((h.y + h.h + 26) / T);
   for (const fx of [Math.floor((h.x + 2) / T), Math.floor((h.x + h.w - 2) / T)]) {
     const c = feld(welt, fx, fy);
-    if (istFest(c) || c === '-') return true;
+    if (istFest(c) || istEinweg(c)) return true;
   }
   return false;
 }
