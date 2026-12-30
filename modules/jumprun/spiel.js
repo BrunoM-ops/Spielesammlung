@@ -1178,6 +1178,9 @@ ebene.addEventListener('click', (e) => {
   else if (a === 'lex') zeigeLexikon(lexikonVon, knopf.dataset.art);
   else if (a === 'lex-zu') schliesseLexikon();
   else if (a === 'infos') zeigeLexikon('titel');
+  else if (a === 'mehr-hilfe') zeigeMehrHilfe();
+  else if (a === 'hilfe-pruefen') pruefeMehrHilfe();
+  else if (a === 'infos-zurueck') zeigeLexikon(lexikonVon);
   else if (a === 'modus') { mein.modus = knopf.dataset.wert; speichern(); if (knopf.dataset.zurueck === 'levelwahl') zeigeLevelwahl(); else zeigeTitel(); }
   else if (a === 'naechstes') { const h = spiel.held; starteLevel(levelNr + 1, { ruestung: h.ruestung, bogen: h.bogen, waffe: h.waffe }, false, null, { herzen, halb: halbesHerz }); }
   else if (a === 'musik' || a === 'toene' || a === 'doppeltaste') {
@@ -1446,7 +1449,7 @@ function zeigeLexikon(von = 'spiel', auswahl = null) {
     if (!gesehen.has(e.art)) return `${kopf}<button class="lex-eintrag zu" disabled><span class="lex-bild">?</span><span>Noch nicht entdeckt</span></button>`;
     return `${kopf}<button class="lex-eintrag" data-aktion="lex" data-art="${e.art}" aria-pressed="${e.art === auswahl}">
       <canvas data-vorschau="${e.art}"></canvas><span>${eintragText(e.art).titel}</span>${neu.has(e.art) ? '<em>NEU</em>' : ''}</button>`;
-  }).join('');
+  }).join('') + `<h3>Noch mehr Hilfe</h3><button class="lex-eintrag" data-aktion="mehr-hilfe"><span class="lex-bild">🗝️</span><span>Noch mehr Hilfe?</span></button>`;
   const detail = auswahl ? eintragText(auswahl) : null;
   zeigeEbene(`
     <div class="karte lexikon">
@@ -1460,6 +1463,43 @@ function zeigeLexikon(von = 'spiel', auswahl = null) {
       <div class="reihe"><button class="gross haupt" data-aktion="lex-zu" data-standard>${von === 'spiel' ? 'Weiter spielen' : 'Zurück'}</button></div>
     </div>`);
   ebene.querySelector('.lex-eintrag[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
+}
+
+// ---------- Heimlicher Erwachsenen-Knopf: alle gebauten Level freischalten ----------
+// Gültige E-Mail-Form eingeben (wird NICHT gespeichert und NICHT gesendet).
+// Hardcore bleibt gesperrt, bis ein Level wirklich geschafft ist. Später einfach löschen.
+const EMAIL_FORM = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-z]{2,}$/i;
+
+function zeigeMehrHilfe(fehler = '') {
+  zeigeEbene(`
+    <div class="karte mehr-hilfe">
+      <h2>Noch mehr Hilfe?</h2>
+      <p>Wenn du noch mehr Hilfe benötigst, gib hier eine gültige E-Mail-Adresse ein.</p>
+      <input id="hilfe-mail" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="name@beispiel.de">
+      ${fehler ? `<p class="fehler">${fehler}</p>` : ''}
+      <div class="reihe">
+        <button class="gross haupt" data-aktion="hilfe-pruefen">Freischalten</button>
+        <button class="gross" data-aktion="infos-zurueck" data-standard>Zurück</button>
+      </div>
+    </div>`);
+  const feld = ebene.querySelector('#hilfe-mail');
+  feld.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ebene.querySelector('[data-aktion=hilfe-pruefen]').click(); } });
+  if (!istTouch) feld.focus();
+}
+
+function pruefeMehrHilfe() {
+  const wert = ebene.querySelector('#hilfe-mail')?.value.trim() ?? '';
+  if (!EMAIL_FORM.test(wert)) return zeigeMehrHilfe('Das ist keine gültige E-Mail-Adresse.');
+  const gebaut = LEVELS.filter((l) => l.def).length;
+  mein.freigeschaltet = Math.max(mein.freigeschaltet, gebaut);
+  speichern();
+  zeigeEbene(`
+    <div class="karte mehr-hilfe">
+      <h2>🔓 Alle Level frei!</h2>
+      <p>Du kannst jetzt alle ${gebaut} Level in „Level wählen" spielen. Den Hardcore-Modus gibt es weiter erst, wenn ein Level geschafft ist.</p>
+      <div class="reihe"><button class="gross haupt" data-aktion="levelwahl" data-standard>Level wählen</button>
+      <button class="gross" data-aktion="infos-zurueck">Zurück</button></div>
+    </div>`);
 }
 
 function schliesseLexikon() {
