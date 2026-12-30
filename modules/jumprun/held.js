@@ -92,7 +92,8 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
   // Klettern am Seil: davor stehen und Hoch halten
   const seil = seilBeimHelden(h, welt);
   if (h.klettert && !seil) h.klettert = false;
-  if (!h.klettert && seil && steuer.gedrueckt('hoch') && h.angriff <= 0) {
+  h.seilPause = Math.max(0, (h.seilPause ?? 0) - dt);
+  if (!h.klettert && seil && steuer.gedrueckt('hoch') && h.angriff <= 0 && h.seilPause <= 0) {
     h.klettert = true; h.vx = 0; h.vy = 0; h.schweben = 0;
   }
   if (h.klettert) { klettern(h, steuer, welt, dt, spiel, seil); return; }
@@ -223,8 +224,8 @@ function klettern(h, steuer, welt, dt, spiel, seil) {
   const richtung = (steuer.gedrueckt('rechts') ? 1 : 0) - (steuer.gedrueckt('links') ? 1 : 0);
   // Springen oder zur Seite: loslassen
   if (h.sprungPuffer > 0) {
-    h.klettert = false; h.sprungPuffer = 0;
-    h.vy = -SPRUNG * 0.8; h.vx = richtung * LAUF; if (richtung) h.blick = richtung;
+    h.klettert = false; h.sprungPuffer = 0; h.seilPause = 0.35;   // nicht sofort wieder ans Seil
+    h.vy = -SPRUNG * 0.9; h.vx = richtung * LAUF; if (richtung) h.blick = richtung;
     spiel.klang('sprung');
     return;
   }
@@ -356,6 +357,9 @@ export function naechsteAusruestung(h) {
   if (h.bogen < 2) return 'dreifach';
   return 'bonus';
 }
+
+/** Hat der Held das, was ein Ausrüstungs-Ständer anbietet? */
+export const stationHat = (h, art) => (art === 'bogen' ? h.bogen > 0 : !!h.ruestung);
 
 /** Ausrüstung aufnehmen. */
 export function nimmAusruestung(h, art) {

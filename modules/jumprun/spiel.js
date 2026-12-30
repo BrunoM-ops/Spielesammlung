@@ -18,12 +18,13 @@ import { erstelleSteuerung, tastenName, padName } from '../../js/input.js';
 import { profil } from '../../js/profile.js';
 import { richteVollbildEin } from '../../js/vollbild.js';
 import { beiUnterbrechung } from '../../js/unterbrechung.js';
-import { T, DISTEL_INFO, KRISTALL_INFO, HELFER_INFO, FEDER_HOEHE, zeichneFeder, ladeLevel, feld, istFest, zeichneKacheln, zeichneHintergrund, zeichneDeko, zeichneZiel, zeichneHecke, zeichneSeil, zeichneScheibe, zeichneQuelle, zeichneStrom, zeichneBoe, bewege, muehlenPlatten, zeichneMuehle, zeichneSchluessel, zeichneStatue } from './welt.js';
+import { T, DISTEL_INFO, KRISTALL_INFO, HELFER_INFO, FEDER_HOEHE, zeichneFeder, ladeLevel, feld, istFest, zeichneKacheln, zeichneHintergrund, zeichneDeko, zeichneZiel, zeichneHecke, zeichneSeil, zeichneScheibe, zeichneQuelle, zeichneStrom, zeichneBoe, bewege, muehlenPlatten, zeichneMuehle, zeichneSchluessel, zeichneStatue, zeichneStation } from './welt.js';
 import { abkuehlungAn, neuerHeld, bewegeHeld, angreifen, waffeBenutzen, schwertBereich, zeichneHeld, zeichneJunge, zeichnePfeil, HELD_TIPPS, STUFEN,
   ausStufe, stufeVon, wechseln, verliereAusruestung, naechsteAusruestung, nimmAusruestung } from './held.js';
 import { zeichneFigur } from './gegner.js';
 import { GEGNER, BOSS_INFOS, neuerBoss, bewegeBoss, bossOben, bossKoerper, bossGefaehrlich, bossGetroffen, zeichneBoss, zeichneGeschoss, zeichneVorschau, stern } from './gegner.js';
 import { muenze, gegenstand, kreis, glied, fuelle, UMRISS } from './zeichnen.js';
+import { stationHat } from './held.js';
 import * as klang from './klang.js';
 import { erstelleTouch } from './touch.js';
 import LEVEL_1 from './level/level-1.js';
@@ -211,10 +212,8 @@ function schilderPruefen() {
   const held = spiel.held;
   for (const s of spiel.welt.schilder ?? []) {
     if (s.gelesen || !schildNah(s, held)) continue;
+    // Kein Anhalten mehr: Die Sprechblase erscheint in der Nähe und verschwindet beim Weitergehen.
     s.gelesen = true;
-    modus = 'lesen';
-    lesenSeit = zeit;
-    touch.alleLos();
     klang.spiele('info');
     return;
   }
@@ -406,7 +405,8 @@ const ueberlappt = (a, b, rand = 0) =>
 function schritt(dt) {
   const { held, welt } = spiel;
   levelZeit += modus === 'spiel' ? dt : 0;
-  bewegeHeld(held, modus === 'spiel' ? steuerung : keineEingabe, welt, dt, spiel);
+  if (held.starre > 0) { held.starre -= dt; held.sprungPuffer = 0; }
+  bewegeHeld(held, modus === 'spiel' && !(held.starre > 0) ? steuerung : keineEingabe, welt, dt, spiel);
   plattformenSchritt(dt);
 
   // Arena-Wände
@@ -437,6 +437,7 @@ function schritt(dt) {
   luftSchritt(dt);
   schlossSchritt(dt);
   kistenStoss(dt);
+  stationenSchritt(dt);
   sammeln();
   if (modus === 'spiel') {
     gegnerSchritt(dt);
@@ -525,6 +526,11 @@ function kisteGestossen(fx, fy) {
     }
   } else if (c === 's') {
     sandWeg(fx, fy);
+  } else if (c === '%' && !held.ruestung) {
+    // Ohne Rüstung bleibt der Ziegel ganz, aber das Versteck gibt seinen Inhalt trotzdem frei
+    welt.karte[fy][fx] = '=';
+    welt.stoss.set(schluessel, 0);
+    gegenstandAus(fx, fy, true);
   } else if ((c === '=' || c === '%') && held.ruestung) {
     welt.karte[fy][fx] = ' ';
     if (c === '%') gegenstandAus(fx, fy, true);      // versteckt unter dem Ziegel
@@ -561,7 +567,7 @@ function sandUndSeile(dt) {
     }
   }
   for (const s of welt.seile) {
-    if (s.offen) s.laenge = Math.min(s.unten - s.oben, s.laenge + 900 * dt);
+    if (s.offen) { s.laenge = Math.min(s.unten - s.oben, s.laenge + 900 * dt); s.schnitt = Math.max(0, (s.schnitt ?? 0) - dt); }
     // Auch mit dem Schwert oder einem Kopfstoß (Doppelsprung!) bekommt man die Rolle los
     else if (!held.tot) {
       const rolle = { x: s.x - 18, y: s.oben + 8, w: 36, h: 42 };
@@ -716,9 +722,27 @@ function boeStaerke(b) {
   return 0;
 }
 
+/** Ausrüstungs-Ständer: gibt Schwert (Rüstung) oder einfachen Bogen, wenn der Held es nicht hat. */
+function stationenSchritt(dt) {
+  const { held, welt } = spiel;
+  for (const st of welt.stationen) {
+    st.neu = Math.max(0, st.neu - dt);
+    if (modus === 'spiel' && !gesehen.has('station') && st.x > kam.x + 60 && st.x < kam.x + sichtB - 60) entdeckt('station', st.x, st.y - 60);
+    if (held.tot || st.neu > 0 || stationHat(held, st.art)) continue;
+    if (!ueberlappt(held, { x: st.x - 22, y: st.y - 80, w: 44, h: 80 })) continue;
+    nimmAusruestung(held, st.art);
+    st.neu = 0.5;                                  // wächst danach wieder nach
+    spiel.klang('ausruestung');
+    textPartikel(st.x, st.y - 90, st.art === 'bogen' ? 'Bogen!' : 'Schwert!');
+    touch.symbol(held);
+    hudAktualisieren();
+  }
+}
+
 function seilFaellt(s) {
   if (!s || s.offen) return;
   s.offen = true;
+  s.schnitt = 0.6;
   spiel.klang('erscheint');
   textPartikel(s.x, s.oben + 20, 'Seil!');
 }
@@ -827,6 +851,7 @@ function kokosAb(x, y) {
   for (const s of [-1, 1]) partikel.push({ art: 'kokos', x: x + s * 8, y, vx: s * (120 + Math.random() * 80), vy: -420, leben: 1.1, max: 1.1, dreh: s });
 }
 spiel.kokosAb = kokosAb;
+spiel.textPartikel = (x, y, t) => textPartikel(x, y, t);
 
 function besiege(g, richtung, art = 'fliegt') {
   const typ = GEGNER[g.art];
@@ -957,7 +982,7 @@ function pfeileSchritt(dt) {
     if (!p.abgeprallt) {
       // Eingerolltes Seil oder Zielscheibe getroffen?
       const seil = welt.seile.find((s) => !s.offen && Math.abs(spitzeX - s.x) < 22 && spitzeY > s.oben - 6 && spitzeY < s.oben + 52);
-      const scheibe = welt.scheiben.find((z) => !z.getroffen && Math.hypot(spitzeX - z.x, spitzeY - z.y) < 22);
+      const scheibe = welt.scheiben.find((z) => !z.getroffen && Math.hypot(spitzeX - z.x, spitzeY - z.y) < 30);
       if (seil || scheibe) {
         if (scheibe) { scheibe.getroffen = true; spiel.klang('kiste'); }
         seilFaellt(seil ?? scheibe.seil);
@@ -1095,6 +1120,7 @@ function heldStirbt(gefallen = false) {
     herzen--;
     held.x = sicher.x; held.y = sicher.y; held.vx = 0; held.vy = 0;
     held.unverwundbar = 1.8;
+    held.starre = 0.5;            // kurz stillstehen, damit man nicht gleich wieder ins Loch läuft
     spiel.klang('treffer');
     hudAktualisieren();
     return;
@@ -1222,6 +1248,7 @@ function zeichne() {
   for (const s of welt.stroeme) if (sichtbar(s.x)) zeichneStrom(ctx, s, zeit);
   for (const m of welt.muehlen) if (Math.abs(m.x - (kam.x + sichtB / 2)) < sichtB) zeichneMuehle(ctx, m, levelZeit, welt);
   for (const z of welt.scheiben) if (sichtbar(z.x)) zeichneScheibe(ctx, z, zeit);
+  for (const st of welt.stationen) if (sichtbar(st.x)) zeichneStation(ctx, st, zeit, stationHat(held, st.art), gegenstand);
   for (const d of welt.deko) if (sichtbar(d.x)) zeichneDeko(ctx, d, zeit, true);
   for (const f of welt.federn) if (sichtbar(f.x)) zeichneFeder(ctx, f, zeit);
   for (const s of welt.schilder) if (sichtbar(s.x)) schild(ctx, s, held);
@@ -1763,7 +1790,7 @@ const LEXIKON = [
   { art: 'stufe1', gruppe: 'Ausrüstung' }, { art: 'stufe2', gruppe: 'Ausrüstung' }, { art: 'stufe3', gruppe: 'Ausrüstung' },
   ...Object.keys(GEGNER).map((art) => ({ art, gruppe: 'Gegner' })),
   { art: 'distel', gruppe: 'Gefahren' }, { art: 'kristall', gruppe: 'Gefahren' }, { art: 'broeckel', gruppe: 'Gefahren' }, { art: 'hauchwolke', gruppe: 'Gefahren' }, { art: 'feuerstatue', gruppe: 'Gefahren' },
-  { art: 'pusteblume', gruppe: 'Helfer' }, { art: 'sprungpilz', gruppe: 'Helfer' }, { art: 'seil', gruppe: 'Helfer' }, { art: 'sandblock', gruppe: 'Helfer' }, { art: 'strom', gruppe: 'Helfer' }, { art: 'schluessel', gruppe: 'Helfer' },
+  { art: 'pusteblume', gruppe: 'Helfer' }, { art: 'sprungpilz', gruppe: 'Helfer' }, { art: 'seil', gruppe: 'Helfer' }, { art: 'station', gruppe: 'Helfer' }, { art: 'sandblock', gruppe: 'Helfer' }, { art: 'strom', gruppe: 'Helfer' }, { art: 'schluessel', gruppe: 'Helfer' },
   { art: 'maulwurf', gruppe: 'Endgegner' }, { art: 'eule', gruppe: 'Endgegner' }, { art: 'krabbe', gruppe: 'Endgegner' }, { art: 'krake', gruppe: 'Endgegner' }, { art: 'golem', gruppe: 'Endgegner' }, { art: 'grolli', gruppe: 'Endgegner' }, { art: 'zauberer', gruppe: 'Endgegner' },
 ];
 
@@ -2025,6 +2052,6 @@ requestAnimationFrame(schleife);
 window.jumprun = {
   spiel, starteLevel,
   get modus() { return modus; }, get kam() { return kam; }, get boss() { return boss; }, get platten() { return spiel.welt.muehlen.flatMap((m) => muehlenPlatten(m, levelZeit)); },
-  allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'eule', 'krabbe', 'krake', 'golem', 'grolli', 'zauberer', 'broeckel', 'hauchwolke', 'strom', 'schluessel', 'feuerstatue', 'distel', 'kristall', 'pusteblume', 'sprungpilz', 'seil', 'sandblock', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
+  allesGesehen() { for (const a of [...Object.keys(GEGNER), 'maulwurf', 'eule', 'krabbe', 'krake', 'golem', 'grolli', 'zauberer', 'broeckel', 'hauchwolke', 'strom', 'schluessel', 'feuerstatue', 'distel', 'kristall', 'pusteblume', 'sprungpilz', 'seil', 'station', 'sandblock', 'stufe1', 'stufe2', 'stufe3']) gesehen.add(a); },
   get herzen() { return herzen; }, get gegner() { return gegner; }, set herzen(v) { herzen = v; },
 };

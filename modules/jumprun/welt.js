@@ -38,9 +38,15 @@ export const HELFER_INFO = {
   },
   seil: {
     name: 'Kletterseil',
-    faehigkeit: 'Hängt eingerollt oben fest. Triff es mit einem Pfeil nach oben (Hoch halten und schießen) oder triff die Zielscheibe daneben – dann fällt es herunter.',
+    faehigkeit: 'Hängt aufgerollt oben am Haken, festgebunden mit einer roten Schnur. Schlag mit dem Schwert nach oben dagegen (Hoch halten), schieß einen Pfeil hinein oder triff die Zielscheibe – dann reißt die Schnur und das Seil rollt sich ab.',
     angriff: 'Keiner – es hilft dir!',
     schwachstelle: 'Stell dich davor und halte Hoch: Du kletterst hinauf. Runter = wieder hinab, Springen oder zur Seite = loslassen.',
+  },
+  station: {
+    name: 'Ausrüstungs-Ständer',
+    faehigkeit: 'Hier liegt immer ein Schwert oder ein einfacher Bogen bereit – genau das, was du an dieser Stelle brauchst.',
+    angriff: 'Keiner – er hilft dir!',
+    schwachstelle: 'Hast du es schon, ist er nur blass zu sehen. Verlierst du es, kannst du es hier wieder abholen.',
   },
   sandblock: {
     name: 'Sandblock',
@@ -100,7 +106,7 @@ export function ladeLevel(def) {
     pxBreite: breite * T, pxHoehe: hoehe * T,
     start: { x: 2 * T, y: (hoehe - 3) * T },
     gegner: [], muenzen: [], herzen: [], deko: [], federn: [], kisten: new Map(), seile: [], scheiben: [],
-    ziel: null, arena: null, boss: null, muenzenGesamt: 0, quellen: [], broeckel: new Map(), stroeme: [], muehlen: [], schluessel: [], statuen: [],
+    ziel: null, arena: null, boss: null, muenzenGesamt: 0, quellen: [], broeckel: new Map(), stroeme: [], muehlen: [], schluessel: [], statuen: [], stationen: [],
     stoss: new Map(),             // Kisten, die gerade angestoßen wurden
   };
   let arenaVon = null;
@@ -115,6 +121,10 @@ export function ladeLevel(def) {
         // Endet er unter einer Wolke, reicht er ein Stück darüber hinaus – so landet man oben auf der Wolke.
         const oben = fy > 0 && istEinweg(karte[fy - 1][x]) ? (fy - 1) * T - 14 : fy * T;
         w.stroeme.push({ x: x * T + T / 2, oben, unten: (y + 1) * T }); leer();
+      }
+      else if (c === '1' || c === '2') {
+        // Ausrüstungs-Ständer: gibt nur Schwert (Rüstung) bzw. einfachen Bogen, wenn man ihn gerade nicht hat – kommt immer wieder
+        w.stationen.push({ art: c === '1' ? 'ruestung' : 'bogen', x: x * T + T / 2, y: (y + 1) * T, neu: 0 }); leer();
       }
       else if (c === ';') { w.schluessel.push({ x: x * T + T / 2, y: y * T + T / 2, weg: false }); leer(); }
       else if (c === '{' || c === '}') { w.statuen.push({ x: x * T + T / 2, y: (y + 1) * T, blick: c === '{' ? -1 : 1, uhr: 1 + (x % 4) * 0.5 }); leer(); }
@@ -147,6 +157,18 @@ export function ladeLevel(def) {
     }
   }
   w.muenzenGesamt += w.muenzen.length;
+  // Burg von innen: Hinter Dingen, die in der Halle stehen (Gegner, Bretter, Münzen …), geht die Innenwand weiter
+  const innen = (c) => c === 'd' || c === 'q';
+  w.innen = new Set();
+  for (let y = 0; y < hoehe; y++) {
+    for (let x = 1; x < breite - 1; x++) {
+      const c = karte[y][x];
+      if (innen(c) || istFest(c)) continue;
+      let l = x - 1; while (l >= 0 && !innen(karte[y][l]) && !istFest(karte[y][l]) && x - l < 6) l--;
+      let r = x + 1; while (r < breite && !innen(karte[y][r]) && !istFest(karte[y][r]) && r - x < 6) r++;
+      if (l >= 0 && r < breite && innen(karte[y][l]) && innen(karte[y][r])) w.innen.add(`${x},${y}`);
+    }
+  }
   // Seile hängen bis zum Boden; jede Zielscheibe gehört zum nächsten Seil
   for (const s of w.seile) {
     let fy = Math.floor(s.oben / T);
@@ -391,9 +413,12 @@ export function zeichneMuehle(ctx, m, t, welt) {
   if (m.art === 'pendel') {
     const [p] = muehlenPlatten(m, t);
     ctx.save(); ctx.translate(p.x + 60, p.y + 6);
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#7f9cc4'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.ellipse(0, 0, 62, 14, 0, 0, 7); ctx.fill(); ctx.stroke();
-    for (const dx of [-30, 0, 30]) { ctx.beginPath(); ctx.arc(dx, -6, 16, Math.PI, 0); ctx.fill(); }
+    // Bauschige Wolke ohne Rand: unten leicht bläulich, oben weiße Bäusche
+    ctx.fillStyle = '#dfeaf7';
+    ctx.beginPath(); ctx.ellipse(0, 3, 60, 12, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.ellipse(0, -1, 58, 11, 0, 0, 7); ctx.fill();
+    for (const [dx, r] of [[-34, 14], [-10, 19], [16, 17], [38, 12]]) { ctx.beginPath(); ctx.arc(dx, -5, r, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
     return;
   }
@@ -526,6 +551,35 @@ function malSandmauer(c, oben, links, rechts) {
   }
 }
 
+/** Burg von innen (Hintergrund, nicht fest): dunklere Sandziegel. */
+function malInnenwand(c) {
+  c.fillStyle = '#b98a4c'; c.fillRect(0, 0, T, T);
+  c.strokeStyle = '#9c7238'; c.lineWidth = 2;
+  c.beginPath();
+  for (const y of [T / 3, (2 * T) / 3]) { c.moveTo(0, y); c.lineTo(T, y); }
+  c.moveTo(T / 2, 0); c.lineTo(T / 2, T / 3); c.moveTo(T / 4, T / 3); c.lineTo(T / 4, (2 * T) / 3); c.moveTo((3 * T) / 4, T / 3); c.lineTo((3 * T) / 4, (2 * T) / 3);
+  c.moveTo(T / 2, (2 * T) / 3); c.lineTo(T / 2, T);
+  c.stroke();
+}
+
+/** Fenster von innen: Blick nach draußen aufs Meer. */
+function malInnenfenster(c) {
+  malInnenwand(c);
+  c.beginPath(); c.moveTo(10, T - 6); c.lineTo(10, 20); c.arc(T / 2, 20, T / 2 - 10, Math.PI, 0); c.lineTo(T - 10, T - 6); c.closePath();
+  const g = c.createLinearGradient(0, 8, 0, T - 6); g.addColorStop(0, '#8fd3ff'); g.addColorStop(0.62, '#cdeeff'); g.addColorStop(0.63, '#3aa7e6'); g.addColorStop(1, '#2f8fd0');
+  c.fillStyle = g; c.fill(); c.strokeStyle = UMRISS; c.lineWidth = 3; c.stroke();
+  c.fillStyle = '#e8bd72'; c.fillRect(8, T - 8, T - 16, 5);
+}
+
+/** Fenster in der Außenmauer: Blick hinein, drinnen flackert eine Fackel. */
+function malMauerfenster(c) {
+  c.beginPath(); c.moveTo(13, T - 8); c.lineTo(13, 22); c.arc(T / 2, 22, T / 2 - 13, Math.PI, 0); c.lineTo(T - 13, T - 8); c.closePath();
+  c.fillStyle = '#4a2f1f'; c.fill(); c.strokeStyle = UMRISS; c.lineWidth = 3; c.stroke();
+  c.fillStyle = 'rgba(255,190,90,.55)'; c.beginPath(); c.arc(T / 2, 28, 7, 0, 7); c.fill();
+  c.fillStyle = '#ffd24a'; c.beginPath(); c.ellipse(T / 2, 27, 2.5, 4, 0, 0, 7); c.fill();
+  c.fillStyle = '#e8bd72'; c.fillRect(10, T - 9, T - 20, 4);
+}
+
 function malStein(c) {
   rundesRechteck(c, 1.5, 1.5, T - 3, T - 3, 9);
   fuelle(c, '#a5aec0');
@@ -638,6 +692,7 @@ export function zeichneKacheln(ctx, welt, kamX, kamY, sichtB, sichtH, skala, zei
   for (let fy = y0; fy <= y1; fy++) {
     for (let fx = x0; fx <= x1; fx++) {
       const c = k[fy][fx];
+      if (welt.innen?.has(`${fx},${fy}`)) ctx.drawImage(kachelBild('d', skala, malInnenwand), fx * T - RAND, fy * T - RAND, T + RAND * 2, T + RAND * 2);
       if (c === ' ') continue;
       let bild = null;
       if (fels(c)) {
@@ -657,6 +712,12 @@ export function zeichneKacheln(ctx, welt, kamX, kamY, sichtB, sichtH, skala, zei
         bild = kachelBild(`W${+ob}${+li}${+re}`, skala, (cc) => malSandmauer(cc, ob, li, re));
       }
       else if (c === '-') bild = kachelBild('-', skala, malBrett);
+      else if (c === 'd') bild = kachelBild('d', skala, malInnenwand);
+      else if (c === 'q') bild = kachelBild('q', skala, malInnenfenster);
+      else if (c === 'x') {
+        const ob = feld(welt, fx, fy - 1) !== 'W' && feld(welt, fx, fy - 1) !== 'x';
+        bild = kachelBild(`x${+ob}`, skala, (cc) => { malSandmauer(cc, ob, false, false); malMauerfenster(cc); });
+      }
       else if (c === '@' || c === '*') {
         const li = !istEinweg(feld(welt, fx - 1, fy)), re = !istEinweg(feld(welt, fx + 1, fy));
         bild = kachelBild(`${c}${+li}${+re}`, skala, (cc) => malWolke(cc, li, re, c === '*'));
@@ -1140,17 +1201,31 @@ function strandHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
   ctx.fillStyle = '#ffe98a'; ctx.beginPath(); ctx.arc(sx - 13, 87, 18, 0, 7); ctx.fill();
   const wv = kamX * 0.12 + zeit * 6;
   for (let i = Math.floor(wv / 560) - 1; i <= Math.floor((wv + sichtB) / 560) + 1; i++) wolke(ctx, i * 560 - wv + ((i * 137) % 200), 60 + ((i * 89) % 110), 0.7);
-  // Meer
-  const meerY = sichtH - 230 - kamY * 0.1;
-  const m = ctx.createLinearGradient(0, meerY, 0, meerY + 200);
-  m.addColorStop(0, '#2f9be0'); m.addColorStop(1, '#5cc6f0');
-  ctx.fillStyle = m; ctx.fillRect(0, meerY, sichtB, 400);
-  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-  for (let r = 0; r < 3; r++) {
-    const y = meerY + 18 + r * 34;
-    for (let i = -1; i < sichtB / 90 + 1; i++) {
-      const x = i * 90 - ((kamX * (0.2 + r * 0.08) + zeit * (12 + r * 6)) % 90) + r * 30;
-      ctx.beginPath(); ctx.arc(x, y + Math.sin(zeit * 2 + i + r) * 2, 10, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+  // Meer: schmaler Streifen bis zur Düne, Horizont mit hellem Saum, eine ferne Insel
+  const basisD = sichtH - 110 - kamY * 0.2;          // Dünenkante (wie unten)
+  const meerY = basisD - 118;
+  const m = ctx.createLinearGradient(0, meerY, 0, basisD + 10);
+  m.addColorStop(0, '#7fd0f2'); m.addColorStop(0.35, '#45ade6'); m.addColorStop(1, '#2b8fd4');
+  ctx.fillStyle = m; ctx.fillRect(0, meerY, sichtB, basisD - meerY + 60);
+  ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(0, meerY - 1, sichtB, 3);
+  // ferne Insel (bewegt sich kaum)
+  const ix = ((sichtB * 0.3 - kamX * 0.04) % (sichtB + 600) + sichtB + 600) % (sichtB + 600) - 300;
+  ctx.fillStyle = '#5bb5a6';
+  ctx.beginPath(); ctx.moveTo(ix - 120, meerY + 2); ctx.quadraticCurveTo(ix - 40, meerY - 34, ix + 30, meerY - 22); ctx.quadraticCurveTo(ix + 90, meerY - 14, ix + 140, meerY + 2); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#4a9c8f'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(ix + 10, meerY - 26); ctx.quadraticCurveTo(ix + 14, meerY - 46, ix + 6, meerY - 60); ctx.stroke();
+  ctx.fillStyle = '#4a9c8f';
+  for (const w of [-0.4, 0.5, 1.6, 2.6]) { ctx.beginPath(); ctx.ellipse(ix + 6 + Math.cos(w) * 12, meerY - 62 + Math.sin(w) * 4, 13, 4, w * 0.6, 0, 7); ctx.fill(); }
+  // Glitzern und sanfte Wellenstriche (weiter vorn größer und schneller)
+  ctx.lineCap = 'round';
+  for (let r = 0; r < 4; r++) {
+    const y = meerY + 14 + r * 24, abstand = 120 + r * 50, laenge = 10 + r * 7;
+    ctx.strokeStyle = `rgba(255,255,255,${0.35 + r * 0.12})`; ctx.lineWidth = 2 + r * 0.6;
+    const vers = (kamX * (0.08 + r * 0.05) + zeit * (6 + r * 4)) % abstand;
+    for (let i = -1; i < sichtB / abstand + 1; i++) {
+      const x = i * abstand - vers + ((i * 53 + r * 37) % 60);
+      const w = Math.sin(zeit * 1.6 + i * 1.3 + r) * 3;
+      ctx.beginPath(); ctx.moveTo(x - laenge, y + w); ctx.quadraticCurveTo(x, y + w - 4, x + laenge, y + w); ctx.stroke();
     }
   }
   // ferne Sandburgen auf einer Düne (0.3)
@@ -1159,6 +1234,15 @@ function strandHintergrund(ctx, kamX, kamY, sichtB, sichtH, zeit) {
   ctx.beginPath(); ctx.moveTo(0, basis + 400);
   for (let x = 0; x <= sichtB + 20; x += 20) ctx.lineTo(x, basis - 18 * Math.sin((x + v) * 0.006));
   ctx.lineTo(sichtB + 20, basis + 400); ctx.closePath(); ctx.fill();
+  // Schaum, wo das Meer an den Strand läuft
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  const hub = Math.sin(zeit * 1.2) * 3;
+  ctx.beginPath();
+  for (let x = 0; x <= sichtB + 20; x += 20) {
+    const y = basis - 18 * Math.sin((x + v) * 0.006) - 5 + hub + Math.sin(x * 0.05 + zeit * 2) * 1.5;
+    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
   for (let i = Math.floor(v / 700) - 1; i < (v + sichtB) / 700 + 1; i++) {
     const x = i * 700 - v + ((i * 211) % 260);
     const by = basis - 18 * Math.sin((x + v) * 0.006) + 6;
@@ -1303,15 +1387,32 @@ export function zeichneSeil(ctx, s, zeit) {
   rundesRechteck(ctx, x - 22, oben - 12, 44, 12, 4); fuelle(ctx, '#9a6a3c');
   ctx.strokeStyle = UMRISS; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, oben + 4, 5, Math.PI, 0, true); ctx.stroke();
   if (!s.offen) {
-    // Rolle mit Knoten
+    // Aufgerolltes Seil, mit einer roten Schnur am Haken festgebunden – Schnur durchtrennen, dann rollt es ab
     const w = Math.sin(zeit * 2) * 2;
     glied(ctx, x, oben, x + w, oben + 14, 4, '#d9b27a');
     ctx.save(); ctx.translate(x + w, oben + 30);
     ellipse(ctx, 0, 0, 16, 18, '#d9b27a');
     ctx.strokeStyle = '#a8793d'; ctx.lineWidth = 2.5;
     for (const r of [11, 6]) { ctx.beginPath(); ctx.ellipse(0, 0, r, r * 1.1, 0, 0, 7); ctx.stroke(); }
+    // Schnur: einmal um die Rolle und hoch zum Haken, mit Schleife
+    ctx.strokeStyle = UMRISS; ctx.lineWidth = 5.5;
+    ctx.beginPath(); ctx.moveTo(-17, 2); ctx.quadraticCurveTo(0, 8, 17, 2); ctx.stroke();
+    ctx.strokeStyle = '#e8463b'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-17, 2); ctx.quadraticCurveTo(0, 8, 17, 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(12, -10); ctx.quadraticCurveTo(14, -22, 4, -26); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(-6, 6, 4, 3, 0.4, 0, 7); ctx.stroke();
     ctx.restore();
     return;
+  }
+  if (s.schnitt > 0) {
+    // Die durchgeschnittene Schnur fällt in zwei Stücken herunter
+    const t = 1 - s.schnitt / 0.6;
+    ctx.save(); ctx.globalAlpha = 1 - t; ctx.strokeStyle = '#e8463b'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    for (const r of [-1, 1]) {
+      const sx = x + r * (14 + t * 30), sy = oben + 32 + t * t * 160;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx + r * 8, sy + 6, sx + r * 4, sy + 16); ctx.stroke();
+    }
+    ctx.restore();
   }
   const ende = oben + s.laenge;
   ctx.strokeStyle = UMRISS; ctx.lineWidth = 8; ctx.lineCap = 'round';
@@ -1320,6 +1421,23 @@ export function zeichneSeil(ctx, s, zeit) {
   ctx.beginPath(); ctx.moveTo(x, oben); ctx.lineTo(x + Math.sin(zeit * 1.5) * 2, ende); ctx.stroke();
   ctx.strokeStyle = '#a8793d'; ctx.lineWidth = 2;
   for (let y = oben + 10; y < ende - 4; y += 16) { ctx.beginPath(); ctx.moveTo(x - 3, y); ctx.lineTo(x + 3, y + 6); ctx.stroke(); }
+}
+
+/** Ausrüstungs-Ständer: kleiner Holzständer, darüber schwebt Schwert (Rüstung) oder Bogen.
+ *  hat = Held hat das schon (dann nur blass zu sehen). */
+export function zeichneStation(ctx, st, zeit, hat, zeichneGegenstand) {
+  const { x, y } = st;
+  rundesRechteck(ctx, x - 22, y - 14, 44, 14, 4); fuelle(ctx, '#9a6a3c');
+  rundesRechteck(ctx, x - 6, y - 30, 12, 18, 3); fuelle(ctx, '#b47c45');
+  rundesRechteck(ctx, x - 16, y - 34, 32, 7, 3); fuelle(ctx, '#c98a4b');
+  const wachsen = st.neu > 0 ? 1 - st.neu / 0.5 : 1;
+  ctx.save();
+  ctx.globalAlpha = hat ? 0.3 : 1;
+  ctx.translate(x, y - 58 + Math.sin(zeit * 2.5 + x) * 3);
+  ctx.scale(wachsen, wachsen);
+  if (!hat) { ctx.fillStyle = 'rgba(255,240,150,.35)'; ctx.beginPath(); ctx.arc(0, 0, 24 + Math.sin(zeit * 4) * 2, 0, 7); ctx.fill(); }
+  zeichneGegenstand(ctx, st.art, 0, 0, zeit);
+  ctx.restore();
 }
 
 /** Zielscheibe an der Wand: Ein Pfeil hinein lässt das Seil fallen. */

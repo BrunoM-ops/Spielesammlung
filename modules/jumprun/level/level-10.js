@@ -19,7 +19,7 @@ export default {
     { von: 207, bis: 234, kraft: 160, takt: 3.5, versatz: 1.5 },
   ],
   tipps: [
-    { x: 6, text: 'Hoch über den Wolken! Auf weißen Wolken kannst du stehen. Glitzernde Luftströme tragen dich nach oben, und Windböen schieben dich zur Seite – warte, bis es ruhig ist!' },
+    { x: 5, text: 'Hoch über den Wolken! Auf weißen Wolken kannst du stehen. Glitzernde Luftströme tragen dich nach oben, und Windböen schieben dich zur Seite – warte, bis es ruhig ist!' },
   ],
   karte: [
     '',
@@ -30,10 +30,10 @@ export default {
     '                                                         **      **   @@@@                                                                                                                c            ooooo',
     '                            ooo                                                                                                                                       ooo    @@@@@                    @@@@@@@',
     '                                                                                                              ooo         ooo                                                       **',
-    '        ?=?      oo                       =!=                   c                                                     c                                              **                 **',
+    '           ?=?   oo                       =!=                   c                                                     c                                              **                 **',
     '                           @@@@    i                                            *                                                                                **      @@@                @@@                       **        **',
     '                     @@@         @@@                          @@          @@@       *          I  g    @@@   @@@   @@@   @@@   @@@                           **                   i             @@      I        @@        @@        @@@        f   Z',
-    '   P       f    @@@                         I           @@          @@                  @@  #########                                @@@       y    |    **                                         ###########                             ################',
+    '   P          f @@@                         I           @@          @@                  @@  #########                                @@@       y    |    **                                         ###########                             ################',
     '###############                         #########                                           #########                                       ###########                                             ###########                             ################',
     '###############                         #########                                           #########                                       ###########                                             ###########                             ################',
     '###############                         #########                                           #########                                       ###########                                             ###########                             ################',
