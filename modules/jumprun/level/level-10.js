@@ -22,7 +22,7 @@ export default {
     { von: 207, bis: 234, kraft: 210, takt: 4.5, versatz: 1.5 },
   ],
   tipps: [
-    { x: 5, text: 'Hoch über den Wolken! Auf weißen Wolken kannst du stehen. Glitzernde Luftströme tragen dich nach oben, und Windböen schieben dich zur Seite – warte, bis es ruhig ist, oder halte das Schild in den Wind!' },
+    { x: 9, text: 'Hoch über den Wolken! Auf weißen Wolken kannst du stehen. Glitzernde Luftströme tragen dich nach oben, und Windböen schieben dich zur Seite – warte, bis es ruhig ist, oder halte das Schild in den Wind!' },
   ],
   karte: [
     '',

@@ -1772,11 +1772,24 @@ function schild(ctx, s, held) {
     }
     zeilen.push(zeile);
   }
-  const h = (zeilen.length + (lesen ? 1.4 : 0)) * 22 + 20, bx = x - breite / 2, by = y - 96 - h;
+  const h = (zeilen.length + (lesen ? 1.4 : 0)) * 22 + 20;
+  // Die Sprechblase soll keine Kisten oder Wände verdecken: einmal einen freien Platz suchen
+  if (s.versatz === undefined) {
+    const frei = (dx, dy) => {
+      const x0 = x - breite / 2 + dx, y0 = y - 96 - h - dy;
+      for (let fy = Math.floor(y0 / T); fy <= Math.floor((y0 + h + 16) / T); fy++)
+        for (let fx = Math.floor(x0 / T); fx <= Math.floor((x0 + breite) / T); fx++) if (istFest(feld(spiel.welt, fx, fy))) return false;
+      return true;
+    };
+    s.versatz = 0; s.hoeher = 0;
+    suche: for (const dy of [0, T, 2 * T]) for (const dx of [0, -110, 110, -150, 150]) if (frei(dx, dy)) { s.versatz = dx; s.hoeher = dy; break suche; }
+  }
+  const bx = x - breite / 2 + s.versatz, by = y - 96 - h - s.hoeher;
   ctx.beginPath(); ctx.roundRect(bx, by, breite, h, 16);
-  ctx.moveTo(x - 12, by + h); ctx.lineTo(x, by + h + 16); ctx.lineTo(x + 12, by + h);
+  const sx = Math.max(bx + 24, Math.min(bx + breite - 24, x));
+  ctx.moveTo(sx - 12, by + h); ctx.lineTo(x, by + h + 16 + s.hoeher); ctx.lineTo(sx + 12, by + h);
   ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
-  ctx.fillStyle = '#fff'; ctx.fillRect(x - 10, by + h - 3, 20, 5);
+  ctx.fillStyle = '#fff'; ctx.fillRect(sx - 10, by + h - 3, 20, 5);
   ctx.fillStyle = UMRISS; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   zeilen.forEach((z, i) => ctx.fillText(z, bx + 14, by + 11 + i * 22));
   if (lesen && Math.floor(zeit * 2) % 2 === 0) {
