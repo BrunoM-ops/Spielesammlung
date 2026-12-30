@@ -13,7 +13,7 @@ export default {
   kamera: 'boden',
   name: 'Wolkenwege',
   untertitel: 'Welt 7 – Level 10',
-  musik: 'wiese',
+  musik: 'wolken',
   boeen: [
     // Der Wind ist nicht überall gleich stark. wechsel: true = mal von links, mal von rechts
     { von: 101, bis: 117, kraft: -170, takt: 5 },

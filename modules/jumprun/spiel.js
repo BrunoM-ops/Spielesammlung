@@ -392,7 +392,7 @@ function setzeFort(d) {
 function losGehts() {
   versteckeEbene();
   modus = 'spiel';
-  klang.spieleMusik(arenaAktiv ? 'boss' : spiel.welt.def.musik);
+  klang.spieleMusik(arenaAktiv ? spiel.welt.def.musik + ':boss' : spiel.welt.def.musik);
 }
 
 // ============================================================
@@ -959,7 +959,7 @@ function bossSchritt(dt) {
   if (!boss || !welt.arena) return;
   if (!arenaAktiv && !bossWeg && held.x > welt.arena.von + 3 * T) {
     arenaAktiv = true;
-    klang.spieleMusik('boss');
+    klang.spieleMusik(spiel.welt.def.musik + ':boss');
     entdeckt(boss.art, boss.x + boss.w / 2, boss.y);
     boss.zustand = 'start'; boss.uhr = 1.4;
     return;
@@ -1747,7 +1747,7 @@ function zeigePause() {
 function weiter() {
   versteckeEbene();
   modus = 'spiel';
-  klang.spieleMusik(arenaAktiv ? 'boss' : spiel.welt.def.musik);
+  klang.spieleMusik(arenaAktiv ? spiel.welt.def.musik + ':boss' : spiel.welt.def.musik);
 }
 
 /** Holzschild; steht Theo davor, erscheint der Hinweis in einer Sprechblase. */

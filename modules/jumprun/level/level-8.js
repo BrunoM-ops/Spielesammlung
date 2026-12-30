@@ -20,7 +20,7 @@ export default {
   wasserlinie: 6,            // darüber ist Luft: am Ende taucht Theo auf und läuft an den Strand
   name: 'Das Blubbermeer',
   untertitel: 'Welt 5 – Level 8',
-  musik: 'hoehle',
+  musik: 'meer',
   tipps: [
     { x: 5, y: 17, text: 'Unter Wasser schwimmst du! Springen = Schwimmzug (so oft du willst), Hoch und Runter = auf- und abtauchen. Hier gibt es viele Wege – nicht jeder führt hinaus.' },
   ],

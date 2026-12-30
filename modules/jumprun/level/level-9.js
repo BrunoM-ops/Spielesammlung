@@ -14,7 +14,7 @@ export default {
   kamera: 'boden',
   name: 'Der Klapperberg',
   untertitel: 'Welt 6 – Level 9',
-  musik: 'wiese',
+  musik: 'berg',
   tipps: [
     { x: 5, text: 'Achtung, Steinschlag! Rollfelsen sind steinhart – Schwert und Pfeil helfen nicht. Drüberspringen – und springt ein Felsen am Buckelstein hoch, lauf schnell drunter durch!' },
     { x: 52, text: 'Mit der Rüstung hast du ein Schild. Halte es nach vorn, wenn ein Felsen kommt: Dann hüpft er über dich drüber. Steine von oben hält das Schild über dem Kopf ab.' },

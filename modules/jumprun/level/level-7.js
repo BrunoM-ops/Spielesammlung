@@ -14,7 +14,7 @@ export default {
   welt: 'strand',
   name: 'Die Kokos-Küste',
   untertitel: 'Welt 4 – Level 7',
-  musik: 'wiese',
+  musik: 'strand2',
   tipps: [
     { x: 266, text: 'Hier wohnt Kapitän Knackschere! Schau genau hin, wie er ausholt – dann weißt du, woher die Kokosnuss kommt.' },
   ],

@@ -13,7 +13,7 @@ export default {
   welt: 'schloss',
   name: 'Das Wolkenschloss',
   untertitel: 'Welt 8 – Level 12',
-  musik: 'hoehle',
+  musik: 'schloss',
   epilog: [
     { x: 201, art: 'maulwurf', name: 'Baron von Buddel', hoehe: 110, text: 'Theo! Du hast es geschafft! Ich weiß gar nicht mehr, warum ich dich mit Erdklumpen beworfen habe. Tut mir leid!' },
     { x: 209, art: 'eule', name: 'Sir Uhu Eisenfeder', hoehe: 110, text: 'Huhu! Mir ging es genauso. Plötzlich war da so ein lila Glitzern in meinem Kopf … und schon wollte ich nur noch kämpfen.' },
