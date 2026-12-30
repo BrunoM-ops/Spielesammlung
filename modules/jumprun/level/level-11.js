@@ -19,7 +19,7 @@ export default {
     { von: 168, bis: 186, kraft: 170, takt: 3.6, versatz: 1 },
   ],
   tipps: [
-    { x: 6, text: 'Die Windmühlen drehen sich! Spring auf eine Flügel-Plattform und fahr mit. Abspringen, wenn sie oben ist – gutes Timing ist alles.' },
+    { x: 5, text: 'Die Windmühlen drehen sich! Spring auf eine Flügel-Plattform und fahr mit. Abspringen, wenn sie oben ist – gutes Timing ist alles.' },
   ],
   karte: [
     '                                                                                                                    ooooo',
@@ -29,10 +29,10 @@ export default {
     '',
     '                                                                                              oooo                    0                                                           ooo',
     '                        0           c         ooo                   0                                                                        0                     c                          =?=         0',
-    '         ?=?                                                                  =!=               c                                 ?                   0                                                                    @@@@               @@@@',
+    '            ?=?                                                               =!=               c                                 ?                   0                                                                    @@@@               @@@@',
     '                                                                                                   <',
     '                                               <          g                               <                 I                                                                 *      <          H',
-    '   P          f                   y                    ########                  k                       ########              y                                k         *                ##########                 [                     8         ]     Z',
+    '   P            f                 y                    ########                  k                       ########              y                                k         *                ##########                 [                     8         ]     Z',
     '####################          ###########              ########           ###########                    ########           ###########                      ##########                    ##########           ####################################################',
     '####################          ###########              ########           ###########                    ########           ###########                      ##########                    ##########           ####################################################',
     '####################          ###########              ########           ###########                    ########           ###########                      ##########                    ##########           ####################################################',

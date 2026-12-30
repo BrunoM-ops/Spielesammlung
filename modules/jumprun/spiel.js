@@ -211,10 +211,8 @@ function schilderPruefen() {
   const held = spiel.held;
   for (const s of spiel.welt.schilder ?? []) {
     if (s.gelesen || !schildNah(s, held)) continue;
+    // Kein Anhalten mehr: Die Sprechblase erscheint in der Nähe und verschwindet beim Weitergehen.
     s.gelesen = true;
-    modus = 'lesen';
-    lesenSeit = zeit;
-    touch.alleLos();
     klang.spiele('info');
     return;
   }
@@ -406,7 +404,8 @@ const ueberlappt = (a, b, rand = 0) =>
 function schritt(dt) {
   const { held, welt } = spiel;
   levelZeit += modus === 'spiel' ? dt : 0;
-  bewegeHeld(held, modus === 'spiel' ? steuerung : keineEingabe, welt, dt, spiel);
+  if (held.starre > 0) { held.starre -= dt; held.sprungPuffer = 0; }
+  bewegeHeld(held, modus === 'spiel' && !(held.starre > 0) ? steuerung : keineEingabe, welt, dt, spiel);
   plattformenSchritt(dt);
 
   // Arena-Wände
@@ -525,6 +524,11 @@ function kisteGestossen(fx, fy) {
     }
   } else if (c === 's') {
     sandWeg(fx, fy);
+  } else if (c === '%' && !held.ruestung) {
+    // Ohne Rüstung bleibt der Ziegel ganz, aber das Versteck gibt seinen Inhalt trotzdem frei
+    welt.karte[fy][fx] = '=';
+    welt.stoss.set(schluessel, 0);
+    gegenstandAus(fx, fy, true);
   } else if ((c === '=' || c === '%') && held.ruestung) {
     welt.karte[fy][fx] = ' ';
     if (c === '%') gegenstandAus(fx, fy, true);      // versteckt unter dem Ziegel
@@ -1095,6 +1099,7 @@ function heldStirbt(gefallen = false) {
     herzen--;
     held.x = sicher.x; held.y = sicher.y; held.vx = 0; held.vy = 0;
     held.unverwundbar = 1.8;
+    held.starre = 0.5;            // kurz stillstehen, damit man nicht gleich wieder ins Loch läuft
     spiel.klang('treffer');
     hudAktualisieren();
     return;

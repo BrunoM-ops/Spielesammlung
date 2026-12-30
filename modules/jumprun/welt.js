@@ -391,9 +391,12 @@ export function zeichneMuehle(ctx, m, t, welt) {
   if (m.art === 'pendel') {
     const [p] = muehlenPlatten(m, t);
     ctx.save(); ctx.translate(p.x + 60, p.y + 6);
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#7f9cc4'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.ellipse(0, 0, 62, 14, 0, 0, 7); ctx.fill(); ctx.stroke();
-    for (const dx of [-30, 0, 30]) { ctx.beginPath(); ctx.arc(dx, -6, 16, Math.PI, 0); ctx.fill(); }
+    // Bauschige Wolke ohne Rand: unten leicht bläulich, oben weiße Bäusche
+    ctx.fillStyle = '#dfeaf7';
+    ctx.beginPath(); ctx.ellipse(0, 3, 60, 12, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.ellipse(0, -1, 58, 11, 0, 0, 7); ctx.fill();
+    for (const [dx, r] of [[-34, 14], [-10, 19], [16, 17], [38, 12]]) { ctx.beginPath(); ctx.arc(dx, -5, r, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
     return;
   }
