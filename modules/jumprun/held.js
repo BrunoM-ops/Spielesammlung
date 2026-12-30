@@ -51,6 +51,9 @@ export function ausStufe(stufe) {
 /** Gesamtstufe 0–3 aus der Ausrüstung (für Anzeige). */
 export const stufeVon = (h) => (h.ruestung ? 1 : 0) + h.bogen;
 
+/** So lange dauert ein Waffenwechsel (Sekunden). Hier an einer Stelle änderbar. */
+export const WECHSEL_DAUER = 0.2;
+
 export function neuerHeld(start, ausruestung = {}) {
   return {
     x: start.x - 15, y: start.y - 60, w: 30, h: 60,
@@ -75,6 +78,10 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
   h.lande = Math.max(0, h.lande - dt);
   h.blinzeln -= dt;
   if (h.blinzeln < -0.12) h.blinzeln = 2 + Math.random() * 2.5;
+  if (h.wechsel > 0) {
+    h.wechsel = Math.max(0, h.wechsel - dt);
+    if (h.wechsel === 0) wechselFertig(h, spiel);
+  }
 
   if (h.tot) {
     h.todZeit += dt;
@@ -95,7 +102,7 @@ export function bewegeHeld(h, steuer, welt, dt, spiel) {
   // Mit dem Bogen heißt hoch: nach oben zielen (dafür kein Schild).
   h.schild = null;
   h.zieltHoch = false;
-  if (h.ruestung && h.waffe === 'schwert') {
+  if (h.ruestung && h.waffe === 'schwert' && !(h.wechsel > 0)) {
     if (steuer.gedrueckt('hoch')) h.schild = 'oben';
     else if (steuer.gedrueckt('runter')) h.schild = 'vorn';
   } else if (h.waffe === 'bogen' && h.bogen > 0 && steuer.gedrueckt('hoch')) h.zieltHoch = true;
@@ -247,7 +254,7 @@ function verbrauche(h, art, jetzt) {
 
 /** Schwert schwingen oder Pfeile schießen (Taste "extra"). */
 export function angreifen(h, spiel) {
-  if (h.tot) return;
+  if (h.tot || h.wechsel > 0) return;
   if (h.waffe === 'schwert' && h.ruestung) {
     if (h.angriff > 0.08 || h.schwertPause > 0) return;
     h.angriff = 0.28;
@@ -275,16 +282,50 @@ export function angreifen(h, spiel) {
   verbrauche(h, 'bogen', spiel.uhr());
 }
 
-/** Zwischen Schwert und Bogen wechseln (nur wenn beides da ist). */
+/** Zwischen Schwert und Bogen wechseln (nur wenn beides da ist). Dauert WECHSEL_DAUER. */
 export function wechseln(h) {
-  if (h.tot || !h.ruestung || h.bogen === 0) return false;
-  h.waffe = h.waffe === 'schwert' ? 'bogen' : 'schwert';
-  h.angriff = 0;
+  if (h.tot || !h.ruestung || h.bogen === 0 || h.wechsel > 0) return false;
+  starteWechsel(h, h.waffe === 'schwert' ? 'bogen' : 'schwert', false);
   return true;
+}
+
+/** Eigene Taste für Schwert bzw. Bogen: Ist die Waffe in der Hand, sofort zuschlagen/schießen,
+ *  sonst erst kurz wechseln (WECHSEL_DAUER) und dann zuschlagen/schießen. */
+export function waffeBenutzen(h, waffe, spiel) {
+  if (h.tot) return 'nichts';
+  const hat = waffe === 'schwert' ? h.ruestung : h.bogen > 0;
+  if (!hat) return 'nichts';
+  if (h.wechsel > 0) {
+    if (h.wechselNach === waffe) h.angriffNach = true;
+    return 'wartet';
+  }
+  if (h.waffe === waffe) { angreifen(h, spiel); return 'angriff'; }
+  starteWechsel(h, waffe, true);
+  return 'wechsel';
+}
+
+function starteWechsel(h, waffe, danachAngreifen) {
+  h.wechselNach = waffe;
+  h.wechselVon = h.waffe;
+  h.wechsel = WECHSEL_DAUER;
+  h.angriffNach = danachAngreifen;
+  h.angriff = 0;
+  h.schild = null;
+}
+
+function wechselFertig(h, spiel) {
+  const ziel = h.wechselNach;
+  const hat = ziel === 'schwert' ? h.ruestung : h.bogen > 0;
+  if (hat && !h.tot) h.waffe = ziel;
+  const angriff = h.angriffNach;
+  h.angriffNach = false;
+  spiel?.waffeGewechselt?.(h);
+  if (hat && angriff && !h.tot) angreifen(h, spiel);
 }
 
 /** Treffer: Das aktive Teil geht verloren, es wird aufs andere gewechselt. */
 export function verliereAusruestung(h) {
+  h.wechsel = 0; h.angriffNach = false;
   if (h.waffe === 'bogen' && h.bogen > 0) { h.bogen = 0; h.waffe = 'schwert'; return 'bogen'; }
   if (h.ruestung) { h.ruestung = false; h.waffe = h.bogen > 0 ? 'bogen' : 'schwert'; return 'ruestung'; }
   if (h.bogen > 0) { h.bogen = 0; h.waffe = 'schwert'; return 'bogen'; }
@@ -429,6 +470,36 @@ export function zeichneHeld(ctx, h, zeit) {
   zeichneJunge(ctx, h, haltung(h, zeit), zeit);
   ctx.restore();
   zeichneSchwertEnergie(ctx, h, fx, fy - 86, zeit);
+  if (h.wechsel > 0 && !h.tot) zeichneWechsel(ctx, h, fx, fy);
+}
+
+/** Kleine Wechsel-Animation: Wirbel an der Hand, neue Waffe ploppt über dem Kopf auf. */
+function zeichneWechsel(ctx, h, fx, fy) {
+  const t = 1 - h.wechsel / WECHSEL_DAUER;           // 0 → 1
+  const hx = fx + h.blick * 16, hy = fy - 32;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.globalAlpha = 1 - t * 0.6;
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3.5;
+  const w0 = t * Math.PI * 3 * h.blick;
+  ctx.beginPath(); ctx.arc(hx, hy, 15, w0, w0 + Math.PI * 1.2); ctx.stroke();
+  ctx.strokeStyle = '#ffc928'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(hx, hy, 9, -w0, -w0 + Math.PI); ctx.stroke();
+  // neue Waffe als kleines Symbol
+  const g = Math.sin(t * Math.PI) * 1.1 + 0.2;
+  ctx.globalAlpha = 1;
+  ctx.translate(fx, fy - 84 - t * 6);
+  ctx.scale(g, g);
+  ctx.lineWidth = 3; ctx.strokeStyle = UMRISS;
+  if (h.wechselNach === 'bogen') {
+    ctx.beginPath(); ctx.arc(-4, 0, 11, -1.2, 1.2); ctx.strokeStyle = '#a9672e'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0.4, -10.3); ctx.lineTo(0.4, 10.3); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+  } else {
+    ctx.rotate(-0.6);
+    ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(0, -13); ctx.strokeStyle = '#dfe7ef'; ctx.lineWidth = 4.5; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-6, 6); ctx.lineTo(6, 6); ctx.strokeStyle = '#7a4a1f'; ctx.lineWidth = 3.5; ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /** Klinge glüht nach 3 schnellen Schlägen rot und kühlt in der Pause wieder ab. */
