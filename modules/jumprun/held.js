@@ -358,6 +358,9 @@ export function naechsteAusruestung(h) {
   return 'bonus';
 }
 
+/** Hat der Held das, was ein Ausrüstungs-Ständer anbietet? */
+export const stationHat = (h, art) => (art === 'bogen' ? h.bogen > 0 : !!h.ruestung);
+
 /** Ausrüstung aufnehmen. */
 export function nimmAusruestung(h, art) {
   if (art === 'ruestung') { h.ruestung = true; if (h.bogen === 0) h.waffe = 'schwert'; }
