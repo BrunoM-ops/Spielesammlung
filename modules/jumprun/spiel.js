@@ -14,12 +14,12 @@
 import { leseStartParameter } from '../../js/launch.js';
 import { ladeSpielstand, speichereSpielstand, ladeZwischenstand, speichereZwischenstand, loescheZwischenstand, wannGespeichert } from '../../js/storage.js';
 import { richteHausknopfEin } from '../../js/hausknopf.js';
-import { erstelleSteuerung } from '../../js/input.js';
+import { erstelleSteuerung, tastenName, padName } from '../../js/input.js';
 import { profil } from '../../js/profile.js';
 import { richteVollbildEin } from '../../js/vollbild.js';
 import { beiUnterbrechung } from '../../js/unterbrechung.js';
 import { T, DISTEL_INFO, KRISTALL_INFO, HELFER_INFO, FEDER_HOEHE, zeichneFeder, ladeLevel, feld, istFest, zeichneKacheln, zeichneHintergrund, zeichneDeko, zeichneZiel, zeichneHecke, zeichneSeil, zeichneScheibe, zeichneQuelle, zeichneStrom, zeichneBoe, bewege, muehlenPlatten, zeichneMuehle, zeichneSchluessel, zeichneStatue } from './welt.js';
-import { abkuehlungAn, neuerHeld, bewegeHeld, angreifen, schwertBereich, zeichneHeld, zeichneJunge, zeichnePfeil, HELD_TIPPS, STUFEN,
+import { abkuehlungAn, neuerHeld, bewegeHeld, angreifen, waffeBenutzen, schwertBereich, zeichneHeld, zeichneJunge, zeichnePfeil, HELD_TIPPS, STUFEN,
   ausStufe, stufeVon, wechseln, verliereAusruestung, naechsteAusruestung, nimmAusruestung } from './held.js';
 import { zeichneFigur } from './gegner.js';
 import { GEGNER, BOSS_INFOS, neuerBoss, bewegeBoss, bossOben, bossKoerper, bossGefaehrlich, bossGetroffen, zeichneBoss, zeichneGeschoss, zeichneVorschau, stern } from './gegner.js';
@@ -136,10 +136,41 @@ const spiel = {
     for (let i = 0; i < 7; i++) partikel.push({ art: 'tinte', x: x + (Math.random() - 0.5) * 80, y: y + (Math.random() - 0.5) * 60, vx: (Math.random() - 0.5) * 120, vy: (Math.random() - 0.5) * 80, leben: 3.2, max: 3.2, r: 40 + Math.random() * 30 });
   },
   bossBesiegt,
+  waffeGewechselt() { touch.symbol(spiel.held); hudAktualisieren(); },
 };
 
 // ---------- Steuerung ----------
-const steuerung = erstelleSteuerung({ padBelegung: { 1: 'extra', 2: 'extra', 3: 'wechseln', 8: 'zurueck', 9: 'zurueck' } });
+// Standard-Belegung für das Jump & Run (Aktion → Liste von Tasten bzw. Controller-Knöpfen).
+// Jedes Profil kann sie im Menü "Tasten belegen" ändern (gespeichert in mein.tasten).
+// Controller-Nummern: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 Back, 9 Start, 12–15 Steuerkreuz
+const STANDARD_BELEGUNG = {
+  tasten: {
+    links: ['ArrowLeft', 'KeyA'], rechts: ['ArrowRight', 'KeyD'], hoch: ['ArrowUp', 'KeyW'], runter: ['ArrowDown', 'KeyS'],
+    ok: ['Space', 'Enter'], schwert: ['KeyX', 'KeyJ'], bogen: ['KeyC', 'KeyK'], extra: ['KeyF'],
+    wechseln: ['KeyQ', 'Tab'], zurueck: ['Escape', 'Backspace'],
+  },
+  pad: {
+    links: [14], rechts: [15], hoch: [12], runter: [13],
+    ok: [0], schwert: [1], bogen: [2], extra: [], wechseln: [3, 4, 5], zurueck: [8, 9],
+  },
+};
+const BELEGBAR = [
+  ['links', 'Nach links'], ['rechts', 'Nach rechts'], ['hoch', 'Hoch', 'klettern, Schild oben, nach oben zielen'],
+  ['runter', 'Runter', 'Schild nach vorn'], ['ok', 'Springen', 'auch: im Menü bestätigen'],
+  ['schwert', 'Schwert', 'wechselt kurz und schlägt'], ['bogen', 'Bogen', 'wechselt kurz und schießt'],
+  ['extra', 'Angreifen', 'mit der Waffe in der Hand'], ['wechseln', 'Waffe wechseln'], ['zurueck', 'Pause / Zurück'],
+];
+const kopie = (b) => JSON.parse(JSON.stringify(b));
+/** Eigene Belegung des Profils, fehlende Aktionen aus dem Standard. */
+function meineBelegung() {
+  const b = kopie(STANDARD_BELEGUNG);
+  for (const art of ['tasten', 'pad']) {
+    for (const [a] of BELEGBAR) if (Array.isArray(mein.tasten?.[art]?.[a])) b[art][a] = [...mein.tasten[art][a]];
+  }
+  return b;
+}
+const steuerung = erstelleSteuerung();
+steuerung.belegen(meineBelegung());
 const keineEingabe = { gedrueckt: () => false };
 const touch = erstelleTouch(steuerung);
 const istTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -152,14 +183,18 @@ steuerung.bei('ok', () => {
 });
 steuerung.bei('extra', () => { if (modus === 'spiel') angreifen(spiel.held, spiel); });
 steuerung.bei('wechseln', waffeWechseln);
+for (const w of ['schwert', 'bogen']) {
+  steuerung.bei(w, () => {
+    if (modus === 'spiel' && waffeBenutzen(spiel.held, w, spiel) === 'wechsel') klang.spiele('wechsel');
+  });
+}
 function waffeWechseln() {
   if (modus !== 'spiel' || !wechseln(spiel.held)) return;
-  klang.spiele('wechsel');
-  touch.symbol(spiel.held);
-  hudAktualisieren();
+  klang.spiele('wechsel');   // Symbol und HUD folgen, wenn der Wechsel fertig ist (waffeGewechselt)
 }
 steuerung.bei('zurueck', () => {
-  if (modus === 'spiel') zeigePause();
+  if (tastenMenue) tastenMenueZurueck();
+  else if (modus === 'spiel') zeigePause();
   else if (modus === 'pause') weiter();
   else if (modus === 'lexikon') schliesseLexikon();
 });
@@ -1402,7 +1437,135 @@ ebene.addEventListener('click', (e) => {
     knopf.textContent = einst[a] ? 'An' : 'Aus';
     speichern();
   } else if (a === 'pause-zurueck') zeigePause();
+  else if (a === 'tasten') zeigeTastenMenue(knopf.dataset.zurueck, 'tasten');
+  else if (a === 'tasten-art') zeigeTastenMenue(tastenMenue.zurueck, knopf.dataset.wert);
+  else if (a === 'tasten-neu') tasteAbfangen(knopf.dataset.wert);
+  else if (a === 'tasten-weg') tasteEntfernen(knopf.dataset.wert, knopf.dataset.k);
+  else if (a === 'tasten-standard') tastenStandard();
+  else if (a === 'tasten-fertig') tastenMenueZurueck();
 });
+
+// ---------- Menü "Tasten belegen" (pro Profil, Tastatur und Controller getrennt) ----------
+let tastenMenue = null;        // { zurueck, art, wartet, notiz, abbrechen, uhr }
+const kName = (art, k) => (art === 'pad' ? padName(Number(k)) : tastenName(k));
+
+function belegtText(art) {
+  const b = meineBelegung()[art];
+  const n = (a) => b[a].map((k) => kName(art, k)).join(' / ') || '–';
+  return `${n('links')} ${n('rechts')} laufen, ${n('ok')} springt, ${n('schwert')} Schwert, ${n('bogen')} Bogen, ${n('wechseln')} wechselt, ${n('zurueck')} = Pause`;
+}
+
+function zeigeTastenMenue(zurueck = 'titel', art = 'tasten', notiz = '') {
+  tastenMenue?.abbrechen?.();
+  clearTimeout(tastenMenue?.uhr);
+  tastenMenue = { zurueck, art, wartet: null, notiz };
+  zeichneTastenMenue();
+}
+
+function zeichneTastenMenue(fokus) {
+  const { art, wartet, notiz } = tastenMenue;
+  const b = meineBelegung()[art];
+  const reihen = BELEGBAR.map(([a, name, info]) => `
+    <div class="tasten-reihe">
+      <div class="tasten-name"><b>${name}</b>${info ? `<small>${info}</small>` : ''}</div>
+      <div class="tasten-liste">
+        ${b[a].map((k) => `<button class="tasten-chip" data-aktion="tasten-weg" data-wert="${a}" data-k="${k}" title="Entfernen">${kName(art, k)} <span aria-hidden="true">✕</span></button>`).join('')}
+        <button class="tasten-plus${wartet === a ? ' wartet' : ''}" data-aktion="tasten-neu" data-wert="${a}">${wartet === a ? (art === 'pad' ? 'Knopf drücken …' : 'Taste drücken …') : '＋'}</button>
+      </div>
+    </div>`).join('');
+  zeigeEbene(`
+    <div class="karte tasten-karte">
+      <h2>🎮 Tasten belegen</h2>
+      <p class="tasten-wer">Gilt für <b>${String(spieler.symbol ?? '')} ${String(spieler.name ?? 'dieses Profil').replace(/[<>&"]/g, '')}</b>. Tippe auf ＋ und drücke dann die neue Taste. Tippe auf eine Taste, um sie zu entfernen.</p>
+      <div class="modus-wahl tasten-art" role="group" aria-label="Gerät">
+        <button data-aktion="tasten-art" data-wert="tasten" aria-pressed="${art === 'tasten'}"><b>⌨️ Tastatur</b></button>
+        <button data-aktion="tasten-art" data-wert="pad" aria-pressed="${art === 'pad'}"><b>🎮 Controller</b></button>
+      </div>
+      ${art === 'pad' ? '<p class="tasten-wer">Der linke Stick läuft immer. Knopfnamen wie beim Xbox-Controller (A, B, X, Y …).</p>' : ''}
+      <p class="tasten-notiz" aria-live="polite">${notiz}</p>
+      <div class="tasten-tabelle">${reihen}</div>
+      <div class="reihe">
+        <button class="gross haupt" data-aktion="tasten-fertig" data-standard>Fertig</button>
+        <button class="gross" data-aktion="tasten-standard">↺ Standard</button>
+      </div>
+    </div>`);
+  if (fokus) ebene.querySelector(fokus)?.focus();
+}
+
+function tasteAbfangen(aktion) {
+  const tm = tastenMenue;
+  tm.abbrechen?.();
+  clearTimeout(tm.uhr);
+  tm.wartet = aktion;
+  tm.notiz = '';
+  zeichneTastenMenue(`[data-aktion="tasten-neu"][data-wert="${aktion}"]`);
+  tm.abbrechen = steuerung.lauschen((e) => {
+    clearTimeout(tm.uhr);
+    tm.wartet = null;
+    if (e.art !== (tm.art === 'pad' ? 'pad' : 'taste')) {
+      tm.notiz = tm.art === 'pad' ? 'Das war die Tastatur – bitte einen Controller-Knopf drücken.' : 'Das war der Controller – bitte eine Taste drücken.';
+      zeichneTastenMenue(`[data-aktion="tasten-neu"][data-wert="${aktion}"]`);
+      return;
+    }
+    tasteSetzen(tm.art, aktion, tm.art === 'pad' ? e.nr : e.code);
+  });
+  tm.uhr = setTimeout(() => {        // nach 8 Sekunden ohne Taste: abbrechen
+    tm.abbrechen?.();
+    tm.wartet = null;
+    if (tastenMenue === tm) zeichneTastenMenue();
+  }, 8000);
+}
+
+function speichereBelegung(b) {
+  mein.tasten = b;
+  steuerung.belegen(b);
+  speichern();
+}
+
+function tasteSetzen(art, aktion, k) {
+  const b = meineBelegung();
+  const name = (a) => BELEGBAR.find(([x]) => x === a)[1];
+  const vorher = BELEGBAR.map(([a]) => a).filter((a) => a !== aktion && b[art][a].includes(k));
+  if (b[art][aktion].includes(k)) {
+    tastenMenue.notiz = `„${kName(art, k)}“ ist schon bei ${name(aktion)}.`;
+  } else {
+    for (const a of vorher) b[art][a] = b[art][a].filter((x) => x !== k);
+    b[art][aktion].push(k);
+    tastenMenue.notiz = vorher.length
+      ? `⚠️ „${kName(art, k)}“ war vorher bei ${vorher.map(name).join(', ')} – jetzt nur noch bei ${name(aktion)}.`
+      : `✓ „${kName(art, k)}“ ist jetzt ${name(aktion)}.`;
+    speichereBelegung(b);
+  }
+  zeichneTastenMenue(`[data-aktion="tasten-neu"][data-wert="${aktion}"]`);
+}
+
+function tasteEntfernen(aktion, k) {
+  const b = meineBelegung();
+  const art = tastenMenue.art;
+  const wert = art === 'pad' ? Number(k) : k;
+  b[art][aktion] = b[art][aktion].filter((x) => x !== wert);
+  speichereBelegung(b);
+  tastenMenue.notiz = b[art][aktion].length ? '' : `Achtung: ${BELEGBAR.find(([x]) => x === aktion)[1]} hat jetzt keine Taste mehr.`;
+  zeichneTastenMenue(`[data-aktion="tasten-neu"][data-wert="${aktion}"]`);
+}
+
+function tastenStandard() {
+  const art = tastenMenue.art;
+  const b = meineBelegung();
+  b[art] = kopie(STANDARD_BELEGUNG[art]);
+  speichereBelegung(b);
+  tastenMenue.notiz = `↺ ${art === 'pad' ? 'Controller' : 'Tastatur'} ist wieder auf Standard.`;
+  zeichneTastenMenue('[data-aktion="tasten-standard"]');
+}
+
+function tastenMenueZurueck() {
+  const z = tastenMenue?.zurueck;
+  tastenMenue?.abbrechen?.();
+  clearTimeout(tastenMenue?.uhr);
+  tastenMenue = null;
+  if (z === 'pause') zeigePause();
+  else zeigeHilfe(z ?? 'titel');
+}
 
 /** Drei Knöpfe: Leicht, Normal, Hardcore (Hardcore erst nach einem geschafften Level). */
 function modusWahl(zurueck) {
@@ -1479,9 +1642,10 @@ function zeigeHilfe(zurueck = 'titel') {
       <h2>So steuerst du ${HELD_NAME}</h2>
       <ul class="hilfe-liste">
         <li><b>iPad:</b> links das Steuerkreuz (laufen, Schild hoch/runter), rechts der große Knopf zum Springen und der kleine für Schwert oder Pfeil.</li>
-        <li><b>Tastatur:</b> Pfeiltasten laufen, Leertaste springt, X schlägt/schießt, Esc = Pause.</li>
-        <li><b>Controller:</b> Steuerkreuz/Stick laufen, A springt, B/X/Y schlägt/schießt, Start = Pause.</li>
-        <li><b>Waffe wechseln:</b> Knopf oben in der Mitte (auf dem iPad über dem Springen-Knopf), Taste C/Q oder Controller Y/Schultertaste – sobald du Rüstung und Bogen hast.</li>
+        <li><b>Tastatur:</b> ${belegtText('tasten')}.</li>
+        <li><b>Controller:</b> Stick läuft immer. ${belegtText('pad')}.</li>
+        <li><b>Schwert- und Bogen-Taste:</b> Hast du die andere Waffe in der Hand, wechselt ${HELD_NAME} erst kurz (0,2 Sekunden) und schlägt bzw. schießt dann.</li>
+        <li><b>Waffe wechseln:</b> Knopf oben in der Mitte (auf dem iPad über dem Springen-Knopf) oder die Wechsel-Taste – sobald du Rüstung und Bogen hast.</li>
         <li><b>Schwert und Bogen</b> (Normal und Hardcore): 3 schnelle Schläge oder Schüsse, dann 1,5 Sekunden Pause. Wer langsamer kämpft, kann immer weiter. Im leichten Modus gibt es keine Pause.</li>
         <li><b>Doppelsprung:</b> In der Luft nochmal springen – so kommst du an hohe Kisten und Ausrüstung. Im Pause-Menü kannst du dafür einen eigenen Knopf einschalten.</li>
         <li><b>Klettern:</b> Vor einem Seil <b>hoch</b> halten, <b>runter</b> = hinab, Springen oder zur Seite = loslassen.</li>
@@ -1490,12 +1654,15 @@ function zeigeHilfe(zurueck = 'titel') {
         <li><b>Treffer:</b> Zuerst ist ein Herz weg – deine Ausrüstung behältst du. Erst ohne Herzen verlierst du die Waffe in der Hand. Ohne Herzen und ohne Ausrüstung beginnt das Level von vorn.</li>
         <li><b>Herzchen</b> im Level geben ein Herz dazu – bis zu 8.</li>
       </ul>
-      <div class="reihe"><button class="gross haupt" data-aktion="${zurueck === 'pause' ? 'pause-zurueck' : 'titel'}" data-standard>Alles klar</button></div>
+      <div class="reihe">
+        <button class="gross haupt" data-aktion="${zurueck === 'pause' ? 'pause-zurueck' : 'titel'}" data-standard>Alles klar</button>
+        <button class="gross" data-aktion="tasten" data-zurueck="${zurueck}">🎮 Tasten belegen</button>
+      </div>
     </div>`);
 }
 
 function zeigePause() {
-  if (modus !== 'spiel') return;
+  if (modus !== 'spiel' && modus !== 'pause') return;
   modus = 'pause';
   merkeZwischenstand();
   klang.stoppeMusik();
@@ -1511,6 +1678,7 @@ function zeigePause() {
         <button class="gross haupt" data-aktion="weiter" data-standard>Weiter</button>
         <button class="gross" data-aktion="neu">Level neu starten</button>
         <button class="gross" data-aktion="hilfe" data-zurueck="pause">Steuerung</button>
+        <button class="gross" data-aktion="tasten" data-zurueck="pause">🎮 Tasten</button>
         <button class="gross" data-aktion="levelwahl">Level wählen</button>
       </div>
       <button class="klein-link" data-aktion="mantel">Zurück zur Sammlung</button>
