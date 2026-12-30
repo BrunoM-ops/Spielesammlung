@@ -331,3 +331,6 @@ button:focus-visible { outline: 3px solid #ffb627; outline-offset: 3px; }
 .tasten-plus.wartet { background: #ffb627; animation: tasten-blink .8s ease-in-out infinite alternate; }
 .tasten-chip:focus-visible, .tasten-plus:focus-visible { outline: 3px solid #4d8fe8; outline-offset: 2px; }
 @keyframes tasten-blink { from { opacity: 1; } to { opacity: .6; } }
+.aktion.schild { left: -96px; bottom: 24px; width: 84px; height: 84px; background: #cfe2ff; }
+.aktion.schild[hidden] { display: none; }
+.aktion.schild svg { fill: #2f7de0; }

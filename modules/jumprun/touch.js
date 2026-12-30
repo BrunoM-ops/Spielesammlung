@@ -12,6 +12,7 @@ export function erstelleTouch(steuerung) {
   const punkt = document.getElementById('steuerkreuz-punkt');
   const sprung = document.getElementById('knopf-sprung');
   const extra = document.getElementById('knopf-extra');
+  const schild = document.getElementById('knopf-schild');
   let kreuzFinger = null;
   const aktiv = new Set();
 
@@ -77,6 +78,7 @@ export function erstelleTouch(steuerung) {
   }
   knopf(sprung, 'ok');
   knopf(extra, 'extra');
+  knopf(schild, 'schild');
 
   // Kein Zoomen/Scrollen durch Doppeltippen oder Wischen
   document.addEventListener('touchmove', (e) => { if (!e.target.closest?.('.ebene')) e.preventDefault(); }, { passive: false });
@@ -96,6 +98,7 @@ export function erstelleTouch(steuerung) {
         : held.ruestung ? 'schwert' : 'nichts';
       extra.innerHTML = bilder[art];
       extra.classList.toggle('aus', art === 'nichts');
+      schild.hidden = !held.ruestung;
     },
   };
 }

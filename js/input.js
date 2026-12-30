@@ -28,7 +28,7 @@
 //  eigene Steuerung: erstelleSteuerung({ padNr: 0 }) und erstelleSteuerung({ padNr: 1 })
 // ============================================================
 
-export const AKTIONEN = ['hoch', 'runter', 'links', 'rechts', 'ok', 'zurueck', 'extra', 'wechseln', 'schwert', 'bogen'];
+export const AKTIONEN = ['hoch', 'runter', 'links', 'rechts', 'ok', 'zurueck', 'extra', 'wechseln', 'schwert', 'bogen', 'schild'];
 
 const TASTEN = {
   ArrowUp: 'hoch', KeyW: 'hoch',
